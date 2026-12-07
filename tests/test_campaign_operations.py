@@ -183,3 +183,36 @@ class CampaignOperationsTest(unittest.TestCase):
             migrate_campaign_features()
             self.assertEqual(db.session.get(Entry, self.entry_id).payment_ref, 1)
             self.assertEqual(db.session.get(Entry, self.other_id).payment_ref, 1)
+
+    def test_campaign_terms_and_past_section(self):
+        with app.app_context():
+            campaign = db.session.get(Charity, self.campaign_id)
+            campaign.show_in_past = True
+            campaign.campaign_terms_enabled = True
+            campaign.campaign_terms_html = '<ul><li><strong>Draw rules</strong></li></ul><img src=x onerror=alert(1)>'
+            db.session.commit()
+        page = self.client.get("/operations-test").data
+        self.assertLess(page.index(b"Tickets Claimed"), page.index(b"Campaign-specific terms and conditions"))
+        self.assertIn(b"<strong>Draw rules</strong>", page)
+        self.assertNotIn(b"onerror=alert", page)
+        homepage = self.client.get("/").data
+        self.assertIn(b"Past Campaigns", homepage)
+        self.assertIn(b'id="past-tiles"', homepage)
+
+    def test_auto_capture_reconciles_lost_response_without_recharging(self):
+        with app.app_context():
+            entry = db.session.get(Entry, self.entry_id)
+            entry.auto_capture_intent = "pi_operations"
+            db.session.commit()
+        with self.client.session_transaction() as session:
+            session["reveal_entry_id"] = self.entry_id
+            session[f"auto_reveal_{self.entry_id}"] = "token"
+        path = f"/api/reveal-number/{self.entry_id}"
+        headers = {"X-Reveal-Token": "token"}
+        wrong = dict(id="pi_operations", currency="gbp", status="succeeded", amount_received=1000)
+        settled = {**wrong, "amount_received": 400}
+        with patch("raffle_multi.stripe.PaymentIntent.retrieve", side_effect=[wrong, settled]), \
+             patch("raffle_multi.stripe.PaymentIntent.capture") as capture:
+            self.assertEqual(self.client.post(path, headers=headers).status_code, 409)
+            self.assertEqual(self.client.post(path, headers=headers).status_code, 200)
+            capture.assert_not_called()

@@ -2202,7 +2202,7 @@ def home():
         else:
             tiles_current.append(tile_obj)
 
-        body = """
+    body = """
     {% macro render_campaign_tile(t) %}
       <div class="cause-tile">
         {% if t.banner %}
@@ -3775,7 +3775,8 @@ def hold_success(slug):
     if existing:
         pending = session.get("pending_entry") or {}
         if session.get("reveal_entry_id") != existing.id:
-            if not existing.auto_capture_intent or pending.get("hold_checkout_id") != session_id or pending.get("slug") != charity.slug:
+            if (not existing.auto_capture_intent or pending.get("hold_checkout_id") != session_id
+                    or pending.get("slug") != charity.slug):
                 abort(403)
             session["reveal_entry_id"] = existing.id
         if existing.paid and existing.auto_capture_intent:
@@ -3845,10 +3846,12 @@ def hold_success(slug):
 
             except IntegrityError:
                 db.session.rollback()
-                entry = Entry.query.filter_by(auto_capture_intent=payment_intent["id"]).first() if pending.get("hold_auto_capture") else None
-                if entry and entry.charity_id == charity.id:
-                    session["reveal_entry_id"] = entry.id
-                    break
+                if pending.get("hold_auto_capture"):
+                    entry = Entry.query.filter_by(charity_id=charity.id,
+                                                  auto_capture_intent=payment_intent["id"]).first()
+                    if entry:
+                        session["reveal_entry_id"] = entry.id
+                        break
                 entry = None
                 continue
 
@@ -5304,7 +5307,8 @@ def admin_delete_charity(slug):
 
     # Delete dependent rows first (no cascade defined)
     entries = Entry.query.filter_by(charity_id=c.id)
-    if entries.filter(Entry.payment_intent_id.startswith("pending:")).first():
+    if entries.filter(Entry.payment_intent_id.startswith("pending:") |
+                      (Entry.auto_capture_intent.isnot(None) & Entry.paid.is_(False))).first():
         flash("This campaign still has payment reservations. Wait for them to finish before deleting it.")
         return redirect(url_for("admin_charities"))
     delete_entries(entries)
@@ -7487,7 +7491,7 @@ def contact():
             try:
                 send_contact_message(values, token)
             except (OSError, ValueError):
-                app.logger.warning("Contact email could not be delivered", exc_info=True)
+                app.logger.warning("Contact email could not be delivered")
                 error, status = "We couldn’t send your message. Please email us directly.", 503
             else:
                 session["contact_sent_at"] = datetime.utcnow().timestamp()
