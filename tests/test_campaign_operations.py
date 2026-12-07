@@ -1,0 +1,185 @@
+import unittest
+from html.parser import HTMLParser
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from test_checkout import Charity, Entry, app, db
+from raffle_multi import migrate_campaign_features
+
+
+class FormParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.invalid = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "form":
+            self.depth += 1
+            self.invalid |= self.depth > 1
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.depth -= 1
+            self.invalid |= self.depth < 0
+
+
+class CampaignOperationsTest(unittest.TestCase):
+    def setUp(self):
+        app.config["TESTING"] = True
+        with app.app_context():
+            campaign = Charity(slug="operations-test", name="Operations", max_number=10,
+                               stripe_account_id="acct_operations")
+            other = Charity(slug="operations-other", name="Another campaign", max_number=10)
+            db.session.add_all([campaign, other])
+            db.session.flush()
+            e = Entry(charity_id=campaign.id, name="Sample", email="example@example.com",
+                      number=4, payment_ref=1, stripe_account_id="acct_operations",
+                      payment_intent_id="pi_operations", hold_amount_pence=1000)
+            e2 = Entry(charity_id=other.id, name="Other", email="other@example.com",
+                       number=6, payment_ref=1)
+            db.session.add_all([e, e2])
+            db.session.commit()
+            self.entry_id, self.other_id = e.id, e2.id
+            self.campaign_id, self.other_campaign_id = campaign.id, other.id
+        self.addCleanup(self.remove_fixture)
+        self.client = app.test_client()
+
+    def remove_fixture(self):
+        with app.app_context():
+            Entry.query.filter(Entry.charity_id.in_([self.campaign_id, self.other_campaign_id])).delete()
+            Charity.query.filter(Charity.id.in_([self.campaign_id, self.other_campaign_id])).delete()
+            db.session.commit()
+
+    def login(self, area):
+        with self.client.session_transaction() as session:
+            session.clear()
+            if area == "admin":
+                session["admin_ok"] = True
+            else:
+                session.update(partner_ok=True, partner_slug="operations-test", partner_charity_id=self.campaign_id)
+
+    def test_entry_forms_actions_and_campaign_isolation(self):
+        for area, page in (("admin", "/admin/charity/operations-test/entries"),
+                           ("partner", "/partner/operations-test/entries")):
+            self.login(area)
+            with patch("raffle_multi.get_connect_status"):
+                html = self.client.get(page).get_data(as_text=True)
+            parser = FormParser()
+            parser.feed(html)
+            self.assertFalse(parser.invalid)
+            self.assertEqual(parser.depth, 0)
+            self.assertIn("<td>1</td>", html)
+            self.assertIn("Tickets sold", html)
+            for _ in range(2):
+                self.client.post(f"/admin/entry/{self.entry_id}/toggle-paid", data={"paid": "1"})
+            with app.app_context():
+                self.assertTrue(db.session.get(Entry, self.entry_id).paid)
+            self.client.post(page + "/bulk?next=" + page + "?filter=unpaid",
+                             data={"action": "mark_unpaid", "ids": str(self.entry_id)})
+            self.client.post(page + "/bulk", data={"action": "mark_paid", "ids": str(self.other_id)})
+            with app.app_context():
+                self.assertFalse(db.session.get(Entry, self.entry_id).paid)
+                self.assertFalse(db.session.get(Entry, self.other_id).paid)
+
+    def test_inventory_dashboard_permissions_and_total(self):
+        self.login("partner")
+        with app.app_context():
+            entry = db.session.get(Entry, self.entry_id)
+            entry.paid = True
+            entry.donation_amount_pence = 1234
+            db.session.commit()
+        root = "/partner/campaign/operations-test"
+        self.assertEqual(self.client.get(root + "/live/status").status_code, 403)
+        self.assertEqual(self.client.get(root + "/live").status_code, 403)
+        self.assertEqual(self.client.get("/partner/campaign/operations-other/numbers.csv").status_code, 403)
+        self.assertIn(b"Numbers taken,Numbers available", self.client.get(root + "/numbers.csv").data)
+        with app.app_context():
+            db.session.get(Charity, self.campaign_id).partner_dashboard_enabled = True
+            db.session.commit()
+        self.assertEqual(self.client.get(root + "/live").status_code, 200)
+        status = self.client.get(root + "/live/status").json
+        self.assertEqual((status["taken"], status["sold"], status["total"]), ([4], 1, 10))
+        self.assertNotIn(4, status["available"])
+        with patch("raffle_multi.get_connect_status"):
+            self.assertIn("£12.12", self.client.get("/partner/operations-test/entries").get_data(as_text=True))
+
+    def test_auto_capture_only_on_post_and_once(self):
+        with app.app_context():
+            db.session.get(Entry, self.entry_id).auto_capture_intent = "pi_operations"
+            db.session.commit()
+        with self.client.session_transaction() as session:
+            session["reveal_entry_id"] = self.entry_id
+            session[f"auto_reveal_{self.entry_id}"] = "token"
+        path = f"/api/reveal-number/{self.entry_id}"
+        authorised = dict(id="pi_operations", currency="gbp", status="requires_capture", amount_capturable=1000)
+        settled = dict(id="pi_operations", currency="gbp", status="succeeded", amount_received=400)
+        with patch("raffle_multi.stripe.PaymentIntent.retrieve", return_value=authorised), \
+             patch("raffle_multi.stripe.PaymentIntent.capture", return_value=settled) as capture, \
+             patch("raffle_multi.stripe.Charge.list", return_value=SimpleNamespace(data=[])):
+            self.assertEqual(self.client.get(path).status_code, 405)
+            self.assertEqual(self.client.post(path).status_code, 403)
+            capture.assert_not_called()
+            for _ in range(2):
+                response = self.client.post(path, headers={"X-Reveal-Token": "token"})
+                self.assertEqual(response.json["ticket_number"], 4)
+            capture.assert_called_once_with("pi_operations", amount_to_capture=400, final_capture=True,
+                                            stripe_account="acct_operations", idempotency_key="reveal-pi_operations")
+            confirmation = self.client.post(f"/confirm-payment/{self.entry_id}", follow_redirects=True)
+            self.assertIn(b"Donation confirmed", confirmation.data)
+            self.assertEqual(capture.call_count, 1)
+
+    def test_manual_reveal_never_captures_and_confirmation_captures_ticket_number(self):
+        with self.client.session_transaction() as session:
+            session["reveal_entry_id"] = self.entry_id
+        with patch("raffle_multi.stripe.PaymentIntent.capture") as capture, \
+             patch("raffle_multi.stripe.PaymentIntent.modify"), \
+             patch("raffle_multi.stripe.Charge.list", return_value=SimpleNamespace(data=[])):
+            self.assertEqual(self.client.get(f"/api/reveal-number/{self.entry_id}").json["ticket_number"], 4)
+            capture.assert_not_called()
+            self.assertEqual(self.client.post(f"/confirm-payment/{self.entry_id}").status_code, 200)
+            capture.assert_called_once_with("pi_operations", amount_to_capture=400, stripe_account="acct_operations")
+
+    def test_multiple_questions_track_only_incorrect_attempts(self):
+        with app.app_context():
+            campaign = db.session.get(Charity, self.campaign_id)
+            campaign.skill_enabled = True
+            campaign.skill_question = "First?"
+            campaign.skill_answers_json = '["A", "B"]'
+            campaign.skill_correct_answer = "A"
+            campaign.extra_skill_questions_json = '[{"question":"Second?","answers":["C","D"],"correct":"D"}]'
+            db.session.commit()
+        with self.client.session_transaction() as session:
+            session["pending_entry"] = {"slug": "operations-test"}
+        path = "/operations-test/skill"
+        page = self.client.get(path)
+        self.assertIn(b"First?", page.data)
+        self.assertIn(b"Second?", page.data)
+        with self.client.session_transaction() as session:
+            token = session["multi_skill_progress"]["seed"]
+        response = self.client.post(path, data={"quiz_token": token, "answer_0": "A", "answer_1": "C"})
+        self.assertIn(b"Answered correctly", response.data)
+        self.assertIn(b"Attempts remaining: 2", response.data)
+        response = self.client.post(path, data={"quiz_token": token, "answer_1": "D"})
+        self.assertTrue(response.location.endswith("/authorise"))
+
+    def test_contact_validates_and_calls_mail_provider_once(self):
+        self.assertIn(b"Contact Us", self.client.get("/contact").data)
+        with self.client.session_transaction() as session:
+            token = session["contact_token"]
+        with patch("raffle_multi.send_contact_message") as send:
+            form = dict(token=token, first_name="Test", last_name="User",
+                        email="test@example.com", message="Hello")
+            self.assertEqual(self.client.post("/contact", data={**form, "email": "bad"}).status_code, 400)
+            send.assert_not_called()
+            self.assertEqual(self.client.post("/contact", data=form).status_code, 302)
+            send.assert_called_once()
+
+    def test_legacy_entry_reference_is_backfilled_without_changing_existing_ids(self):
+        with app.app_context():
+            db.session.get(Entry, self.entry_id).payment_ref = None
+            db.session.commit()
+            migrate_campaign_features()
+            migrate_campaign_features()
+            self.assertEqual(db.session.get(Entry, self.entry_id).payment_ref, 1)
+            self.assertEqual(db.session.get(Entry, self.other_id).payment_ref, 1)

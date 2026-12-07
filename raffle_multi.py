@@ -25,8 +25,15 @@ from urllib.parse import urlparse
 from markupsafe import Markup
 
 import base64
+from urllib.request import Request, urlopen
+from hmac import compare_digest
+from hashlib import sha256
+from itertools import zip_longest
+import re
 
 import stripe
+import bleach
+from bleach.css_sanitizer import CSSSanitizer
 
 # Stripe config
 STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
@@ -34,6 +41,8 @@ STRIPE_PUBLISHABLE_KEY = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
 
 if STRIPE_SECRET_KEY:
     stripe.api_key = STRIPE_SECRET_KEY
+
+CONTACT_EMAIL = "getmynumberfundraise@gmail.com"
 
 POSTAL_ENTRY_ADDRESS = "Unit 163240, PO Box 7169, Poole, BH15 9EL, United Kingdom"
 
@@ -257,6 +266,11 @@ class Charity(db.Model):
     fixed_ticket_price_pence = db.Column(db.Integer, nullable=False, default=0)
     is_sold_out = db.Column(db.Boolean, nullable=False, default=False)
     is_coming_soon = db.Column(db.Boolean, nullable=False, default=False)
+    partner_dashboard_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    campaign_terms_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    campaign_terms_html = db.Column(db.Text)
+    extra_skill_questions_json = db.Column(db.Text)
+    auto_capture_enabled = db.Column(db.Boolean, nullable=False, default=False)
     show_in_past = db.Column(db.Boolean, nullable=False, default=False)
     free_entry_enabled = db.Column(db.Boolean, nullable=False, default=False)
     postal_entry_enabled = db.Column(db.Boolean, nullable=False, default=False)
@@ -290,6 +304,8 @@ class Entry(db.Model):
     stripe_account_id = db.Column(db.String(64), nullable=True)  # snapshot of charity acct at time of hold
     hold_amount_pence = db.Column(db.Integer, nullable=True)  # authorised hold amount for this entry
     payment_ref = db.Column(db.Integer, nullable=True)
+    donation_amount_pence = db.Column(db.Integer)
+    auto_capture_intent = db.Column(db.String(255))
     receipt_url = db.Column(db.String(500), nullable=True)
 
     __table_args__ = (
@@ -1567,60 +1583,43 @@ LAYOUT = """
     opacity:0.6;
   }
 
+  .nav-menu{display:none;position:relative}
+  .nav-menu summary{list-style:none;cursor:pointer;padding:10px;font-size:22px}
+  .nav-menu summary::-webkit-details-marker{display:none}
+  .nav-menu > div{position:absolute;z-index:50;top:100%;right:0;min-width:145px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;box-shadow:var(--shadow)}
+  .nav-menu a{display:block;padding:8px;color:var(--text)}
+  .footer .footer-email{color:inherit;font:inherit}
+  @media(max-width:600px){.nav .nav-links{display:none}.nav-menu{display:block}}
+  .past-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:min(85%,320px);gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 14px}
+  .past-tiles > *{scroll-snap-align:start}
+  .entry-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:14px 0}
+  .entry-summary > div{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft)}
+  .entry-summary strong{display:block;font-size:1.25rem}
+  .inventory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}
+  .ticket-chip{text-align:center;padding:3px;border-radius:5px;font-weight:650;background:#dcf3e6;color:#146249}
+  .ticket-taken{background:#f8e0e1;color:#8c2934;text-decoration:line-through}
+  .campaign-terms{text-align:left;padding:20px 16px;overflow-wrap:anywhere}
+  .campaign-terms ul,.campaign-terms ol{padding-left:1.6em}
+  .contact-trap{position:absolute;left:-10000px}
  </style>
    <script>
-     document.addEventListener('DOMContentLoaded', () => {
-       document.querySelectorAll('form[data-safe-submit]').forEach(f => {
-         f.addEventListener('submit', (e) => {
-           // The button that was actually clicked (important when you have multiple submit buttons)
-           const submitter = e.submitter;
-
-           // If the clicked button has a name/value (e.g. name="status" value="live"),
-           // copy it into a hidden input BEFORE disabling the button,
-           // otherwise Flask won't receive it.
-           if (submitter && submitter.name) {
-             let hidden = f.querySelector(`input[type="hidden"][name="${submitter.name}"]`);
-             if (!hidden) {
-               hidden = document.createElement("input");
-               hidden.type = "hidden";
-               hidden.name = submitter.name;
-               f.appendChild(hidden);
-             }
-             hidden.value = submitter.value || "";
-           }
-
-           // Disable only the clicked button (not "the first submit button in the form")
-           if (submitter) {
-             submitter.disabled = true;
-             submitter.textContent = "Working...";
-           }
-         });
-       });
-     });
-   </script>
-
-   <script>
-     // Prevent double-submit on ALL forms (but do NOT break the first click)
-     document.addEventListener("submit", function(e) {
-       const form = e.target;
-       if (!(form instanceof HTMLFormElement)) return;
-
-       // If already submitting, block
+     document.addEventListener("submit", function(event) {
+       const form = event.target;
+       if (event.defaultPrevented || form.target === "_blank" || form.method !== "post") return;
        if (form.dataset.submitting === "1") {
-         e.preventDefault();
+         event.preventDefault();
          return;
        }
+       // Keep the submitter enabled so the browser sends its value and honours formaction.
        form.dataset.submitting = "1";
-
-       // Disable ONLY the button that was actually clicked
-       const submitter = e.submitter;
-       if (submitter) {
-         submitter.dataset.originalText = submitter.textContent || submitter.value || "";
-         if (submitter.tagName.toLowerCase() === "button") submitter.textContent = "Working…";
-         if (submitter.tagName.toLowerCase() === "input") submitter.value = "Working…";
-         submitter.disabled = true;
-       }
-     }, true);
+       form.setAttribute("aria-busy", "true");
+     });
+     window.addEventListener("pageshow", () => {
+       document.querySelectorAll("form[data-submitting]").forEach(form => {
+         delete form.dataset.submitting;
+         form.removeAttribute("aria-busy");
+       });
+     });
    </script>
 
    </head>
@@ -1637,7 +1636,14 @@ LAYOUT = """
          <div class="nav-links">
            <a href="{{ url_for('admin_charities') }}">Admin</a>
            <a href="{{ url_for('partner_login') }}">Partner</a>
+           <a href="{{ url_for('contact') }}">Contact</a>
          </div>
+         <details class="nav-menu">
+           <summary aria-label="Menu">☰</summary>
+           <div><a href="{{ url_for('admin_charities') }}">Admin</a>
+           <a href="{{ url_for('partner_login') }}">Partner</a>
+           <a href="{{ url_for('contact') }}">Contact Us</a></div>
+         </details>
        </nav>
      <div class="wrap">
 
@@ -1669,10 +1675,15 @@ LAYOUT = """
 
     <footer class="footer" style="margin-top:18px">
       <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center">
-        <span>© {{ datetime.utcnow().year }} Get My Number. All rights reserved.</span>
+        <div style="flex-basis:100%">
+          <div>© {{ datetime.utcnow().year }} Get My Number. All rights reserved.</div>
+          <div>Contact: <a class="footer-email" href="mailto:{{ contact_email }}">{{ contact_email }}</a></div>
+        </div>
         <a href="{{ url_for('terms') }}">Terms</a>
         <span class="muted">•</span>
         <a href="{{ url_for('privacy') }}">Privacy</a>
+        <span class="muted">•</span>
+        <a href="{{ url_for('contact') }}">Contact</a>
       </div>
 
       <div style="margin-top:10px;display:flex;justify-content:center">
@@ -1748,7 +1759,8 @@ def build_ticks_block(items, wrap_card=True):
 def render(body, **ctx):
     path = request.path or ""
     allow_copy = path.startswith("/admin") or path.startswith("/partner")
-    ctx.setdefault("allow_copy", allow_copy)
+    ctx.setdefault("allow_copy", allow_copy or path == "/contact")
+    ctx.setdefault("contact_email", CONTACT_EMAIL)
 
     # Layout mode:
     # - wide: homepage + admin/partner pages
@@ -1777,6 +1789,17 @@ def get_charity_or_404(slug: str) -> Charity:
         db.session.rollback()
 
     return c
+
+def clean_campaign_terms(raw):
+    return bleach.clean(
+        raw,
+        tags={"p", "br", "div", "span", "b", "strong", "i", "em", "u", "ul", "ol", "li",
+              "h3", "h4", "blockquote", "font"},
+        attributes={"font": ["face", "size"], "span": ["style"], "p": ["style"], "div": ["style"]},
+        css_sanitizer=CSSSanitizer(allowed_css_properties={"font-family", "font-size"}),
+        strip=True,
+    ).strip()
+
 
 def available_numbers(c: Charity):
     taken = {n for (n,) in db.session.query(Entry.number).filter(Entry.charity_id == c.id).all()}
@@ -2252,12 +2275,13 @@ def home():
       </p>
     </div>
 
+    <h2 class="section-title">Current Campaigns</h2>
     <div class="tiles-grid">
-            {% for t in tiles_current %}
+      {% for t in tiles_current %}
         {{ render_campaign_tile(t) }}
       {% else %}      
         <p class="muted" style="text-align:center;">
-          No charities yet. Use <a href="{{ url_for('admin_charities') }}">Admin</a> to add one.
+          There are no current campaigns.
         </p>
       {% endfor %}
     </div>
@@ -2272,7 +2296,11 @@ def home():
         </p>
       </div>
 
-      <div class="tiles-grid">
+      <div class="row" style="justify-content:center;margin-bottom:8px">
+        <button type="button" class="pill" aria-label="Previous campaigns" onclick="document.getElementById('past-tiles').scrollBy(-300,0)">← Previous</button>
+        <button type="button" class="pill" aria-label="Next campaigns" onclick="document.getElementById('past-tiles').scrollBy(300,0)">Next →</button>
+      </div>
+      <div class="past-tiles" id="past-tiles" tabindex="0" aria-label="Past campaigns">
         {% for t in tiles_past %}
           {{ render_campaign_tile(t) }}
         {% endfor %}
@@ -2424,6 +2452,11 @@ def terms():
       7. Interruption or failure of utility service.</p>
 
     </div>
+    <section class="stack" style="margin-top:18px">
+      <h2>Contact details</h2>
+      <p>If you would like Get My Number to host your next charity campaign, please contact
+        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+    </section>
     """
     return render(body, title="Terms", page_class="page-legal")
 
@@ -2478,6 +2511,11 @@ def privacy():
       <p><strong>12. Cookies and Basic Logs</strong><br>
       We may use essential cookies or similar technologies required for site operation (such as maintaining sessions). Our servers may also log basic technical information (such as IP address, browser type, and timestamps) for security, diagnostics, and fraud prevention.</p>
     </div>
+    <section class="stack" style="margin-top:18px">
+      <h2>Contact details</h2>
+      <p>If you would like Get My Number to host your next charity campaign, please contact
+        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+    </section>
     """
     return render(body, title="Privacy", page_class="page-legal")
 
@@ -2568,6 +2606,7 @@ def charity_page(slug):
                 session.pop("skill_options", None)
                 session.pop("skill_slug", None)
                 session["skill_attempts"] = 0
+                session.pop("multi_skill_progress", None)
                 return redirect(url_for("skill_gate", slug=charity.slug))
 
             # Always use the Authorise Hold page for every campaign
@@ -2709,7 +2748,7 @@ def charity_page(slug):
 
           <div class="muted" style="font-size:12px; text-align:center; line-height:1.45; margin:6px 0 10px;">
             By continuing, you agree to the
-            <a href="{{ url_for('terms') }}" target="_blank">Campaign Terms &amp; Conditions</a>
+            <a href="{{ url_for('terms') }}" target="_blank">Campaign Terms &amp; Conditions</a>{% if charity.campaign_terms_enabled and campaign_terms %}, the <a href="#campaign-terms">campaign-specific terms</a>{% endif %}
             and
             <a href="{{ url_for('privacy') }}" target="_blank">Privacy Policy</a>.
           </div> 
@@ -2778,6 +2817,13 @@ def charity_page(slug):
         </div>
       </div>
 
+    {% if charity.campaign_terms_enabled and campaign_terms %}
+      <section class="campaign-terms" aria-labelledby="campaign-terms">
+        <h2 id="campaign-terms">Campaign-specific terms and conditions</h2>
+        {{ campaign_terms|safe }}
+      </section>
+    {% endif %}
+
     {% if draw_iso %}
     <script>
       (function(){
@@ -2835,6 +2881,7 @@ def charity_page(slug):
         draw_iso=draw_iso,
         charity_logo=charity_logo,
         poster_data=poster_data,
+        campaign_terms=clean_campaign_terms(charity.campaign_terms_html or ""),
         status=status,
         is_blocked=is_blocked
     )
@@ -2852,6 +2899,10 @@ def skill_gate(slug):
         return _continue_after_skill(charity)
 
     step_current, step_total = flow_step_meta(charity, "skill")
+
+    extra_questions = safe_loads_json(charity.extra_skill_questions_json)
+    if extra_questions:
+        return multi_skill_gate(charity, extra_questions, step_current, step_total)
 
     q = (getattr(charity, "skill_question", "") or "").strip()
     correct = (getattr(charity, "skill_correct_answer", "") or "").strip()
@@ -3175,6 +3226,90 @@ def skill_gate(slug):
         "message": "Incorrect answer. Try again — the options have been refreshed."
     }, 200
 
+def multi_skill_gate(charity, extra_questions, step_current, step_total):
+    questions = [{
+        "question": charity.skill_question,
+        "answers": _parse_skill_answers(charity.skill_answers_json),
+        "correct": charity.skill_correct_answer,
+        "count": charity.skill_display_count,
+    }, *extra_questions]
+    version = sha256(json.dumps(questions, sort_keys=True).encode()).hexdigest()
+    progress = session.get("multi_skill_progress")
+    if not progress or progress["version"] != version:
+        progress = {"version": version, "seed": uuid4().hex,
+                    "attempts": [0] * len(questions), "passed": [False] * len(questions)}
+
+    for index, question in enumerate(questions):
+        answers = question["answers"]
+        correct = question["correct"]
+        if not question["question"] or correct not in answers or len(answers) < 2:
+            flash("This campaign’s questions are temporarily unavailable.")
+            return redirect(url_for("charity_page", slug=charity.slug))
+        rng = random.Random(f"{progress['seed']}:{index}")
+        others = [answer for answer in answers if answer != correct]
+        rng.shuffle(others)
+        question["options"] = [correct, *others[:max(1, int(question.get("count") or 4) - 1)]]
+        rng.shuffle(question["options"])
+
+    if request.method == "POST":
+        if not compare_digest(request.form.get("quiz_token", "").encode(), progress["seed"].encode()):
+            abort(400)
+        for index, question in enumerate(questions):
+            if progress["passed"][index]:
+                continue
+            answer = request.form.get(f"answer_{index}")
+            if answer not in question["options"]:
+                continue
+            if answer == question["correct"]:
+                progress["passed"][index] = True
+            else:
+                progress["attempts"][index] += 1
+        if all(progress["passed"]):
+            session["skill_passed"] = True
+            session.pop("multi_skill_progress", None)
+            return _continue_after_skill(charity)
+        if any(attempts >= 3 for attempts in progress["attempts"]):
+            session.pop("pending_entry", None)
+            session.pop("multi_skill_progress", None)
+            session.pop("skill_passed", None)
+            flash("You’ve used all three attempts for a question. Start again to continue.")
+            return redirect(url_for("charity_page", slug=charity.slug))
+        flash("Check the unanswered or incorrect questions and try again.")
+    session["multi_skill_progress"] = progress
+
+    return render("""
+    <h1>Answer the campaign questions</h1>
+    <p>Answer every question correctly. You have three attempts per question.</p>
+    <form method="post" class="stack">
+      <input type="hidden" name="quiz_token" value="{{ progress.seed }}">
+      {% for question in questions %}
+        {% set i = loop.index0 %}
+        <fieldset class="card secondary">
+          <legend>Question {{ loop.index }}</legend>
+          <p><strong>{{ question.question }}</strong></p>
+          {% if loop.first and charity.skill_image_data %}
+            <img src="{{ charity.skill_image_data }}" alt="Question image" style="max-width:100%">
+          {% endif %}
+          {% if progress.passed[i] %}
+            <p>Answered correctly</p>
+          {% else %}
+            <p class="muted">Attempts remaining: {{ 3 - progress.attempts[i] }}</p>
+            <div class="entry-summary">
+              {% for option in question.options %}
+                <label class="pill"><input type="radio" name="answer_{{ i }}" value="{{ option }}" required> {{ option }}</label>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </fieldset>
+      {% endfor %}
+      <div class="row"><button type="submit" class="btn">Submit answers</button>
+        <a class="pill" href="{{ url_for('charity_page', slug=charity.slug) }}">Cancel</a></div>
+    </form>
+    """, charity=charity, questions=questions, progress=progress, title="Campaign questions",
+        step_current=step_current, step_total=step_total,
+        flow_progress_pct=flow_progress_pct(charity, "skill"))
+
+
 def flow_step_meta(charity, page_key: str):
     """
     Centralised step numbering for the public flow.
@@ -3287,6 +3422,11 @@ def authorise_hold(slug):
         intro_1 = "We will place a temporary card authorisation to reserve your entry."
         intro_2 = ("Once your number is revealed, you are committed to "
                    "<strong>confirming your donation</strong> in support of the charity.")
+        if charity.auto_capture_enabled:
+            intro_2 = (
+                f"When you press Get My Number, you agree to be charged the revealed number in pounds "
+                f"(£1 to £{charity.max_number}). Stripe releases the unused hold after the charge."
+            )
         button_text = "Continue to Card Authorisation"
 
     step_current, step_total = flow_step_meta(charity, "authorise")
@@ -3373,7 +3513,8 @@ def reserve_fixed_checkout(charity, pending, token, account, amount):
         if number is None:
             return None
         entry = Entry(
-            charity_id=charity.id, number=number,
+            charity_id=charity.id,
+            payment_ref=next_payment_ref(charity.id), number=number,
             name=pending["name"], email=pending["email"], phone=pending.get("phone"),
             earmark_arm=pending.get("earmark_arm"), stripe_account_id=account,
             payment_intent_id=f"pending:{token}",
@@ -3408,12 +3549,16 @@ def format_pounds(pence):
 
 
 def pending_fixed_entry(entry):
-    return (entry.payment_intent_id or "").startswith("pending:")
+    return (entry.payment_intent_id or "").startswith("pending:") or (
+        bool(entry.auto_capture_intent) and not entry.paid
+    )
 
 
 def mutable_entries(query):
     return query.filter(Entry.payment_intent_id.is_(None)
-                        | ~Entry.payment_intent_id.startswith("pending:"))
+                        | ~Entry.payment_intent_id.startswith("pending:")).filter(
+        Entry.auto_capture_intent.is_(None) | Entry.paid.is_(True)
+    )
 
 
 def delete_entries(query):
@@ -3434,7 +3579,8 @@ def reconcile_fixed_checkout(reservation, account, intent):
         return None
     marker = f"pending:{reservation.token}"
     Entry.query.filter_by(id=reservation.entry_id, payment_intent_id=marker, paid=False).update(
-        {"payment_intent_id": intent["id"], "paid": True, "paid_at": datetime.utcnow()},
+        {"payment_intent_id": intent["id"], "paid": True, "paid_at": datetime.utcnow(),
+         "donation_amount_pence": reservation.amount_pence},
         synchronize_session=False,
     )
     db.session.commit()
@@ -3528,6 +3674,13 @@ def start_hold(slug):
         if not available_numbers(charity):
             flash("This campaign is no longer accepting entries.")
             return redirect(url_for("charity_page", slug=charity.slug))
+        # The automatic flow keeps one Stripe hold per entry attempt.
+        checkout_options = {}
+        if charity.auto_capture_enabled:
+            if not pending.get("checkout_token"):
+                pending["checkout_token"] = uuid4().hex
+                session["pending_entry"] = pending
+            checkout_options["idempotency_key"] = f"auto-hold-{pending['checkout_token']}"
         # Create Stripe Checkout Session for the hold (manual capture)
         try:
             checkout = stripe.checkout.Session.create(
@@ -3547,11 +3700,13 @@ def start_hold(slug):
                     "metadata": {
                         "charity_slug": charity.slug,
                         "flow": "hold_then_capture",
+                        "auto_capture": "1" if charity.auto_capture_enabled else "0",
                     }
                 },
                 success_url=url_for("hold_success", slug=charity.slug, _external=True) + "?session_id={CHECKOUT_SESSION_ID}",
                 cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
                 stripe_account=acct,
+                **checkout_options,
             )
         except Exception as e:
             app.logger.error(f"Stripe session create error (start_hold): {e}")
@@ -3559,6 +3714,7 @@ def start_hold(slug):
             return redirect(url_for("charity_page", slug=charity.slug))
 
         pending["hold_checkout_id"] = checkout.id
+        pending["hold_auto_capture"] = charity.auto_capture_enabled
         session["pending_entry"] = pending
         return redirect(checkout.url)
 
@@ -3617,8 +3773,13 @@ def hold_success(slug):
         payment_intent_id=payment_intent["id"],
     ).first()
     if existing:
+        pending = session.get("pending_entry") or {}
         if session.get("reveal_entry_id") != existing.id:
-            abort(403)
+            if not existing.auto_capture_intent or pending.get("hold_checkout_id") != session_id or pending.get("slug") != charity.slug:
+                abort(403)
+            session["reveal_entry_id"] = existing.id
+        if existing.paid and existing.auto_capture_intent:
+            return redirect(url_for("automatic_confirmation", entry_id=existing.id))
         if existing.paid:
             flash("This entry has already been confirmed.")
             return redirect(url_for("charity_page", slug=charity.slug))
@@ -3654,6 +3815,7 @@ def hold_success(slug):
                 number=num,
                 earmark_arm=(pending.get("earmark_arm") or None),
                 payment_intent_id=payment_intent["id"],
+                auto_capture_intent=payment_intent["id"] if pending.get("hold_auto_capture") else None,
                 hold_amount_pence=int(payment_intent["amount"] or 0),
                 stripe_account_id=acct,
             )
@@ -3683,6 +3845,10 @@ def hold_success(slug):
 
             except IntegrityError:
                 db.session.rollback()
+                entry = Entry.query.filter_by(auto_capture_intent=payment_intent["id"]).first() if pending.get("hold_auto_capture") else None
+                if entry and entry.charity_id == charity.id:
+                    session["reveal_entry_id"] = entry.id
+                    break
                 entry = None
                 continue
 
@@ -3707,7 +3873,7 @@ def hold_success(slug):
      <div class="hero">
      <div style="text-align:center;">
        <h1>Your Ticket Number</h1>
-       <p class="muted">Press the button to reveal your ticket number.</p>
+       <p class="muted">{% if entry.auto_capture_intent %}Press the button to reveal your ticket number and charge that amount in pounds.{% else %}Press the button to reveal your ticket number.{% endif %}</p>
      </div>
 
      <div style="text-align:center;">
@@ -3741,14 +3907,14 @@ def hold_success(slug):
          <!-- Secondary card: ONLY the 3 tick lines -->
          <div class="card secondary" style="margin-top:0;">
            <div style="font-size:14px;">
-             {{ ticks_block|safe }}
+             {% if entry.auto_capture_intent %}Your donation of £{{ entry.number }} has been charged. Stripe has released the unused part of the authorisation.{% else %}{{ ticks_block|safe }}{% endif %}
            </div>
          </div>
 
          <!-- Everything else stays in the main card (not inside secondary) -->
          <form method="post" action="{{ url_for('confirm_payment', slug=charity.slug, entry_id=entry.id) }}" data-safe-submit style="margin-top:14px;">
 
-           {% if charity.optional_donation_enabled %}
+           {% if charity.optional_donation_enabled and not entry.auto_capture_intent %}
              <label style="display:flex; align-items:center; gap:10px; justify-content:center; flex-wrap:wrap;">
                <span>Donation amount (GBP)</span>
                <input
@@ -3766,7 +3932,7 @@ def hold_success(slug):
              <input type="hidden" id="donation-amount" name="amount_gbp" value="">
            {% endif %}
 
-           {% if charity.optional_donation_enabled %}
+           {% if charity.optional_donation_enabled and not entry.auto_capture_intent %}
              <div id="match-nudge" class="card secondary" style="display:none; margin:12px auto 0; max-width:520px; padding:12px;">
                <div class="muted" style="margin:0; line-height:1.45;">
                  <div style="margin-bottom:6px;">
@@ -3779,7 +3945,7 @@ def hold_success(slug):
              </div>
            {% endif %}
 
-           {% if charity.optional_donation_enabled %}
+           {% if charity.optional_donation_enabled and not entry.auto_capture_intent %}
              <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:10px;">
                <button type="button" class="pill" id="btn-default">
                  Use my number (£<span id="pay-amt-2"></span>)
@@ -3788,10 +3954,10 @@ def hold_success(slug):
            {% endif %}
 
            <button class="btn" type="submit" style="width:100%; margin-top:12px;">
-             {% if charity.optional_donation_enabled %}Confirm Donation{% else %}Confirm &amp; Donate{% endif %}
+             {% if entry.auto_capture_intent %}View confirmation{% elif charity.optional_donation_enabled %}Confirm Donation{% else %}Confirm &amp; Donate{% endif %}
            </button>
          </form>
-         {% if charity.continue_without_donating_enabled %}        
+         {% if charity.continue_without_donating_enabled and not entry.auto_capture_intent %}        
            <div style="display:flex; justify-content:flex-end; margin-top:8px;">
              <form method="post"
                    action="{{ url_for('continue_without_donating', entry_id=entry.id) }}"
@@ -3839,6 +4005,8 @@ def hold_success(slug):
          const nudgeAmt = document.getElementById('nudge-amt');
          const matchNudge = document.getElementById('match-nudge');
          const matchAmt = document.getElementById('match-amt');
+
+         if (!payAmt) return;
 
          function updateMatchNudge() {
            if (!freeEnabled) return;
@@ -4012,15 +4180,15 @@ def hold_success(slug):
        try {
          const resp = await fetch(`/api/reveal-number/${entryId}`, {
            credentials: "same-origin",
+           {% if entry.auto_capture_intent %}
+           method: "POST",
+           headers: {"X-Reveal-Token": {{ reveal_token|tojson }}},
+           {% endif %}
            signal: controller.signal
          });
 
-         if (!resp.ok) {
-           throw new Error(`Server error (${resp.status})`);
-         }
-
          data = await resp.json();
-         if (!data.ok) throw new Error(data.error || "Could not reveal number");
+         if (!resp.ok || !data.ok) throw new Error(data.error || "Could not reveal number");
 
        } catch (e) {
          clearTimeout(t);
@@ -4094,6 +4262,7 @@ def hold_success(slug):
         body,
         charity=charity,
         entry=entry,
+        reveal_token=session.setdefault(f"auto_reveal_{entry.id}", uuid4().hex) if entry.auto_capture_intent else None,
         name=name,
         ticks_block=ticks_block,
         step_current=step_current,
@@ -4206,7 +4375,7 @@ def success(slug):
         title=f"{charity.name} – Thank you",
     )
 
-@app.get("/api/reveal-number/<int:entry_id>")
+@app.route("/api/reveal-number/<int:entry_id>", methods=["GET", "POST"])
 def api_reveal_number(entry_id):
     # Only allow reveal for the entry created in THIS browser session
     if session.get("reveal_entry_id") != entry_id:
@@ -4214,6 +4383,19 @@ def api_reveal_number(entry_id):
 
     # The number is already stored, so a retry can return the same number.
     e = Entry.query.get_or_404(entry_id)
+    if e.auto_capture_intent:
+        if request.method != "POST":
+            abort(405)
+        token = session.get(f"auto_reveal_{e.id}", "")
+        supplied = request.headers.get("X-Reveal-Token", "")
+        if not token or not compare_digest(supplied.encode(), token.encode()):
+            abort(403)
+        try:
+            if not capture_revealed_number(e):
+                return jsonify(ok=False, error="The charge could not be verified. Try again or contact us."), 409
+        except stripe.StripeError:
+            app.logger.warning("Could not verify automatic capture for entry %s", e.id)
+            return jsonify(ok=False, error="The charge could not be verified. Try again or contact us."), 503
 
     return jsonify({
         "ok": True,
@@ -4221,6 +4403,70 @@ def api_reveal_number(entry_id):
         "ticket_value": int(e.number),
         "hold_amount": int((e.hold_amount_pence or HOLD_AMOUNT_PENCE) // 100),
     })
+
+def record_automatic_capture(entry, payment):
+    amount = entry.number * 100
+    if (stripe_field(payment, "id") != entry.auto_capture_intent
+            or stripe_field(payment, "currency") != "gbp"
+            or stripe_field(payment, "status") != "succeeded"
+            or stripe_field(payment, "amount_received") != amount):
+        return False
+    entry.paid = True
+    entry.paid_at = entry.paid_at or datetime.utcnow()
+    entry.donation_amount_pence = amount
+    db.session.commit()
+    return True
+
+
+def capture_revealed_number(entry):
+    amount = entry.number * 100
+    if not 0 < amount <= (entry.hold_amount_pence or 0):
+        return False
+    if entry.paid and entry.donation_amount_pence == amount:
+        return True
+    account = entry.stripe_account_id or ""
+    if not account.startswith("acct_"):
+        return False
+    payment = stripe.PaymentIntent.retrieve(entry.auto_capture_intent, stripe_account=account)
+    if (stripe_field(payment, "id") != entry.auto_capture_intent
+            or stripe_field(payment, "currency") != "gbp"):
+        return False
+    if stripe_field(payment, "status") == "requires_capture":
+        if (stripe_field(payment, "amount_capturable") or 0) < amount:
+            return False
+        payment = stripe.PaymentIntent.capture(
+            entry.auto_capture_intent,
+            amount_to_capture=amount,
+            final_capture=True,
+            stripe_account=account,
+            idempotency_key=f"reveal-{entry.auto_capture_intent}",
+        )
+    return record_automatic_capture(entry, payment)
+
+
+@app.get("/entry/<int:entry_id>/confirmation")
+def automatic_confirmation(entry_id):
+    if session.get("reveal_entry_id") != entry_id:
+        abort(403)
+    entry = Entry.query.get_or_404(entry_id)
+    if not entry.auto_capture_intent or not entry.paid or entry.donation_amount_pence != entry.number * 100:
+        abort(409)
+    if not entry.receipt_url:
+        try:
+            charges = stripe.Charge.list(payment_intent=entry.auto_capture_intent, limit=1,
+                                         stripe_account=entry.stripe_account_id)
+            if charges.data:
+                entry.receipt_url = getattr(charges.data[0], "receipt_url", None)
+                db.session.commit()
+        except stripe.StripeError:
+            app.logger.warning("Receipt link unavailable for entry %s", entry.id)
+    return render("""
+    <h1>Donation confirmed</h1>
+    <p>Thank you. Your ticket number is <strong>#{{ entry.number }}</strong> and you donated <strong>£{{ entry.number }}</strong>.</p>
+    {% if entry.receipt_url %}<a class="btn" href="{{ entry.receipt_url }}" target="_blank" rel="noopener">View receipt</a>{% endif %}
+    <p><a class="pill" href="{{ url_for('charity_page', slug=entry.charity.slug) }}">Back to campaign</a></p>
+    """, entry=entry, title="Donation confirmed")
+
 
 @app.route("/confirm-payment/<int:entry_id>", methods=["POST"])
 def confirm_payment(entry_id):
@@ -4237,6 +4483,8 @@ def confirm_payment(entry_id):
 
     entry = Entry.query.get_or_404(entry_id)
     charity = Charity.query.get_or_404(entry.charity_id)
+    if entry.auto_capture_intent:
+        return redirect(url_for("automatic_confirmation", entry_id=entry.id))
     held = int(entry.hold_amount_pence or 0)
     optional_ok = bool(getattr(charity, "optional_donation_enabled", False))
     no_donation_req = (request.form.get("no_donation") == "1")
@@ -4313,6 +4561,7 @@ def confirm_payment(entry_id):
             )
             entry.paid = True
             entry.paid_at = datetime.utcnow()
+            entry.donation_amount_pence = 0
             db.session.commit()
             flash("Entry confirmed with no donation. Thank you!")
             return redirect(url_for("charity_page", slug=charity.slug))
@@ -4363,6 +4612,7 @@ def confirm_payment(entry_id):
         )
 
     # 3) Mark entry as paid in your DB
+    entry.donation_amount_pence = amount_pence
     entry.paid = True
     entry.paid_at = datetime.utcnow()
     db.session.commit()
@@ -4484,6 +4734,8 @@ def continue_without_donating(entry_id):
         abort(403)
 
     entry = Entry.query.get_or_404(entry_id)
+    if entry.auto_capture_intent:
+        abort(409)
     charity = Charity.query.get_or_404(entry.charity_id)
 
     
@@ -4524,6 +4776,7 @@ def continue_without_donating(entry_id):
             stripe_account=acct,
         )
 
+        entry.donation_amount_pence = 0
         entry.paid = True
         entry.paid_at = datetime.utcnow()
         db.session.commit()
@@ -4605,9 +4858,14 @@ def stripe_webhook():
             return ("OK", 200)
 
         entry = matches[0]
-        if not entry.paid:
-            entry.paid = True
-            entry.paid_at = datetime.utcnow()
+        if entry.auto_capture_intent:
+            if not record_automatic_capture(entry, intent):
+                return ("Payment reconciliation failed", 500)
+        else:
+            if not entry.paid:
+                entry.paid = True
+                entry.paid_at = datetime.utcnow()
+            entry.donation_amount_pence = stripe_field(intent, "amount_received")
             db.session.commit()
     except Exception:
         db.session.rollback()
@@ -4817,7 +5075,30 @@ def admin_charities():
           <textarea name="tile_about" rows="3" placeholder="1–2 sentences about this cause..."></textarea>
         </label>
 
-        <label>Prizes (one per line)
+        <h3 style="margin-top:16px">Campaign-specific terms and conditions</h3>
+      <label><input type="checkbox" name="campaign_terms_enabled" {% if charity.campaign_terms_enabled %}checked{% endif %}> Show campaign-specific terms</label>
+      <input type="hidden" name="campaign_terms_html" id="campaign_terms_input">
+      <div class="about-editor-wrap">
+        <div class="about-toolbar">
+          <button type="button" onclick="formatEditor('campaign_terms_editor','bold')">Bold</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','italic')">Italic</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','underline')">Underline</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','insertUnorderedList')">Bullets</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','insertOrderedList')">Numbered list</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','formatBlock','h3')">Heading</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','formatBlock','p')">Paragraph</button>
+          <select aria-label="Terms font" onchange="formatEditor('campaign_terms_editor','fontName',this.value)">
+            <option value="">Font</option><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Courier New</option>
+          </select>
+          <select aria-label="Terms text size" onchange="formatEditor('campaign_terms_editor','fontSize',this.value)">
+            <option value="">Size</option><option value="2">Small</option><option value="3">Normal</option><option value="5">Large</option>
+          </select>
+          <button type="button" onclick="clearEditor('campaign_terms_editor')">Clear formatting</button>
+        </div>
+        <div class="about-editor" id="campaign_terms_editor" contenteditable="true" role="textbox"
+             aria-label="Campaign-specific terms" aria-multiline="true"></div>
+      </div>
+      <label>Prizes (one per line)
           <textarea name="prizes" rows="4" placeholder="Prize 1&#10;Prize 2&#10;Prize 3"></textarea>
         </label>
         <div style="margin-top:8px"><button class="btn">Add / Save</button></div>
@@ -5141,6 +5422,28 @@ def edit_charity(slug):
                 if charity.skill_correct_answer.lower() not in bank_lower:
                     msg = "Skill question: the correct answer must exactly match one of the answers you entered."
 
+        if "skill_question_count" in request.form:
+            count = request.form.get("skill_question_count", type=int)
+            extra_questions = []
+            if count is None or not 1 <= count <= 10:
+                msg = "Choose between 1 and 10 questions."
+                count = 1
+            for i in range(2, count + 1):
+                question = request.form.get(f"skill_question_{i}", "").strip()
+                options = _parse_skill_answers(request.form.get(f"skill_answers_{i}", ""))
+                supplied = request.form.get(f"skill_correct_{i}", "").strip()
+                correct = next((option for option in options if option.casefold() == supplied.casefold()), "")
+                if charity.skill_enabled and (not question or len(options) < 2 or not correct):
+                    msg = f"Question {i} needs a prompt, at least two options and a matching correct answer."
+                extra_questions.append(dict(question=question, answers=options, correct=correct or supplied))
+            if charity.skill_enabled and count > 1:
+                matched = next((a for a in answers if a.casefold() == charity.skill_correct_answer.casefold()), "")
+                if not (charity.skill_question and len(answers) >= 2 and matched):
+                    msg = "Question 1 needs a prompt, at least two options and a matching correct answer."
+                else:
+                    charity.skill_correct_answer = matched
+            charity.extra_skill_questions_json = json.dumps(extra_questions) if extra_questions else None
+
         # Keep legacy flags in sync with campaign_status.
         # Do not read old checkbox fields here because the edit page now uses campaign_status buttons.
         charity.is_live = (charity.campaign_status == "live")
@@ -5152,6 +5455,11 @@ def edit_charity(slug):
         charity.continue_without_donating_enabled = bool(request.form.get("continue_without_donating_enabled"))
         charity.earmark_enabled = bool(request.form.get("earmark_enabled"))
         charity.show_in_past = bool(request.form.get("show_in_past"))
+        charity.partner_dashboard_enabled = bool(request.form.get("partner_dashboard_enabled"))
+        charity.campaign_terms_enabled = bool(request.form.get("campaign_terms_enabled"))
+        charity.campaign_terms_html = clean_campaign_terms(request.form.get("campaign_terms_html", ""))
+        if charity.campaign_terms_enabled and not bleach.clean(charity.campaign_terms_html, tags=[], strip=True).replace("&nbsp;", "").strip():
+            msg = "Enter campaign-specific terms before enabling them."
 
         charity.auto_live_enabled = bool(request.form.get("auto_live_enabled"))
         charity.auto_end_enabled = bool(request.form.get("auto_end_enabled"))
@@ -5190,6 +5498,14 @@ def edit_charity(slug):
         charity.fixed_price_enabled = bool(request.form.get("fixed_price_enabled"))
         fixed_price_raw = request.form.get("fixed_ticket_price_gbp")
         charity.fixed_ticket_price_pence = price_to_pence(fixed_price_raw, charity.fixed_ticket_price_pence or 0)
+
+        if "auto_capture_setting" in request.form:
+            charity.auto_capture_enabled = bool(request.form.get("auto_capture_enabled"))
+        if charity.auto_capture_enabled and (
+            charity.fixed_price_enabled or charity.free_entry_enabled or charity.optional_donation_enabled
+            or charity.continue_without_donating_enabled
+        ):
+            msg = "Automatic capture requires a number-based campaign without an optional donation or £0 checkout."
 
         # Commit at the end so toggles persist
         if not msg:
@@ -5364,6 +5680,10 @@ def edit_charity(slug):
         <textarea name="prizes" rows="5" placeholder="Prize 1&#10;Prize 2&#10;Prize 3">{{ prizes_text or "" }}</textarea>
       </label>
 
+      <input type="hidden" name="auto_capture_setting" value="1">
+      <label><input type="checkbox" name="auto_capture_enabled" {% if charity.auto_capture_enabled %}checked{% endif %}> Charge automatically when the ticket number is revealed</label>
+      <p class="muted">For number-based entries only. Optional donation and £0 checkout must be off. Free postal entry is separate.</p>
+
       <label>Hold amount (pence)
         <input
           type="number"
@@ -5426,8 +5746,9 @@ def edit_charity(slug):
 
       <label style="display:flex;gap:10px;align-items:center;margin-top:6px">
         <input type="checkbox" name="show_in_past" {% if charity.show_in_past %}checked{% endif %}>
-        Show in “Past Campaigns” section on homepage
+        Mark as a past campaign on the homepage
       </label>
+      <label><input type="checkbox" name="partner_dashboard_enabled" {% if charity.partner_dashboard_enabled %}checked{% endif %}> Enable the live dashboard for this campaign’s partners</label>
 
       <label style="display:flex;gap:10px;align-items:center;margin-top:6px">
         <input type="checkbox" name="free_entry_enabled" {% if charity.free_entry_enabled %}checked{% endif %}>
@@ -5536,6 +5857,35 @@ def edit_charity(slug):
         <input type="number" name="skill_display_count" min="2" max="8" value="{{ charity.skill_display_count or 4 }}">
       </label>
 
+      <label>Number of multiple-choice questions
+        <select id="skill-question-count" name="skill_question_count">
+          {% for i in range(1, 11) %}<option value="{{ i }}" {% if i == extra_questions|length + 1 %}selected{% endif %}>{{ i }}</option>{% endfor %}
+        </select>
+      </label>
+      {% for i in range(2, 11) %}
+        {% set q = extra_questions[i - 2] if i - 2 < extra_questions|length else {} %}
+        <fieldset class="card secondary extra-skill-question" data-number="{{ i }}">
+          <legend>Question {{ i }}</legend>
+          <label>Prompt<input name="skill_question_{{ i }}" value="{{ q.get('question', '') }}"></label>
+          <label>Answer choices (one per line)<textarea name="skill_answers_{{ i }}" rows="4">{{ q.get('answers', [])|join('\n') }}</textarea></label>
+          <label>Correct answer<input name="skill_correct_{{ i }}" value="{{ q.get('correct', '') }}"></label>
+        </fieldset>
+      {% endfor %}
+      <script>
+        (() => {
+          const count = document.getElementById('skill-question-count');
+          const questions = document.querySelectorAll('.extra-skill-question');
+          function update() {
+            questions.forEach(question => {
+              question.hidden = Number(question.dataset.number) > Number(count.value);
+              question.disabled = question.hidden;
+            });
+          }
+          count.addEventListener('change', update);
+          update();
+        })();
+      </script>
+
       <h3 style="margin-top:16px;">Campaign Status</h3>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -5625,8 +5975,11 @@ def edit_charity(slug):
 
       document.getElementById('tile_about_editor').innerHTML = tileAboutData || "";
       document.getElementById('page_about_editor').innerHTML = pageAboutData || "";
+      document.getElementById('campaign_terms_editor').innerHTML = {{ clean_terms|tojson }};
 
       document.getElementById('edit_charity_form').addEventListener('submit', function () {
+        document.getElementById('campaign_terms_input').value =
+          document.getElementById('campaign_terms_editor').innerHTML.trim();
         document.getElementById('tile_about_input').value =
           document.getElementById('tile_about_editor').innerHTML.trim();
 
@@ -5654,12 +6007,190 @@ def edit_charity(slug):
         msg=msg, 
         earmark_options_raw=earmark_options_raw,
         draw_value=draw_value,
-        skill_answers_text=skill_answers_text, 
+        skill_answers_text=skill_answers_text,
+        clean_terms=clean_campaign_terms(charity.campaign_terms_html or ""), 
         min_hold=min_hold_gbp,
         current_hold_gbp=current_hold_gbp,
         prizes_text=prizes_text,
+        extra_questions=safe_loads_json(charity.extra_skill_questions_json) or [],
         title=f"Edit {charity.name}",
     )
+
+ENTRY_OVERVIEW = """
+    <div class="entry-summary">
+      <div>Tickets sold<strong>{{ inventory.sold }}</strong></div>
+      <div>Tickets left<strong>{{ inventory.available|length }}</strong></div>
+      <div>Total raise*<strong>£{{ inventory.net }}</strong></div>
+    </div>
+    <p class="muted">* Estimated after a 1.8% Stripe fee. Older payments without a recorded amount may be estimated.</p>
+    <details style="margin:10px 0">
+      <summary class="pill">Taken and available numbers</summary>
+      <p style="margin:8px 0"><a class="pill" href="{{ url_for('inventory_csv', area=area, slug=charity.slug) }}">Export numbers CSV</a></p>
+      <h3>Taken or reserved</h3>
+      <div class="inventory-grid">{% for n in inventory.taken %}<span class="ticket-chip ticket-taken">{{ n }}</span>{% else %}None{% endfor %}</div>
+      <h3 style="margin-top:10px">Available</h3>
+      <div class="inventory-grid">{% for n in inventory.available %}<span class="ticket-chip">{{ n }}</span>{% else %}None{% endfor %}</div>
+    </details>
+"""
+
+
+def ticket_inventory(charity):
+    rows = db.session.query(
+        Entry.number, Entry.paid, Entry.donation_amount_pence, FixedCheckout.amount_pence
+    ).outerjoin(FixedCheckout, FixedCheckout.entry_id == Entry.id).filter(
+        Entry.charity_id == charity.id
+    ).order_by(Entry.number).all()
+    taken = {row.number for row in rows if 1 <= row.number <= charity.max_number}
+    paid = [row for row in rows if row.paid]
+    gross = sum(
+        next(amount for amount in (row.donation_amount_pence, row.amount_pence,
+            charity.fixed_ticket_price_pence if charity.fixed_price_enabled else row.number * 100)
+            if amount is not None)
+        for row in paid
+    )
+    return dict(taken=sorted(taken), sold=len(paid), total=charity.max_number,
+                available=[n for n in range(1, charity.max_number + 1) if n not in taken],
+                net=format_pounds((gross * 982 + 500) // 1000))
+
+
+def entries_campaign(area, slug, dashboard=False):
+    if area == "admin" and session.get("admin_ok"):
+        return Charity.query.filter_by(slug=slug).first_or_404()
+    if area == "partner":
+        charity = partner_guard(slug)
+        if charity and (not dashboard or charity.partner_dashboard_enabled):
+            return charity
+    abort(403)
+
+
+@app.get("/<area>/campaign/<slug>/numbers.csv")
+def inventory_csv(area, slug):
+    inventory = ticket_inventory(entries_campaign(area, slug))
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Numbers taken", "Numbers available"])
+    writer.writerows(zip_longest(inventory["taken"], inventory["available"], fillvalue=""))
+    return send_file(io.BytesIO(output.getvalue().encode("utf-8-sig")), mimetype="text/csv",
+                     as_attachment=True, download_name=f"{slug}_numbers.csv", max_age=0)
+
+
+@app.get("/<area>/campaign/<slug>/live/status")
+def dashboard_status(area, slug):
+    charity = entries_campaign(area, slug, dashboard=True)
+    inventory = ticket_inventory(charity)
+    return jsonify(taken=inventory["taken"], available=inventory["available"],
+                   sold=inventory["sold"], total=inventory["total"],
+                   draw=charity.draw_at.isoformat() if charity.draw_at else None
+    ), 200, {"Cache-Control": "no-store"}
+
+
+@app.get("/<area>/campaign/<slug>/live")
+def live_dashboard(area, slug):
+    charity = entries_campaign(area, slug, dashboard=True)
+    return render("""
+    <style>
+      .live-board{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:12px}
+      .live-board:fullscreen{background:#f1fbfa;overflow:auto;padding:clamp(8px,2vh,24px);height:100%}
+      .live-board header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+      .live-board header img{max-height:54px;max-width:150px;object-fit:contain}
+      .live-board main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:12px;min-height:0}
+      .live-board aside{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-height:0}
+      .live-board .inventory-grid{align-content:start;overflow:auto;min-height:0}
+      .live-board .ticket-chip{font-size:clamp(9px,1.5vh,15px);padding:2px}
+      .live-list{padding:8px;border-radius:8px;overflow:auto;overflow-wrap:anywhere;font-size:clamp(10px,1.6vh,16px)}
+      .live-list.taken{background:#f8e0e1;color:#8c2934}
+      .live-list.available{background:#dcf3e6;color:#146249}
+      .live-board:fullscreen .inventory-grid{grid-template-columns:repeat(auto-fill,minmax(29px,1fr))}
+      @media(max-width:600px){.live-board:not(:fullscreen) main{grid-template-columns:1fr}}
+    </style>
+    <section class="live-board" id="live-board">
+      <header>
+        {% if logo %}<img src="{{ logo }}" alt="{{ charity.name }} logo">{% endif %}
+        <div><h1>{{ charity.name }}</h1><p id="draw-countdown"></p></div>
+        <button class="pill" type="button" id="full-screen">Full screen</button>
+      </header>
+      <main>
+        <div class="inventory-grid" id="live-grid" aria-label="Ticket numbers"></div>
+        <aside>
+          <div class="live-list taken"><h2>Taken</h2><p id="live-taken"></p></div>
+          <div class="live-list available"><h2>Available</h2><p id="live-available"></p></div>
+        </aside>
+      </main>
+      <footer>
+        <p id="live-update" class="muted" role="status"></p>
+        <strong id="live-sold"></strong>
+        <div class="progress" style="margin-top:6px"><i id="live-progress"></i></div>
+      </footer>
+    </section>
+    <script>
+    (() => {
+      const byId = id => document.getElementById(id);
+      const board = byId('live-board');
+      const button = byId('full-screen');
+      const endpoint = {{ url_for('dashboard_status', area=area, slug=charity.slug)|tojson }};
+      let draw = null;
+      let fingerprint = '';
+      button.hidden = !board.requestFullscreen;
+      button.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await board.requestFullscreen();
+        } catch { byId('live-update').textContent = 'Full screen is unavailable.'; }
+      });
+      document.addEventListener('fullscreenchange', () => {
+        button.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+      });
+      function countdown() {
+        if (!draw) { byId('draw-countdown').textContent = 'Draw time to be announced'; return; }
+        const seconds = Math.ceil((new Date(draw) - new Date()) / 1000);
+        if (seconds <= 0) { byId('draw-countdown').textContent = 'Draw time has passed'; return; }
+        byId('draw-countdown').textContent = 'Draw in ' + Math.floor(seconds / 86400) + 'd ' +
+          Math.floor(seconds / 3600) % 24 + 'h ' + Math.floor(seconds / 60) % 60 + 'm ' + seconds % 60 + 's';
+      }
+      async function update() {
+        try {
+          const response = await fetch(endpoint, {cache:'no-store'});
+          if (response.status === 403) {
+            ['live-grid','live-taken','live-available','live-sold'].forEach(id => byId(id).textContent = '');
+            byId('live-progress').style.width = '0%';
+            byId('live-update').textContent = 'Dashboard access has ended.';
+            return;
+          }
+          if (!response.ok) throw new Error('refresh failed');
+          const data = await response.json();
+          draw = data.draw;
+          countdown();
+          const next = JSON.stringify([data.total, data.taken]);
+          if (next !== fingerprint) {
+            const taken = new Set(data.taken);
+            const grid = document.createDocumentFragment();
+            for (let n = 1; n <= data.total; n++) {
+              const chip = document.createElement('span');
+              chip.className = taken.has(n) ? 'ticket-chip ticket-taken' : 'ticket-chip';
+              chip.textContent = n;
+              chip.setAttribute('aria-label', n + (taken.has(n) ? ' taken' : ' available'));
+              grid.appendChild(chip);
+            }
+            byId('live-grid').replaceChildren(grid);
+            byId('live-taken').textContent = data.taken.join(', ') || 'None';
+            byId('live-available').textContent = data.available.join(', ') || 'None';
+            fingerprint = next;
+          }
+          const pct = data.total ? Math.floor(100 * data.sold / data.total) : 0;
+          byId('live-sold').textContent = 'Tickets sold: ' + data.sold + ' / ' + data.total + ' (' + pct + '%)';
+          byId('live-progress').style.width = Math.min(100, pct) + '%';
+          byId('live-update').textContent = '';
+        } catch { byId('live-update').textContent = 'Could not refresh. Retrying…'; }
+        setTimeout(update, 5000);
+      }
+      setInterval(countdown, 1000);
+      update();
+    })();
+    </script>
+    """, charity=charity, area=area, logo=charity.logo_data or
+        (KEHILLA_LOGO_DATA_URI if slug == "thekehilla" else None),
+        layout_mode="layout-wide", title=f"{charity.name} – Live dashboard"), 200, {"Cache-Control": "no-store"}
+
 
 # ====== ADMIN: ENTRIES / CSV / BULK ==========================================
 
@@ -5699,7 +6230,12 @@ def admin_charity_entries(slug):
     ]
 
     body = """
-    <h2>Entries — {{ charity.name }}</h2>
+    <div class="row" style="justify-content:space-between">
+      <h2>Entries — {{ charity.name }}</h2>
+      {% if area == 'admin' or charity.partner_dashboard_enabled %}
+        <a class="pill" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
+      {% endif %}
+    </div>
     <p class="muted">Total: {{ entries|length }}</p>
 
     <p>
@@ -5756,7 +6292,8 @@ def admin_charity_entries(slug):
       {% endif %}
     </form>
 
-    <form method="post" action="{{ url_for('admin_bulk_entries', slug=charity.slug) }}">
+    """ + ENTRY_OVERVIEW + """
+    <form method="post" action="{{ url_for('admin_bulk_entries', slug=charity.slug, next=request.full_path) }}">
       <div class="row" style="margin:8px 0">
         <button class="pill" type="submit" name="action" value="mark_paid">Mark paid</button>
         <button class="pill" type="submit" name="action" value="mark_unpaid">Unmark</button>
@@ -5769,26 +6306,19 @@ def admin_charity_entries(slug):
           <tr>
             <th><input type="checkbox" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"></th>
             <th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Earmark</th>
-	    <th>Number</th><th>PI</th><th>Created</th><th>Paid</th><th>Actions</th>
+	    <th>Number</th><th>Created</th><th>Paid</th><th>Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for e in entries %}
             <tr>
               <td><input class="rowcb" type="checkbox" name="ids" value="{{ e.id }}"></td>
-              <td>{{ e.id }}</td>
+              <td>{{ e.payment_ref }}</td>
               <td>{{ e.name }}</td>
               <td>{{ e.email }}</td>
               <td>{{ e.phone }}</td>
               <td class="muted">{{ e.earmark_arm or "" }}</td>
-              <td><strong>#{{ e.number }}</strong></td>
-              <td class="muted">
-                {% if e.payment_ref %}
-                  {{ e.payment_ref }}
-                {% else %}
-                  -
-                {% endif %}
-              </td>           
+              <td><strong>#{{ e.number }}</strong></td>           
               <td>{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
               <td>
                 {{ "Yes" if e.paid else "No" }}
@@ -5799,20 +6329,17 @@ def admin_charity_entries(slug):
                     class="pill"
                     type="submit"
                     formmethod="post"
+                    name="paid" value="{{ '0' if e.paid else '1' }}"
                     formaction="{{ url_for('toggle_paid', entry_id=e.id, next=request.full_path) }}"
                   >
                     {{ "Unmark" if e.paid else "Mark paid" }}
                   </button>
-                </form>
 
                 <a class="pill" href="{{ url_for('admin_edit_entry', slug=charity.slug, entry_id=e.id) }}">Edit</a>
 
-                <form method="post"
-                      action="{{ url_for('admin_delete_entry', slug=charity.slug, entry_id=e.id) }}"
-                      style="display:inline"
-                      onsubmit="return confirm('Delete this entry?')">
-                  <button class="btn danger small" type="submit">Delete</button>
-                </form>
+                <button class="btn danger small" type="submit"
+                        formaction="{{ url_for('admin_delete_entry', slug=charity.slug, entry_id=e.id) }}"
+                        onclick="return confirm('Delete this entry?')">Delete</button>
               </td>
             </tr>
           {% endfor %}
@@ -5824,6 +6351,8 @@ def admin_charity_entries(slug):
         body,
         charity=charity,
         entries=entries,
+        area="admin",
+        inventory=ticket_inventory(charity),
         earmark_values=earmark_values,
         title=f"{charity.name} – Entries"
     )
@@ -6049,11 +6578,11 @@ def admin_charity_entries_csv(slug):
     output = io.StringIO()
     w = csv.writer(output)
 
-    w.writerow(["id","payment_ref","name","email","phone","earmark","number","payment_intent_id","created_at","paid","paid_at","charity_slug","charity_name"])
+    w.writerow(["id","payment_ref","name","email","phone","earmark","number","payment_intent_id","created_at","paid","paid_at","charity_slug","charity_name","donation_amount_pence"])
 
     for e in entries:
         w.writerow([
-            e.id,
+            e.payment_ref or "",
             e.payment_ref or "",
             e.name,
             e.email,
@@ -6064,7 +6593,8 @@ def admin_charity_entries_csv(slug):
             e.created_at.isoformat() if e.created_at else "",
             1 if e.paid else 0,
             e.paid_at.isoformat() if e.paid_at else "",
-            charity.slug, charity.name
+            charity.slug, charity.name,
+            e.donation_amount_pence if e.donation_amount_pence is not None else ""
         ])
 
     data = output.getvalue().encode("utf-8")
@@ -6100,6 +6630,7 @@ def admin_charity_entries_import_csv(slug):
     imported = 0
     updated = 0
     skipped = 0
+    used_refs = {ref for (ref,) in db.session.query(Entry.payment_ref).filter_by(charity_id=charity.id) if ref is not None}
 
     for row in reader:
         try:
@@ -6151,6 +6682,11 @@ def admin_charity_entries_import_csv(slug):
             except ValueError:
                 payment_ref = None
 
+        donation_amount = None
+        raw_amount = (row.get("donation_amount_pence") or "").strip()
+        if raw_amount.isdecimal() and len(raw_amount) <= 9:
+            donation_amount = int(raw_amount)
+
         # Upsert based on unique constraint (charity_id, number)
         existing = Entry.query.filter_by(charity_id=charity.id, number=number).first()
         if (existing and pending_fixed_entry(existing)) or (payment_intent_id or "").startswith("pending:"):
@@ -6161,7 +6697,10 @@ def admin_charity_entries_import_csv(slug):
             existing.email = email or existing.email
             existing.phone = phone
             existing.earmark_arm = earmark
-            existing.payment_intent_id = payment_intent_id
+            if not existing.auto_capture_intent:
+                existing.payment_intent_id = payment_intent_id
+                if donation_amount is not None:
+                    existing.donation_amount_pence = donation_amount
             existing.created_at = created_at or existing.created_at
             existing.paid = paid
             existing.paid_at = paid_at if paid else None
@@ -6169,9 +6708,12 @@ def admin_charity_entries_import_csv(slug):
             if existing.payment_ref is None:
                 existing.payment_ref = payment_ref or next_payment_ref(charity.id)
         else:
+            ref = payment_ref if payment_ref and payment_ref > 0 and payment_ref not in used_refs else max(used_refs, default=0) + 1
+            used_refs.add(ref)
             e = Entry(
                 charity_id=charity.id,
-                payment_ref=(payment_ref or next_payment_ref(charity.id)),
+                payment_ref=ref,
+                donation_amount_pence=donation_amount,
                 name=name or "Unknown",
                 email=email or "unknown@example.com",
                 phone=phone,
@@ -6195,16 +6737,25 @@ def partner_entries_csv(slug):
     if not charity:
         return redirect(url_for("partner_login"))
 
-    entries = Entry.query.filter_by(charity_id=charity.id).order_by(Entry.id.asc()).all()
+    entries = Entry.query.filter_by(charity_id=charity.id)
+    flt = request.args.get("filter")
+    earmark = (request.args.get("earmark") or "").strip()
+    if flt in ("paid", "unpaid"):
+        entries = entries.filter(Entry.paid.is_(flt == "paid"))
+    if earmark == "__none__":
+        entries = entries.filter((Entry.earmark_arm.is_(None)) | (Entry.earmark_arm == ""))
+    elif earmark:
+        entries = entries.filter(Entry.earmark_arm == earmark)
+    entries = entries.order_by(Entry.id.asc()).all()
     output = io.StringIO()
     w = csv.writer(output)
 
     # Include earmark in export
-    w.writerow(["id","payment_ref","name","email","phone","earmark","number","payment_intent_id","created_at","paid","paid_at","charity_slug","charity_name"])
+    w.writerow(["id","payment_ref","name","email","phone","earmark","number","payment_intent_id","created_at","paid","paid_at","charity_slug","charity_name","donation_amount_pence"])
 
     for e in entries:
         w.writerow([
-            e.id,
+            e.payment_ref or "",
             e.payment_ref or "",
             e.name,
             e.email,
@@ -6216,7 +6767,8 @@ def partner_entries_csv(slug):
             1 if e.paid else 0,
             e.paid_at.isoformat() if e.paid_at else "",
             charity.slug,
-            charity.name
+            charity.name,
+            e.donation_amount_pence if e.donation_amount_pence is not None else ""
         ])
 
     data = output.getvalue().encode("utf-8")
@@ -6237,11 +6789,18 @@ def toggle_paid(entry_id):
         abort(403)
     if pending_fixed_entry(e):
         abort(409, "This entry has a pending Stripe checkout.")
-    e.paid = not e.paid
-    e.paid_at = datetime.utcnow() if e.paid else None
+    desired = request.form.get("paid")
+    paid = desired == "1" if desired in ("0", "1") else not e.paid
+    if e.paid != paid:
+        e.paid = paid
+        e.paid_at = datetime.utcnow() if paid else None
     db.session.commit()
     endpoint = "admin_charity_entries" if is_admin else "partner_entries"
     entries_url = url_for(endpoint, slug=e.charity.slug)
+    return entries_redirect(entries_url)
+
+
+def entries_redirect(entries_url):
     next_url = request.args.get("next", "")
     if next_url.split("?", 1)[0] == entries_url:
         return redirect(next_url)
@@ -6252,7 +6811,7 @@ def admin_bulk_entries(slug):
     if not session.get("admin_ok"): return redirect(url_for("admin_charities"))
     charity = Charity.query.filter_by(slug=slug).first_or_404()
     ids = request.form.getlist("ids"); action = request.form.get("action")
-    if not ids or not action: return redirect(url_for("admin_charity_entries", slug=slug))
+    if not ids or not action: return entries_redirect(url_for("admin_charity_entries", slug=slug))
     q = mutable_entries(Entry.query.filter(Entry.charity_id == charity.id, Entry.id.in_(ids)))
     now = datetime.now()
     if action == "mark_paid":
@@ -6263,7 +6822,7 @@ def admin_bulk_entries(slug):
         db.session.commit()
     elif action == "delete":
         delete_entries(q); db.session.commit()
-    return redirect(url_for("admin_charity_entries", slug=slug))
+    return entries_redirect(url_for("admin_charity_entries", slug=slug))
 
 # ====== ADMIN: PARTNER USERS ==================================================
 
@@ -6407,7 +6966,12 @@ def partner_entries(slug):
             .all()
     ]
     body = """
-    <h2>Entries — {{ charity.name }}</h2>
+    <div class="row" style="justify-content:space-between">
+      <h2>Entries — {{ charity.name }}</h2>
+      {% if area == 'admin' or charity.partner_dashboard_enabled %}
+        <a class="pill" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
+      {% endif %}
+    </div>
     <div class="row" style="margin:10px 0 12px 0; gap:8px;">
       <span class="badge">Campaign: <strong style="margin-left:6px">{{ status }}</strong></span>
 
@@ -6424,7 +6988,7 @@ def partner_entries(slug):
     <p class="muted">Total: {{ entries|length }}</p>
     <p>
       <a class="pill" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>
-      <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug) }}">Download CSV</a>
+      <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=request.args.get('earmark','')) }}">Download CSV</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=request.args.get('earmark','')) }}">Unpaid</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=request.args.get('earmark','')) }}">Paid</a>
@@ -6450,7 +7014,8 @@ def partner_entries(slug):
       {% endif %}
     </form>
 
-    <form method="post" action="{{ url_for('partner_bulk_entries', slug=charity.slug) }}">
+    """ + ENTRY_OVERVIEW + """
+    <form method="post" action="{{ url_for('partner_bulk_entries', slug=charity.slug, next=request.full_path) }}">
       <div class="row" style="margin:8px 0">
         <button class="pill" type="submit" name="action" value="mark_paid">Mark paid</button>
         <button class="pill" type="submit" name="action" value="mark_unpaid">Unmark</button>
@@ -6462,25 +7027,18 @@ def partner_entries(slug):
         <thead><tr>
           <th><input type="checkbox" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"></th>
           <th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Earmark</th>
-          <th>No.</th><th>PI</th><th>Created</th><th>Paid</th><th>Actions</th>
+          <th>No.</th><th>Created</th><th>Paid</th><th>Actions</th>
         </tr></thead>
         <tbody>
         {% for e in entries %}
           <tr>
             <td><input class="rowcb" type="checkbox" name="ids" value="{{ e.id }}"></td>
-            <td>{{ e.id }}</td>
+            <td>{{ e.payment_ref }}</td>
             <td>{{ e.name }}</td>
             <td>{{ e.email }}</td>
             <td>{{ e.phone }}</td>
             <td class="muted">{{ e.earmark_arm or "" }}</td>
             <td><strong>#{{ e.number }}</strong></td>
-            <td class="muted">
-              {% if e.payment_ref %}
-                {{ e.payment_ref }}
-              {% else %}
-                -
-              {% endif %}
-            </td>
             <td>{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
             <td>{{ "Yes" if e.paid else "No" }}</td>
             <td>
@@ -6489,6 +7047,7 @@ def partner_entries(slug):
                 class="pill"
                 type="submit"
                 formmethod="post"
+                name="paid" value="{{ '0' if e.paid else '1' }}"
                 formaction="{{ url_for('toggle_paid', entry_id=e.id, next=request.full_path) }}"
               >
                 {{ "Unmark" if e.paid else "Mark paid" }}
@@ -6516,6 +7075,8 @@ def partner_entries(slug):
         body,
         charity=charity,
         entries=entries,
+        area="partner",
+        inventory=ticket_inventory(charity),
         connect=connect,
         status=status,
         total_entries=total_entries,
@@ -6679,7 +7240,7 @@ def partner_bulk_entries(slug):
     charity = partner_guard(slug)
     if not charity: return redirect(url_for("partner_login"))
     ids = request.form.getlist("ids"); action = request.form.get("action")
-    if not ids or not action: return redirect(url_for("partner_entries", slug=slug))
+    if not ids or not action: return entries_redirect(url_for("partner_entries", slug=slug))
     q = mutable_entries(Entry.query.filter(Entry.charity_id == charity.id, Entry.id.in_(ids)))
     now = datetime.now()
     if action == "mark_paid":
@@ -6690,7 +7251,7 @@ def partner_bulk_entries(slug):
         db.session.commit()
     elif action == "delete":
         delete_entries(q); db.session.commit()
-    return redirect(url_for("partner_entries", slug=slug))
+    return entries_redirect(url_for("partner_entries", slug=slug))
 
 # ====== (Optional) MANUAL MIGRATION ==========================================
 
@@ -6778,6 +7339,48 @@ def admin_migrate():
         print("Charity auto-migration check failed:", e)
     return "Migration attempted. Go back to Entries and refresh."
 
+def migrate_campaign_features():
+    # Add nullable payment fields and opt-in campaign fields before reading models.
+    columns = {
+        "charity": {
+            "partner_dashboard_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
+            "campaign_terms_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
+            "campaign_terms_html": "TEXT",
+            "extra_skill_questions_json": "TEXT",
+            "auto_capture_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
+        },
+        "entry": {
+            "donation_amount_pence": "INTEGER",
+            "auto_capture_intent": "VARCHAR(255)",
+        },
+    }
+    with db.engine.begin() as conn:
+        if conn.dialect.name == "sqlite":
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+        elif conn.dialect.name == "postgresql":
+            conn.execute(text("SELECT pg_advisory_xact_lock(435216803)"))
+        inspector = inspect(conn)
+        for table, additions in columns.items():
+            existing = {column["name"] for column in inspector.get_columns(table)}
+            for name, definition in additions.items():
+                if name not in existing:
+                    conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_entry_auto_capture ON entry (auto_capture_intent)"
+        )
+        missing = conn.execute(text(
+            "SELECT id, charity_id FROM entry WHERE payment_ref IS NULL ORDER BY charity_id, id"
+        )).all()
+        if missing:
+            last = dict(conn.execute(text(
+                "SELECT charity_id, MAX(payment_ref) FROM entry GROUP BY charity_id"
+            )).all())
+            for entry_id, charity_id in missing:
+                last[charity_id] = (last[charity_id] or 0) + 1
+                conn.execute(text("UPDATE entry SET payment_ref=:ref WHERE id=:id"),
+                             {"ref": last[charity_id], "id": entry_id})
+
+
 # ====== DB INIT / SEED ========================================================
 
 with app.app_context():
@@ -6822,6 +7425,8 @@ with app.app_context():
     except Exception as e:
         print("Auto-migration check failed:", e)
 
+    migrate_campaign_features()
+
     # Seed default charity for convenience
     if not Charity.query.filter_by(slug="thekehilla").first():
         db.session.add(Charity(
@@ -6858,6 +7463,73 @@ def charities():
     </div>
     """
     return render(body, rows=rows, title="Choose a charity")
+
+
+@app.route("/contact", methods=["GET", "POST"])
+def contact():
+    token = session.setdefault("contact_token", uuid4().hex)
+    values = {key: "" for key in ("first_name", "last_name", "email", "message")}
+    error = None
+    status = 200
+    if request.method == "POST":
+        if not compare_digest(request.form.get("token", "").encode(), token.encode()):
+            abort(400)
+        values = {key: request.form.get(key, "").strip() for key in values}
+        if request.form.get("website"):
+            abort(400)
+        email = values["email"]
+        limits = {"first_name": 100, "last_name": 100, "email": 254, "message": 4000}
+        if any(not value or len(value) > limits[key] for key, value in values.items()) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            error, status = "Check your name, email address and message.", 400
+        elif datetime.utcnow().timestamp() - session.get("contact_sent_at", 0) < 60:
+            error, status = "Please wait a minute before sending another message.", 429
+        else:
+            try:
+                send_contact_message(values, token)
+            except (OSError, ValueError):
+                app.logger.warning("Contact email could not be delivered", exc_info=True)
+                error, status = "We couldn’t send your message. Please email us directly.", 503
+            else:
+                session["contact_sent_at"] = datetime.utcnow().timestamp()
+                session.pop("contact_token", None)
+                flash("Your message has been sent.")
+                return redirect(url_for("contact"))
+
+    return render("""
+    <h1>Contact Us</h1>
+    <p>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+    {% if error %}<p class="badge warn" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" class="stack">
+      <input type="hidden" name="token" value="{{ token }}">
+      <label class="contact-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <label>First name<input name="first_name" value="{{ values.first_name }}" maxlength="100" autocomplete="given-name" required></label>
+      <label>Last name<input name="last_name" value="{{ values.last_name }}" maxlength="100" autocomplete="family-name" required></label>
+      <label>Email address<input type="email" name="email" value="{{ values.email }}" maxlength="254" autocomplete="email" required></label>
+      <label>Message<textarea name="message" rows="7" maxlength="4000" required>{{ values.message }}</textarea></label>
+      <button class="btn" type="submit">Send message</button>
+    </form>
+    """, title="Contact Us", token=token, values=values, error=error), status
+
+
+def send_contact_message(values, token):
+    api_key = os.environ.get("CONTACT_RESEND_API_KEY")
+    sender = os.environ.get("CONTACT_FROM_EMAIL")
+    if not api_key or not sender:
+        raise ValueError("Contact email delivery is not configured")
+    payload = {
+        "from": sender,
+        "to": [CONTACT_EMAIL],
+        "reply_to": values["email"],
+        "subject": "Get My Number website enquiry",
+        "text": f"From: {values['first_name']} {values['last_name']} <{values['email']}>\n\n{values['message']}",
+    }
+    mail_request = Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
+                           headers={"Authorization": f"Bearer {api_key}",
+                                    "Content-Type": "application/json",
+                                    "Idempotency-Key": f"contact-{token}"})
+    with urlopen(mail_request, timeout=8) as response:
+        if not json.load(response).get("id"):
+            raise ValueError("Contact email provider did not accept the message")
 
 
 @app.route("/healthz", methods=["GET"])
