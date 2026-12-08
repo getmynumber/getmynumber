@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime
 from html.parser import HTMLParser
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -71,16 +72,25 @@ class CampaignOperationsTest(unittest.TestCase):
             self.assertEqual(parser.depth, 0)
             self.assertIn("<td>1</td>", html)
             self.assertIn("Tickets sold", html)
-            for _ in range(2):
-                self.client.post(f"/admin/entry/{self.entry_id}/toggle-paid", data={"paid": "1"})
             with app.app_context():
-                self.assertTrue(db.session.get(Entry, self.entry_id).paid)
+                db.session.get(Entry, self.entry_id).auto_capture_intent = "pi_operations"
+                db.session.commit()
+            with patch("raffle_multi.stripe.PaymentIntent.capture") as capture:
+                for _ in range(2):
+                    marked = self.client.post(f"/admin/entry/{self.entry_id}/toggle-paid", data={"paid": "1"})
+                    self.assertEqual(marked.status_code, 302)
+                capture.assert_not_called()
+            with app.app_context():
+                entry = db.session.get(Entry, self.entry_id)
+                self.assertTrue(entry.entries_paid)
+                self.assertFalse(entry.paid)
+                self.assertIsNone(entry.donation_amount_pence)
             self.client.post(page + "/bulk?next=" + page + "?filter=unpaid",
                              data={"action": "mark_unpaid", "ids": str(self.entry_id)})
             self.client.post(page + "/bulk", data={"action": "mark_paid", "ids": str(self.other_id)})
             with app.app_context():
-                self.assertFalse(db.session.get(Entry, self.entry_id).paid)
-                self.assertFalse(db.session.get(Entry, self.other_id).paid)
+                self.assertFalse(db.session.get(Entry, self.entry_id).entries_paid)
+                self.assertFalse(db.session.get(Entry, self.other_id).entries_paid)
 
     def test_inventory_dashboard_permissions_and_total(self):
         self.login("partner")
@@ -126,7 +136,8 @@ class CampaignOperationsTest(unittest.TestCase):
             capture.assert_called_once_with("pi_operations", amount_to_capture=400,
                                             stripe_account="acct_operations", idempotency_key="reveal-pi_operations")
             confirmation = self.client.post(f"/confirm-payment/{self.entry_id}", follow_redirects=True)
-            self.assertIn(b"Donation confirmed", confirmation.data)
+            self.assertIn(b"Confirmed Donation", confirmation.data)
+            self.assertIn(b'id="confetti-canvas"', confirmation.data)
             self.assertEqual(capture.call_count, 1)
 
     def test_manual_reveal_never_captures_and_confirmation_captures_ticket_number(self):
@@ -159,9 +170,27 @@ class CampaignOperationsTest(unittest.TestCase):
             token = session["multi_skill_progress"]["seed"]
         response = self.client.post(path, data={"quiz_token": token, "answer_0": "A", "answer_1": "C"})
         self.assertIn(b"Answered correctly", response.data)
-        self.assertIn(b"Attempts remaining: 2", response.data)
+        self.assertIn(b"This is your last attempt", response.data)
+        self.assertNotIn(b"Attempts remaining", response.data)
         response = self.client.post(path, data={"quiz_token": token, "answer_1": "D"})
         self.assertTrue(response.location.endswith("/authorise"))
+
+    def test_ended_and_sold_out_campaigns_replace_countdown(self):
+        path = "/operations-test"
+        with app.app_context():
+            campaign = db.session.get(Charity, self.campaign_id)
+            campaign.draw_at = datetime(2025, 1, 1)
+            db.session.commit()
+        page = self.client.get(path).data
+        self.assertIn(b'<strong role="status">This campaign has ended</strong>', page)
+        self.assertNotIn(b'class="countdown-timer" data-target', page)
+        self.assertEqual(self.client.post(path).status_code, 302)
+        with app.app_context():
+            campaign = db.session.get(Charity, self.campaign_id)
+            campaign.draw_at = None
+            campaign.campaign_status = "sold_out"
+            db.session.commit()
+        self.assertIn(b'<strong role="status">Sold out</strong>', self.client.get(path).data)
 
     def test_contact_validates_and_calls_mail_provider_once(self):
         self.assertIn(b"Contact Us", self.client.get("/contact").data)
