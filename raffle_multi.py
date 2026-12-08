@@ -6154,7 +6154,7 @@ def live_dashboard(area, slug):
       body.live-dashboard-page{height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
       .live-dashboard-page > .wrap{width:100%;max-width:none;min-height:0;padding:0 10px 10px}
       .live-dashboard-page > .wrap > .footer{display:none}
-      .live-dashboard-card{height:100%;min-height:0;padding:0}
+      .live-dashboard-card{height:100%;min-height:0;margin:0;padding:0}
       .live-board{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(4px,1.2vh,12px);padding:clamp(5px,1.3vh,14px)}
       .live-board:fullscreen{background:#f1fbfa;width:100%;height:100%;overflow:hidden}
       .live-board header{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,5fr) minmax(80px,1fr);align-items:center;gap:6px}
