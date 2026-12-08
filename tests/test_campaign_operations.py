@@ -91,6 +91,16 @@ class CampaignOperationsTest(unittest.TestCase):
                 self.assertFalse(db.session.get(Entry, self.entry_id).entries_paid)
                 self.assertFalse(db.session.get(Entry, self.other_id).entries_paid)
 
+    def test_admin_add_entry_accepts_a_specific_number(self):
+        self.login("admin")
+        path = "/admin/charity/operations-test/entries/new"
+        fields = {"name": "Manual entry", "email": "manual@example.com", "number": "10"}
+        self.assertEqual(self.client.post(path, data=fields).status_code, 302)
+        with app.app_context():
+            entry = Entry.query.filter_by(charity_id=self.campaign_id, number=10).one()
+            self.assertEqual(entry.email, fields["email"])
+        self.assertIn(b"That number is already taken", self.client.post(path, data=fields).data)
+
     def test_inventory_dashboard_permissions_and_total(self):
         self.login("partner")
         with app.app_context():
