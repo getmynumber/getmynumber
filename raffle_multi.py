@@ -4164,9 +4164,8 @@ def hold_success(slug):
          return;
        }
 
-       // Remove button immediately on click (your requirement)
        showStatus();
-       btn.remove();
+       btn.style.display = "none";
 
        // Show spinner / wheel
        zone.style.display = "block";
@@ -4201,6 +4200,7 @@ def hold_success(slug):
          zone.style.display = "none";
          hideStatus();
          revealLocked = false;
+         btn.style.display = "";
 
          alert(e.name === "AbortError"
            ? "This is taking longer than expected. Please try again."
@@ -4397,8 +4397,11 @@ def api_reveal_number(entry_id):
         try:
             if not capture_revealed_number(e):
                 return jsonify(ok=False, error="The charge could not be verified. Try again or contact us."), 409
-        except stripe.StripeError:
-            app.logger.warning("Could not verify automatic capture for entry %s", e.id)
+        except stripe.StripeError as error:
+            app.logger.warning(
+                "Automatic capture failed for entry %s: HTTP %s, Stripe code %s, request %s",
+                e.id, error.http_status, error.code, error.request_id,
+            )
             return jsonify(ok=False, error="The charge could not be verified. Try again or contact us."), 503
 
     return jsonify({
@@ -4438,10 +4441,10 @@ def capture_revealed_number(entry):
     if stripe_field(payment, "status") == "requires_capture":
         if (stripe_field(payment, "amount_capturable") or 0) < amount:
             return False
+        # This is a single partial capture. Stripe releases the remainder by default.
         payment = stripe.PaymentIntent.capture(
             entry.auto_capture_intent,
             amount_to_capture=amount,
-            final_capture=True,
             stripe_account=account,
             idempotency_key=f"reveal-{entry.auto_capture_intent}",
         )
