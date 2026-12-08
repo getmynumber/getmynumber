@@ -1730,9 +1730,9 @@ LAYOUT = """
           <div>© {{ datetime.utcnow().year }} Get My Number. All rights reserved.</div>
           <div class="footer-contact">Contact: <a class="footer-email" href="mailto:{{ contact_email }}">{{ contact_email }}</a></div>
         </div>
-        <a href="{{ url_for('terms') }}">Terms</a>
-        <span class="muted">•</span>
         <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+        <span class="muted">•</span>
+        <a href="{{ url_for('terms') }}">Terms</a>
         <span class="muted">•</span>
         <a href="{{ url_for('privacy') }}">Privacy</a>
         <span class="muted">•</span>
