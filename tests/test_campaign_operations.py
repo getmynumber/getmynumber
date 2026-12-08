@@ -221,6 +221,13 @@ class CampaignOperationsTest(unittest.TestCase):
             self.assertEqual(db.session.get(Entry, self.entry_id).payment_ref, 1)
             self.assertEqual(db.session.get(Entry, self.other_id).payment_ref, 1)
 
+    def test_campaign_help_links_point_to_the_homepage_guide(self):
+        homepage = self.client.get("/").data
+        self.assertIn(b'id="how-it-works"', homepage)
+        self.assertIn(b'href="/#how-it-works">How It Works</a>', homepage)
+        campaign = self.client.get("/operations-test").data
+        self.assertEqual(campaign.count(b'href="/#how-it-works">How It Works</a>'), 2)
+
     def test_campaign_terms_and_past_section(self):
         with app.app_context():
             campaign = db.session.get(Charity, self.campaign_id)
