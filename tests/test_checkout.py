@@ -39,6 +39,7 @@ class FixedPriceCheckoutTest(unittest.TestCase):
                 retrieve.return_value = {"payment_intent": {
                     "id": "pi_test", "status": "succeeded", "currency": "gbp",
                     "amount": 550, "amount_received": 550,
+                    "latest_charge": {"receipt_url": "https://example.com/receipt"},
                 }, "metadata": {"reservation_token": "a" * 32}}
                 charges.return_value = SimpleNamespace(data=[
                     SimpleNamespace(receipt_url="https://example.com/receipt")
@@ -66,7 +67,15 @@ class FixedPriceCheckoutTest(unittest.TestCase):
                 self.assertEqual(result.status_code, 200)
                 self.assertIn(b"5.50", result.data)
                 self.assertIn(b"https://example.com/receipt", result.data)
-                self.assertEqual(client.get("/checkout-test/success?session_id=cs_test").status_code, 200)
+                retrieve.assert_called_once_with("cs_test", expand=["payment_intent.latest_charge"],
+                                                 stripe_account="acct_test")
+                charges.assert_not_called()
+                # Older or unexpanded objects can still provide the receipt separately.
+                retrieve.return_value["payment_intent"].pop("latest_charge")
+                retry = client.get("/checkout-test/success?session_id=cs_test")
+                self.assertEqual(retry.status_code, 200)
+                self.assertIn(b"https://example.com/receipt", retry.data)
+                charges.assert_called_once()
 
         with app.app_context():
             entry = Entry.query.filter_by(payment_intent_id="pi_test").one()
