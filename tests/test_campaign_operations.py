@@ -123,7 +123,7 @@ class CampaignOperationsTest(unittest.TestCase):
             for _ in range(2):
                 response = self.client.post(path, headers={"X-Reveal-Token": "token"})
                 self.assertEqual(response.json["ticket_number"], 4)
-            capture.assert_called_once_with("pi_operations", amount_to_capture=400, final_capture=True,
+            capture.assert_called_once_with("pi_operations", amount_to_capture=400,
                                             stripe_account="acct_operations", idempotency_key="reveal-pi_operations")
             confirmation = self.client.post(f"/confirm-payment/{self.entry_id}", follow_redirects=True)
             self.assertIn(b"Donation confirmed", confirmation.data)
