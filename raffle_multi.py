@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import UniqueConstraint, inspect, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.hybrid import hybrid_property
 from werkzeug.security import generate_password_hash, check_password_hash
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
@@ -301,6 +302,8 @@ class Entry(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     paid = db.Column(db.Boolean, nullable=False, default=False)
     paid_at = db.Column(db.DateTime, nullable=True)
+    entries_paid_override = db.Column(db.Boolean)
+    entries_paid_override_at = db.Column(db.DateTime)
     payment_intent_id = db.Column(db.String(255))   # ← NEW
     stripe_account_id = db.Column(db.String(64), nullable=True)  # snapshot of charity acct at time of hold
     hold_amount_pence = db.Column(db.Integer, nullable=True)  # authorised hold amount for this entry
@@ -314,6 +317,29 @@ class Entry(db.Model):
         UniqueConstraint("charity_id", "payment_ref", name="uq_charity_paymentref"),
     )
     charity = db.relationship("Charity", backref="entries")
+
+    @hybrid_property
+    def entries_paid(self):
+        return self.paid if self.entries_paid_override is None else self.entries_paid_override
+
+    @entries_paid.expression
+    def entries_paid(cls):
+        return db.func.coalesce(cls.entries_paid_override, cls.paid)
+
+    @property
+    def entries_paid_at(self):
+        return self.paid_at if self.entries_paid_override is None else self.entries_paid_override_at
+
+    def set_entries_paid(self, paid, at):
+        if self.entries_paid == paid:
+            return
+        if self.payment_intent_id:
+            self.entries_paid_override = paid
+            self.entries_paid_override_at = at if paid else None
+        else:
+            self.paid = paid
+            self.paid_at = at if paid else None
+
 
 class FixedCheckout(db.Model):
     token = db.Column(db.String(32), primary_key=True)
@@ -1599,9 +1625,16 @@ LAYOUT = """
   .inventory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}
   .ticket-chip{text-align:center;padding:3px;border-radius:5px;font-weight:650;background:#dcf3e6;color:#146249}
   .ticket-taken{background:#f8e0e1;color:#8c2934;text-decoration:line-through}
-  .campaign-terms{text-align:left;padding:20px 16px;overflow-wrap:anywhere}
+  .countdown-card.campaign-terms{display:block;text-align:left;overflow-wrap:anywhere}
   .campaign-terms ul,.campaign-terms ol{padding-left:1.6em}
+  .footer-contact{margin-top:6px}
   .contact-trap{position:absolute;left:-10000px}
+  .contact-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:start}
+  .contact-details{display:grid;gap:10px}
+  .contact-fields label{display:grid;gap:4px;min-width:0}
+  .contact-fields input,.contact-fields textarea{width:100%;box-sizing:border-box}
+  .contact-fields textarea{min-height:180px;resize:vertical}
+  @media(max-width:600px){.contact-fields{grid-template-columns:1fr}}
  </style>
    <script>
      document.addEventListener("submit", function(event) {
@@ -1623,6 +1656,9 @@ LAYOUT = """
      });
    </script>
 
+   {% if stripe_checkout_preconnect %}
+     <link rel="preconnect" href="https://checkout.stripe.com">
+   {% endif %}
    </head>
    <body class="{{ layout_mode }}">
        <nav class="nav">
@@ -1678,7 +1714,7 @@ LAYOUT = """
       <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center">
         <div style="flex-basis:100%">
           <div>© {{ datetime.utcnow().year }} Get My Number. All rights reserved.</div>
-          <div>Contact: <a class="footer-email" href="mailto:{{ contact_email }}">{{ contact_email }}</a></div>
+          <div class="footer-contact">Contact: <a class="footer-email" href="mailto:{{ contact_email }}">{{ contact_email }}</a></div>
         </div>
         <a href="{{ url_for('terms') }}">Terms</a>
         <span class="muted">•</span>
@@ -1998,6 +2034,17 @@ def _choose_skill_options(all_answers, correct_answer, display_count=4):
 def next_payment_ref(charity_id: int) -> int:
     max_ref = db.session.query(db.func.max(Entry.payment_ref)).filter_by(charity_id=charity_id).scalar()
     return int(max_ref or 0) + 1
+
+def campaign_draw_deadline(charity):
+    if not charity.draw_at:
+        return None
+    deadline = charity.draw_at
+    return deadline if deadline.tzinfo else deadline.replace(tzinfo=ZoneInfo("Europe/London"))
+
+
+def campaign_draw_ended(deadline):
+    return deadline is not None and datetime.now(deadline.tzinfo) >= deadline
+
 
 def refresh_campaign_status(c: Charity) -> None:
     """
@@ -2550,7 +2597,9 @@ def charity_page(slug):
     refresh_campaign_status(charity)
 
     status = (getattr(charity, "campaign_status", "live") or "live").strip()
-    is_blocked = status in ("inactive", "sold_out", "coming_soon")
+    draw_deadline = campaign_draw_deadline(charity)
+    campaign_ended = status == "inactive" or campaign_draw_ended(draw_deadline)
+    is_blocked = status != "live" or campaign_ended
 
     # Tickets remaining banner (only when live)
     total = charity.max_number
@@ -2627,7 +2676,7 @@ def charity_page(slug):
 
     taken = total - remaining
     pct = int((taken / total) * 100) if total else 0
-    draw_iso = charity.draw_at.isoformat() if charity.draw_at else None
+    draw_iso = draw_deadline.isoformat() if draw_deadline else None
 
     step_current, step_total = flow_step_meta(charity, "details")
 
@@ -2679,8 +2728,11 @@ def charity_page(slug):
         </div>
       {% endif %}
 
-      {% if draw_iso %}
+      {% if draw_iso or campaign_ended or status == "sold_out" %}
       <div class="countdown-card">
+        {% if status == "sold_out" or campaign_ended %}
+          <strong role="status">{{ "Sold out" if status == "sold_out" else "This campaign has ended" }}</strong>
+        {% else %}
         <div class="countdown-label">
           <div class="step-label">Raffle draw</div>
           <div>Time left until the draw closes</div>
@@ -2703,10 +2755,11 @@ def charity_page(slug):
             <div class="cd-caption">secs</div>
           </div>
         </div>
+        {% endif %}
       </div>
       {% endif %}
 
-      <div class="{% if is_blocked %}form-disabled{% endif %}">
+      <div id="campaign-entry" class="{% if is_blocked %}form-disabled{% endif %}">
         <form method="post" data-safe-submit>
           <label>Your Name
             <input type="text" name="name" required placeholder="e.g. Sarah Cohen" {% if is_blocked %}disabled{% endif %}>
@@ -2749,7 +2802,7 @@ def charity_page(slug):
 
           <div class="muted" style="font-size:12px; text-align:center; line-height:1.45; margin:6px 0 10px;">
             By continuing, you agree to the
-            <a href="{{ url_for('terms') }}" target="_blank">Campaign Terms &amp; Conditions</a>{% if charity.campaign_terms_enabled and campaign_terms %}, the <a href="#campaign-terms">campaign-specific terms</a>{% endif %}
+            <a href="{{ url_for('terms') }}" target="_blank">Campaign Terms &amp; Conditions</a>{% if charity.campaign_terms_enabled and campaign_terms %}, the <a href="#campaign-terms">Campaign-specific terms</a>{% endif %}
             and
             <a href="{{ url_for('privacy') }}" target="_blank">Privacy Policy</a>.
           </div> 
@@ -2819,7 +2872,7 @@ def charity_page(slug):
       </div>
 
     {% if charity.campaign_terms_enabled and campaign_terms %}
-      <section class="campaign-terms" aria-labelledby="campaign-terms">
+      <section class="countdown-card campaign-terms" aria-labelledby="campaign-terms">
         <h2 id="campaign-terms">Campaign-specific terms and conditions</h2>
         {{ campaign_terms|safe }}
       </section>
@@ -2839,7 +2892,13 @@ def charity_page(slug):
           const now = new Date();
           let diff = target - now;
           if (diff <= 0){
-            el.innerHTML = '<span class="muted">The raffle draw time has passed.</span>';
+            const message = document.createElement('strong');
+            message.setAttribute('role', 'status');
+            message.textContent = 'This campaign has ended';
+            el.closest('.countdown-card').replaceChildren(message);
+            const entry = document.getElementById('campaign-entry');
+            entry.classList.add('form-disabled');
+            entry.querySelectorAll('input, select, textarea, button').forEach(control => control.disabled = true);
             clearInterval(timer);
             return;
           }
@@ -2860,8 +2919,8 @@ def charity_page(slug):
           if (sEl) sEl.textContent = pad(secs);
         }
 
-        update();
         const timer = setInterval(update, 1000);
+        update();
       })();
     </script>
     {% endif %}
@@ -2880,12 +2939,93 @@ def charity_page(slug):
         step_total=step_total,
         flow_progress_pct=flow_progress_pct(charity, "details"),
         draw_iso=draw_iso,
+        campaign_ended=campaign_ended,
         charity_logo=charity_logo,
         poster_data=poster_data,
         campaign_terms=clean_campaign_terms(charity.campaign_terms_html or ""),
         status=status,
         is_blocked=is_blocked
     )
+
+SKILL_PAGE_STYLES = """
+        <style>
+          /* Make the OUTER main card (the layout <section class="card">) pure white on /skill only */
+          .page-skill{
+            background:#ffffff !important;
+            border:1px solid rgba(207,227,234,0.95) !important;
+          }
+
+          /* 2x2 grid for the answers */
+          .skill-options{
+            display:grid;
+            grid-template-columns:repeat(var(--answer-columns, 2), minmax(0, 1fr));
+            gap:12px;
+            margin-top:12px;
+          }
+
+          /* each answer tile */
+          .skill-options label.pill{
+            background:#ffffff !important;
+            border:1px solid rgba(207,227,234,0.95) !important;
+            border-radius:14px !important;
+            padding:14px 14px !important;
+            box-shadow:none !important;
+          }
+
+          .skill-options label.pill span{
+            font-size:16px !important;
+            color:#12313d !important;
+          }
+
+          .skill-options input[type="radio"]:checked + span,
+          .skill-options input[type="checkbox"]:checked + span{
+            background:transparent !important;
+          }
+
+          /* FORCE skill answers to be pure white (override global .pill styles) */
+          .skill-options .pill{
+            background:#ffffff !important;
+          }
+
+          .skill-options .pill:hover{
+            background:#ffffff !important;
+          }
+
+          .skill-options input:checked + span,
+          .skill-options .pill:has(input:checked){
+            background:#ffffff !important;
+          }
+     
+          /* Buttons: side-by-side and not full-width */
+          .skill-actions{
+            display:flex;
+            gap:10px;
+            justify-content:center;
+            align-items:center;
+            margin-top:14px;
+            flex-wrap:wrap;
+          }
+
+          .btn.btn-skill{
+            width:auto !important;
+            min-width:160px;
+            padding:12px 16px !important;
+          }
+
+          /* Terms below buttons */
+          .skill-terms{
+            margin-top:12px;
+            font-size:12px;
+            text-align:center;
+          }
+
+          /* Only stack to 1 column on very small screens */
+          @media (max-width:560px){
+            .skill-options{ grid-template-columns:1fr; }
+          }
+        </style>
+"""
+
 
 @app.route("/<slug>/skill", methods=["GET", "POST"])
 def skill_gate(slug):
@@ -2934,85 +3074,8 @@ def skill_gate(slug):
         if not session.get("skill_options"):
             session["skill_options"] = make_options()
 
-        remaining = max(0, 3 - int(session.get("skill_attempts", 0) or 0))
-
         body = """
-        <style>
-          /* Make the OUTER main card (the layout <section class="card">) pure white on /skill only */
-          .page-skill{
-            background:#ffffff !important;
-            border:1px solid rgba(207,227,234,0.95) !important;
-          }
-
-          /* 2x2 grid for the answers */
-          #optionsWrap{
-            display:grid;
-            grid-template-columns:repeat(2, minmax(0, 1fr));
-            gap:12px;
-            margin-top:12px;
-          }
-
-          /* each answer tile */
-          #optionsWrap label.pill{
-            background:#ffffff !important;
-            border:1px solid rgba(207,227,234,0.95) !important;
-            border-radius:14px !important;
-            padding:14px 14px !important;
-            box-shadow:none !important;
-          }
-
-          #optionsWrap label.pill span{
-            font-size:16px !important;
-            color:#12313d !important;
-          }
-
-          #optionsWrap input[type="radio"]:checked + span,
-          #optionsWrap input[type="checkbox"]:checked + span{
-            background:transparent !important;
-          }
-
-          /* FORCE skill answers to be pure white (override global .pill styles) */
-          #optionsWrap .pill{
-            background:#ffffff !important;
-          }
-
-          #optionsWrap .pill:hover{
-            background:#ffffff !important;
-          }
-
-          #optionsWrap input:checked + span,
-          #optionsWrap .pill:has(input:checked){
-            background:#ffffff !important;
-          }
-     
-          /* Buttons: side-by-side and not full-width */
-          .skill-actions{
-            display:flex;
-            gap:10px;
-            justify-content:center;
-            align-items:center;
-            margin-top:14px;
-            flex-wrap:wrap;
-          }
-
-          .btn.btn-skill{
-            width:auto !important;
-            min-width:160px;
-            padding:12px 16px !important;
-          }
-
-          /* Terms below buttons */
-          .skill-terms{
-            margin-top:12px;
-            font-size:12px;
-            text-align:center;
-          }
-
-          /* Only stack to 1 column on very small screens */
-          @media (max-width:560px){
-            #optionsWrap{ grid-template-columns:1fr; }
-          }
-        </style>
+        {{ skill_page_styles|safe }}
 
         <div class="hero">
           <h1>Answer a quick question</h1>
@@ -3022,10 +3085,6 @@ def skill_gate(slug):
         </div>
 
         <div class="card secondary skill-inner">
-          <div class="muted" style="font-size:12px;margin-bottom:10px;">
-            Attempts remaining: <strong id="attemptsRemaining">{{ remaining }}</strong> (max 3)
-          </div>
-
           <div style="font-weight:700;margin-bottom:10px;font-size:16px;line-height:1.35;">
             {{ q }}
           </div>
@@ -3036,10 +3095,10 @@ def skill_gate(slug):
                         border-radius:16px;border:1px solid rgba(207,227,234,0.9);">
           {% endif %}
 
-          <div id="skillAlert" class="notice error" style="display:none;margin-bottom:12px;"></div>
+          <div id="skillAlert" class="notice error" role="alert" style="{% if not last_attempt %}display:none;{% endif %}margin-bottom:12px;">{% if last_attempt %}This is your last attempt.{% endif %}</div>
 
           <form id="skillForm" method="post">
-            <div id="optionsWrap" style="margin-top:6px;">
+            <div id="optionsWrap" class="skill-options" style="--answer-columns:{{ 3 if options|length == 6 else 2 }};margin-top:6px;">
               {% for opt in options %}
                 <label class="pill skill-option">
                   <input type="radio" name="answer" value="{{ opt }}" required>
@@ -3071,7 +3130,6 @@ def skill_gate(slug):
           const form = document.getElementById("skillForm");
           const alertBox = document.getElementById("skillAlert");
           const optionsWrap = document.getElementById("optionsWrap");
-          const remainingEl = document.getElementById("attemptsRemaining");
           const submitBtn = document.getElementById("skillSubmit") || form.querySelector('button[type="submit"]');
 
           function showError(msg){
@@ -3083,7 +3141,8 @@ def skill_gate(slug):
             alertBox.textContent = "";
           }
           function renderOptions(options){
-            optionsWrap.innerHTML = "";
+            optionsWrap.replaceChildren();
+            optionsWrap.style.setProperty("--answer-columns", options.length === 6 ? "3" : "2");
             (options || []).forEach(opt => {
               const label = document.createElement("label");
               label.className = "pill skill-option";
@@ -3091,10 +3150,14 @@ def skill_gate(slug):
               // IMPORTANT: keep the same horizontal pill layout after reshuffle
               label.style.cssText = "display:flex;align-items:center;gap:10px;cursor:pointer;";
 
-              label.innerHTML = `
-                <input type="radio" name="answer" value="${String(opt).replace(/"/g,'&quot;')}" required>
-                <span>${String(opt)}</span>
-              `;
+              const input = document.createElement("input");
+              input.type = "radio";
+              input.name = "answer";
+              input.value = opt;
+              input.required = true;
+              const text = document.createElement("span");
+              text.textContent = opt;
+              label.append(input, text);
               optionsWrap.appendChild(label);
             });
           }
@@ -3138,10 +3201,6 @@ def skill_gate(slug):
                 return;
               }
 
-              if (typeof data.remaining !== "undefined"){
-                remainingEl.textContent = String(data.remaining);
-              }
-
               if (data.options){
                 renderOptions(data.options);
               }
@@ -3171,7 +3230,8 @@ def skill_gate(slug):
             step_current=step_current,
             step_total=step_total,
             flow_progress_pct=flow_progress_pct(charity, "skill"),
-            remaining=remaining,
+            last_attempt=bool(session.get("skill_attempts")),
+            skill_page_styles=SKILL_PAGE_STYLES,
             page_class="page-skill",
             title=f"Skill check – {charity.name}",
         )
@@ -3191,11 +3251,11 @@ def skill_gate(slug):
         # reset session options if lost
         session["skill_slug"] = charity.slug
         session["skill_options"] = make_options()
-        return {"ok": False, "remaining": max(0, 3 - int(session.get("skill_attempts", 0) or 0)),
+        return {"ok": False, "remaining": max(0, 2 - int(session.get("skill_attempts", 0) or 0)),
                 "options": session["skill_options"], "message": "Please try again."}, 200
 
     if posted not in options:
-        return {"ok": False, "remaining": max(0, 3 - int(session.get("skill_attempts", 0) or 0)),
+        return {"ok": False, "remaining": max(0, 2 - int(session.get("skill_attempts", 0) or 0)),
                 "options": options, "message": "Please select one of the available answers."}, 200
 
     # Correct
@@ -3207,15 +3267,16 @@ def skill_gate(slug):
     # Incorrect
     attempts = int(session.get("skill_attempts", 0) or 0) + 1
     session["skill_attempts"] = attempts
-    remaining = max(0, 3 - attempts)
+    remaining = max(0, 2 - attempts)
 
-    if attempts >= 3:
+    if attempts >= 2:
         # lock out (clear pending so they must restart)
         session.pop("pending_entry", None)
         session.pop("skill_options", None)
         session.pop("skill_slug", None)
         session.pop("skill_passed", None)
         session.pop("skill_attempts", None)
+        flash("Both attempts were incorrect. Start again to continue.")
         return {"locked": True, "redirect": url_for("charity_page", slug=charity.slug)}, 200
 
     # regenerate fresh options for retry
@@ -3224,7 +3285,7 @@ def skill_gate(slug):
         "ok": False,
         "remaining": remaining,
         "options": session["skill_options"],
-        "message": "Incorrect answer. Try again — the options have been refreshed."
+        "message": "Incorrect answer. This is your last attempt — the options have been refreshed."
     }, 200
 
 def multi_skill_gate(charity, extra_questions, step_current, step_total):
@@ -3246,7 +3307,7 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
         if not question["question"] or correct not in answers or len(answers) < 2:
             flash("This campaign’s questions are temporarily unavailable.")
             return redirect(url_for("charity_page", slug=charity.slug))
-        rng = random.Random(f"{progress['seed']}:{index}")
+        rng = random.Random(f"{progress['seed']}:{index}:{progress['attempts'][index]}")
         others = [answer for answer in answers if answer != correct]
         rng.shuffle(others)
         question["options"] = [correct, *others[:max(1, int(question.get("count") or 4) - 1)]]
@@ -3269,44 +3330,55 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
             session["skill_passed"] = True
             session.pop("multi_skill_progress", None)
             return _continue_after_skill(charity)
-        if any(attempts >= 3 for attempts in progress["attempts"]):
+        if any(attempts >= 2 for attempts in progress["attempts"]):
             session.pop("pending_entry", None)
             session.pop("multi_skill_progress", None)
             session.pop("skill_passed", None)
-            flash("You’ve used all three attempts for a question. Start again to continue.")
+            flash("Both attempts for a question were incorrect. Start again to continue.")
             return redirect(url_for("charity_page", slug=charity.slug))
-        flash("Check the unanswered or incorrect questions and try again.")
     session["multi_skill_progress"] = progress
 
     return render("""
-    <h1>Answer the campaign questions</h1>
-    <p>Answer every question correctly. You have three attempts per question.</p>
-    <form method="post" class="stack">
+    {{ skill_page_styles|safe }}
+    <div class="hero">
+      <h1>Answer the campaign questions</h1>
+      <p class="muted" style="margin-top:6px;line-height:1.45;">Please answer all questions correctly to proceed.</p>
+    </div>
+    <form method="post">
       <input type="hidden" name="quiz_token" value="{{ progress.seed }}">
       {% for question in questions %}
         {% set i = loop.index0 %}
-        <fieldset class="card secondary">
-          <legend>Question {{ loop.index }}</legend>
-          <p><strong>{{ question.question }}</strong></p>
+        {% set columns = 3 if question.options|length == 6 else (4 if questions|length == 4 and question.options|length == 4 else 2) %}
+        <div class="card secondary skill-inner" role="group" aria-labelledby="skill-question-{{ i }}">
+          <div id="skill-question-{{ i }}" style="font-weight:700;margin-bottom:10px;font-size:16px;line-height:1.35;">{{ question.question }}</div>
           {% if loop.first and charity.skill_image_data %}
-            <img src="{{ charity.skill_image_data }}" alt="Question image" style="max-width:100%">
+            <img src="{{ charity.skill_image_data }}" alt="Question image" class="skill-img">
           {% endif %}
           {% if progress.passed[i] %}
-            <p>Answered correctly</p>
+            <p class="muted">Answered correctly</p>
           {% else %}
-            <p class="muted">Attempts remaining: {{ 3 - progress.attempts[i] }}</p>
-            <div class="entry-summary">
+            {% if progress.attempts[i] %}
+              <div class="notice error" role="alert" style="margin-bottom:12px;">Incorrect answer. This is your last attempt — the options have been refreshed.</div>
+            {% endif %}
+            <div class="skill-options" style="--answer-columns:{{ columns }};margin-top:6px;">
               {% for option in question.options %}
-                <label class="pill"><input type="radio" name="answer_{{ i }}" value="{{ option }}" required> {{ option }}</label>
+                <label class="pill skill-option">
+                  <input type="radio" name="answer_{{ i }}" value="{{ option }}" required>
+                  <span>{{ option }}</span>
+                </label>
               {% endfor %}
             </div>
           {% endif %}
-        </fieldset>
+        </div>
       {% endfor %}
-      <div class="row"><button type="submit" class="btn">Submit answers</button>
-        <a class="pill" href="{{ url_for('charity_page', slug=charity.slug) }}">Cancel</a></div>
+      <div class="skill-actions">
+        <button type="submit" class="btn btn-skill">Submit Answers</button>
+        <a class="btn btn-skill secondary" href="{{ url_for('charity_page', slug=charity.slug) }}">Cancel</a>
+      </div>
+      <p class="muted skill-terms">See <a href="/terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.</p>
     </form>
     """, charity=charity, questions=questions, progress=progress, title="Campaign questions",
+        page_class="page-skill", skill_page_styles=SKILL_PAGE_STYLES,
         step_current=step_current, step_total=step_total,
         flow_progress_pct=flow_progress_pct(charity, "skill"))
 
@@ -3449,7 +3521,7 @@ def authorise_hold(slug):
         </div>
       </div>
 
-      <form method="post" action="{{ url_for('start_hold', slug=charity.slug) }}" style="margin-top:14px">
+      <form method="post" data-safe-submit action="{{ url_for('start_hold', slug=charity.slug) }}" style="margin-top:14px">
         <button class="btn" type="submit">
           {{ button_text }}
         </button>
@@ -3496,6 +3568,7 @@ def authorise_hold(slug):
         button_text=button_text,
         hold_gbp=hold_gbp,
         postal_address=POSTAL_ENTRY_ADDRESS,
+        stripe_checkout_preconnect=True,
         step_current=step_current,
         step_total=step_total,
         flow_progress_pct=flow_progress_pct(charity, "authorise"),
@@ -3603,7 +3676,7 @@ def start_hold(slug):
     if getattr(charity, "skill_enabled", False) and not session.get("skill_passed"):
         return redirect(url_for("skill_gate", slug=charity.slug))
 
-    if charity.campaign_status != "live":
+    if charity.campaign_status != "live" or campaign_draw_ended(campaign_draw_deadline(charity)):
         flash("This campaign is no longer accepting entries.")
         return redirect(url_for("charity_page", slug=charity.slug))
 
@@ -3827,21 +3900,6 @@ def hold_success(slug):
                 db.session.commit()
                 session["reveal_entry_id"] = entry.id
 
-                # Attach entry_id to the PaymentIntent metadata (for reconciliation)
-                try:
-                    stripe.PaymentIntent.modify(
-                        entry.payment_intent_id,
-                        receipt_email=email or None,
-                        metadata={
-                            "entry_id": str(entry.id),
-                            "charity_slug": charity.slug,
-                            "flow": "hold_then_capture",
-                        },
-                        stripe_account=acct,
-                    )
-                except Exception as e:
-                    app.logger.error(f"Failed to set PI metadata for entry {entry.id}: {e}")
-
                 refresh_campaign_status(charity)
                 break
 
@@ -3877,7 +3935,7 @@ def hold_success(slug):
      <div class="hero">
      <div style="text-align:center;">
        <h1>Your Ticket Number</h1>
-       <p class="muted">{% if entry.auto_capture_intent %}Press the button to reveal your ticket number and charge that amount in pounds.{% else %}Press the button to reveal your ticket number.{% endif %}</p>
+       <p class="muted">Press the button to reveal your ticket number.</p>
      </div>
 
      <div style="text-align:center;">
@@ -3911,7 +3969,7 @@ def hold_success(slug):
          <!-- Secondary card: ONLY the 3 tick lines -->
          <div class="card secondary" style="margin-top:0;">
            <div style="font-size:14px;">
-             {% if entry.auto_capture_intent %}Your donation of £{{ entry.number }} has been charged. Stripe has released the unused part of the authorisation.{% else %}{{ ticks_block|safe }}{% endif %}
+             {{ ticks_block|safe }}
            </div>
          </div>
 
@@ -3958,7 +4016,7 @@ def hold_success(slug):
            {% endif %}
 
            <button class="btn" type="submit" style="width:100%; margin-top:12px;">
-             {% if entry.auto_capture_intent %}View confirmation{% elif charity.optional_donation_enabled %}Confirm Donation{% else %}Confirm &amp; Donate{% endif %}
+             {% if charity.optional_donation_enabled and not entry.auto_capture_intent %}Confirm Donation{% else %}Confirm &amp; Donate{% endif %}
            </button>
          </form>
          {% if charity.continue_without_donating_enabled and not entry.auto_capture_intent %}        
@@ -4467,12 +4525,7 @@ def automatic_confirmation(entry_id):
                 db.session.commit()
         except stripe.StripeError:
             app.logger.warning("Receipt link unavailable for entry %s", entry.id)
-    return render("""
-    <h1>Donation confirmed</h1>
-    <p>Thank you. Your ticket number is <strong>#{{ entry.number }}</strong> and you donated <strong>£{{ entry.number }}</strong>.</p>
-    {% if entry.receipt_url %}<a class="btn" href="{{ entry.receipt_url }}" target="_blank" rel="noopener">View receipt</a>{% endif %}
-    <p><a class="pill" href="{{ url_for('charity_page', slug=entry.charity.slug) }}">Back to campaign</a></p>
-    """, entry=entry, title="Donation confirmed")
+    return render_donation_confirmation(entry, entry.charity, entry.receipt_url)
 
 
 @app.route("/confirm-payment/<int:entry_id>", methods=["POST"])
@@ -4530,19 +4583,11 @@ def confirm_payment(entry_id):
             amount_gbp = -1
 
     amount_pence = amount_gbp * 100
-    paid_gbp = amount_gbp
-
     if (not allow_zero) and amount_gbp < 1:
         flash("This campaign requires a minimum donation of £1.")
         return redirect(url_for("hold_success", slug=charity.slug))
 
-    paid_gbp = int(amount_pence // 100)
-
-    # Total held amount (pence) – this MUST exist before we use it
     held_pence = int(entry.hold_amount_pence or HOLD_AMOUNT_PENCE or 0)
-    held_gbp = int(held_pence // 100)
-
-    released_gbp = max(0, held_gbp - paid_gbp)
 
     max_gbp = int((entry.hold_amount_pence or 0) // 100)
     if amount_gbp > max_gbp:
@@ -4624,7 +4669,15 @@ def confirm_payment(entry_id):
     entry.paid_at = datetime.utcnow()
     db.session.commit()
 
-    # 4) Final confirmation page with optional Stripe receipt button
+    return render_donation_confirmation(entry, charity, receipt_url)
+
+
+def render_donation_confirmation(entry, charity, receipt_url):
+    amount_pence = entry.donation_amount_pence or 0
+    held_pence = entry.hold_amount_pence or HOLD_AMOUNT_PENCE
+    paid_gbp = amount_pence // 100
+    held_gbp = held_pence // 100
+    released_gbp = max(0, held_gbp - paid_gbp)
     ticks_block_final = build_ticks_block([
         f"Paid &pound;<strong>{paid_gbp}</strong> to <strong>{charity.name}</strong>",
         f"&pound;<strong>{held_gbp}</strong> was temporarily held",
@@ -6085,10 +6138,11 @@ def inventory_csv(area, slug):
 @app.get("/<area>/campaign/<slug>/live/status")
 def dashboard_status(area, slug):
     charity = entries_campaign(area, slug, dashboard=True)
+    deadline = campaign_draw_deadline(charity)
     inventory = ticket_inventory(charity)
     return jsonify(taken=inventory["taken"], available=inventory["available"],
                    sold=inventory["sold"], total=inventory["total"],
-                   draw=charity.draw_at.isoformat() if charity.draw_at else None
+                   draw=deadline.isoformat() if deadline else None
     ), 200, {"Cache-Control": "no-store"}
 
 
@@ -6097,24 +6151,40 @@ def live_dashboard(area, slug):
     charity = entries_campaign(area, slug, dashboard=True)
     return render("""
     <style>
-      .live-board{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:12px}
-      .live-board:fullscreen{background:#f1fbfa;overflow:auto;padding:clamp(8px,2vh,24px);height:100%}
-      .live-board header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
-      .live-board header img{max-height:54px;max-width:150px;object-fit:contain}
-      .live-board main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:12px;min-height:0}
-      .live-board aside{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-height:0}
-      .live-board .inventory-grid{align-content:start;overflow:auto;min-height:0}
-      .live-board .ticket-chip{font-size:clamp(9px,1.5vh,15px);padding:2px}
-      .live-list{padding:8px;border-radius:8px;overflow:auto;overflow-wrap:anywhere;font-size:clamp(10px,1.6vh,16px)}
+      body.live-dashboard-page{height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+      .live-dashboard-page > .wrap{width:100%;max-width:none;min-height:0;padding:0 10px 10px}
+      .live-dashboard-page > .wrap > .footer{display:none}
+      .live-dashboard-card{height:100%;min-height:0;padding:0}
+      .live-board{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(4px,1.2vh,12px);padding:clamp(5px,1.3vh,14px)}
+      .live-board:fullscreen{background:#f1fbfa;width:100%;height:100%;overflow:hidden}
+      .live-board header{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,5fr) minmax(80px,1fr);align-items:center;gap:6px}
+      .live-board header img{max-width:100%;max-height:clamp(24px,6vh,54px);object-fit:contain;justify-self:start}
+      .live-board header .pill{grid-column:3;justify-self:end;white-space:normal;text-align:center}
+      .live-board-title{grid-column:2;text-align:center;min-width:0}
+      .live-board-title h1{font-size:clamp(18px,4.2vh,42px);font-weight:900;line-height:1.05;overflow-wrap:anywhere}
+      #draw-countdown{font-size:clamp(15px,3vh,29px);font-weight:850;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
+      .live-board main{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,1fr);gap:8px;min-height:0}
+      .live-board aside{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+      .live-board .inventory-grid{grid-template-columns:repeat(var(--ticket-columns, 1),minmax(0,1fr));grid-auto-rows:var(--ticket-row,24px);gap:2px;align-content:start;min-height:0;overflow:auto}
+      .live-board .ticket-chip{display:grid;place-items:center;font-size:var(--ticket-font,11px);line-height:1;padding:0;border-radius:3px}
+      .live-list{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;padding:6px;border-radius:8px;overflow:hidden;font-size:clamp(9px,1.6vh,15px)}
+      .live-list h2{margin:0;font-size:1.15em}
+      .live-list p{min-height:0;overflow:auto;overflow-wrap:anywhere;line-height:1.3}
       .live-list.taken{background:#f8e0e1;color:#8c2934}
       .live-list.available{background:#dcf3e6;color:#146249}
-      .live-board:fullscreen .inventory-grid{grid-template-columns:repeat(auto-fill,minmax(29px,1fr))}
-      @media(max-width:600px){.live-board:not(:fullscreen) main{grid-template-columns:1fr}}
+      .live-board footer{font-size:clamp(10px,1.6vh,16px)}
+      #live-update:empty{display:none}
+      @media(max-width:600px){
+        .live-board main{grid-template-columns:minmax(0,1fr) minmax(0,30%)}
+        .live-board header{grid-template-columns:minmax(52px,1fr) minmax(0,5fr) minmax(52px,1fr)}
+        .live-board header .pill{font-size:10px;padding:4px}
+        .live-dashboard-page > .wrap{padding:0 4px 4px}
+      }
     </style>
     <section class="live-board" id="live-board">
       <header>
         {% if logo %}<img src="{{ logo }}" alt="{{ charity.name }} logo">{% endif %}
-        <div><h1>{{ charity.name }}</h1><p id="draw-countdown"></p></div>
+        <div class="live-board-title"><h1>{{ charity.name }}</h1><p id="draw-countdown"></p></div>
         <button class="pill" type="button" id="full-screen">Full screen</button>
       </header>
       <main>
@@ -6138,6 +6208,33 @@ def live_dashboard(area, slug):
       const endpoint = {{ url_for('dashboard_status', area=area, slug=charity.slug)|tojson }};
       let draw = null;
       let fingerprint = '';
+      const ticketGrid = byId('live-grid');
+
+      function fitTickets() {
+        const count = ticketGrid.childElementCount;
+        if (!count) return;
+        const width = ticketGrid.clientWidth;
+        const height = ticketGrid.clientHeight;
+        const minWidth = count >= 1000 ? 21 : count >= 100 ? 16 : 14;
+        const maxColumns = Math.max(1, Math.min(count, Math.floor((width + 2) / (minWidth + 2))));
+        let columns = 1;
+        let bestSize = 0;
+        for (let candidate = 1; candidate <= maxColumns; candidate++) {
+          const rows = Math.ceil(count / candidate);
+          const cellWidth = (width + 2) / candidate - 2;
+          const cellHeight = (height + 2) / rows - 2;
+          const size = Math.min(cellWidth / 1.25, cellHeight);
+          if (size > bestSize) {
+            bestSize = size;
+            columns = candidate;
+          }
+        }
+        const rowSize = Math.floor((height + 2) / Math.ceil(count / columns) - 2);
+        ticketGrid.style.setProperty('--ticket-columns', columns);
+        ticketGrid.style.setProperty('--ticket-row', Math.max(10, Math.min(34, rowSize)) + 'px');
+        ticketGrid.style.setProperty('--ticket-font', Math.max(7, Math.min(16, Math.floor(bestSize * .7))) + 'px');
+      }
+      new ResizeObserver(fitTickets).observe(ticketGrid);
       button.hidden = !board.requestFullscreen;
       button.addEventListener('click', async () => {
         try {
@@ -6179,7 +6276,8 @@ def live_dashboard(area, slug):
               chip.setAttribute('aria-label', n + (taken.has(n) ? ' taken' : ' available'));
               grid.appendChild(chip);
             }
-            byId('live-grid').replaceChildren(grid);
+            ticketGrid.replaceChildren(grid);
+             fitTickets();
             byId('live-taken').textContent = data.taken.join(', ') || 'None';
             byId('live-available').textContent = data.available.join(', ') || 'None';
             fingerprint = next;
@@ -6197,7 +6295,8 @@ def live_dashboard(area, slug):
     </script>
     """, charity=charity, area=area, logo=charity.logo_data or
         (KEHILLA_LOGO_DATA_URI if slug == "thekehilla" else None),
-        layout_mode="layout-wide", title=f"{charity.name} – Live dashboard"), 200, {"Cache-Control": "no-store"}
+        layout_mode="layout-wide live-dashboard-page", page_class="live-dashboard-card",
+        title=f"{charity.name} – Live dashboard"), 200, {"Cache-Control": "no-store"}
 
 
 # ====== ADMIN: ENTRIES / CSV / BULK ==========================================
@@ -6212,9 +6311,9 @@ def admin_charity_entries(slug):
     q = Entry.query.filter_by(charity_id=charity.id)
 
     if flt == "paid":
-        q = q.filter(Entry.paid.is_(True))
+        q = q.filter(Entry.entries_paid.is_(True))
     elif flt == "unpaid":
-        q = q.filter(Entry.paid.is_(False))
+        q = q.filter(Entry.entries_paid.is_(False))
 
     # Earmark filter
     # - earmark="__none__" means entries with no earmark
@@ -6329,18 +6428,18 @@ def admin_charity_entries(slug):
               <td><strong>#{{ e.number }}</strong></td>           
               <td>{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
               <td>
-                {{ "Yes" if e.paid else "No" }}
-                {% if e.paid_at %}<span class="muted">({{ e.paid_at.strftime("%Y-%m-%d %H:%M") }})</span>{% endif %}
+                {{ "Yes" if e.entries_paid else "No" }}
+                {% if e.entries_paid_at %}<span class="muted">({{ e.entries_paid_at.strftime("%Y-%m-%d %H:%M") }})</span>{% endif %}
               </td>
               <td style="white-space:nowrap">
                   <button
                     class="pill"
                     type="submit"
                     formmethod="post"
-                    name="paid" value="{{ '0' if e.paid else '1' }}"
+                    name="paid" value="{{ '0' if e.entries_paid else '1' }}"
                     formaction="{{ url_for('toggle_paid', entry_id=e.id, next=request.full_path) }}"
                   >
-                    {{ "Unmark" if e.paid else "Mark paid" }}
+                    {{ "Unmark" if e.entries_paid else "Mark paid" }}
                   </button>
 
                 <a class="pill" href="{{ url_for('admin_edit_entry', slug=charity.slug, entry_id=e.id) }}">Edit</a>
@@ -6572,9 +6671,9 @@ def admin_charity_entries_csv(slug):
     q = Entry.query.filter_by(charity_id=charity.id)
 
     if flt == "paid":
-        q = q.filter(Entry.paid.is_(True))
+        q = q.filter(Entry.entries_paid.is_(True))
     elif flt == "unpaid":
-        q = q.filter(Entry.paid.is_(False))
+        q = q.filter(Entry.entries_paid.is_(False))
 
     if earmark == "__none__":
         q = q.filter((Entry.earmark_arm.is_(None)) | (Entry.earmark_arm == ""))
@@ -6599,8 +6698,8 @@ def admin_charity_entries_csv(slug):
             e.number,
             e.payment_intent_id or "",
             e.created_at.isoformat() if e.created_at else "",
-            1 if e.paid else 0,
-            e.paid_at.isoformat() if e.paid_at else "",
+            1 if e.entries_paid else 0,
+            e.entries_paid_at.isoformat() if e.entries_paid_at else "",
             charity.slug, charity.name,
             e.donation_amount_pence if e.donation_amount_pence is not None else ""
         ])
@@ -6749,7 +6848,7 @@ def partner_entries_csv(slug):
     flt = request.args.get("filter")
     earmark = (request.args.get("earmark") or "").strip()
     if flt in ("paid", "unpaid"):
-        entries = entries.filter(Entry.paid.is_(flt == "paid"))
+        entries = entries.filter(Entry.entries_paid.is_(flt == "paid"))
     if earmark == "__none__":
         entries = entries.filter((Entry.earmark_arm.is_(None)) | (Entry.earmark_arm == ""))
     elif earmark:
@@ -6772,8 +6871,8 @@ def partner_entries_csv(slug):
             e.number,
             e.payment_intent_id or "",
             e.created_at.isoformat() if e.created_at else "",
-            1 if e.paid else 0,
-            e.paid_at.isoformat() if e.paid_at else "",
+            1 if e.entries_paid else 0,
+            e.entries_paid_at.isoformat() if e.entries_paid_at else "",
             charity.slug,
             charity.name,
             e.donation_amount_pence if e.donation_amount_pence is not None else ""
@@ -6795,13 +6894,9 @@ def toggle_paid(entry_id):
     is_admin = bool(session.get("admin_ok"))
     if not is_admin and not partner_guard(e.charity.slug):
         abort(403)
-    if pending_fixed_entry(e):
-        abort(409, "This entry has a pending Stripe checkout.")
     desired = request.form.get("paid")
-    paid = desired == "1" if desired in ("0", "1") else not e.paid
-    if e.paid != paid:
-        e.paid = paid
-        e.paid_at = datetime.utcnow() if paid else None
+    paid = desired == "1" if desired in ("0", "1") else not e.entries_paid
+    e.set_entries_paid(paid, datetime.utcnow())
     db.session.commit()
     endpoint = "admin_charity_entries" if is_admin else "partner_entries"
     entries_url = url_for(endpoint, slug=e.charity.slug)
@@ -6820,16 +6915,15 @@ def admin_bulk_entries(slug):
     charity = Charity.query.filter_by(slug=slug).first_or_404()
     ids = request.form.getlist("ids"); action = request.form.get("action")
     if not ids or not action: return entries_redirect(url_for("admin_charity_entries", slug=slug))
-    q = mutable_entries(Entry.query.filter(Entry.charity_id == charity.id, Entry.id.in_(ids)))
-    now = datetime.now()
-    if action == "mark_paid":
-        for e in q.all(): e.paid = True; e.paid_at = now
-        db.session.commit()
-    elif action == "mark_unpaid":
-        for e in q.all(): e.paid = False; e.paid_at = None
+    q = Entry.query.filter(Entry.charity_id == charity.id, Entry.id.in_(ids))
+    if action in ("mark_paid", "mark_unpaid"):
+        now = datetime.utcnow()
+        for e in q.all():
+            e.set_entries_paid(action == "mark_paid", now)
         db.session.commit()
     elif action == "delete":
-        delete_entries(q); db.session.commit()
+        delete_entries(mutable_entries(q))
+        db.session.commit()
     return entries_redirect(url_for("admin_charity_entries", slug=slug))
 
 # ====== ADMIN: PARTNER USERS ==================================================
@@ -6948,9 +7042,9 @@ def partner_entries(slug):
     q = Entry.query.filter_by(charity_id=charity.id)
 
     if flt == "paid":
-        q = q.filter(Entry.paid.is_(True))
+        q = q.filter(Entry.entries_paid.is_(True))
     elif flt == "unpaid":
-        q = q.filter(Entry.paid.is_(False))
+        q = q.filter(Entry.entries_paid.is_(False))
 
     # Earmark filter
     # - earmark="__none__" means entries with no earmark
@@ -7048,17 +7142,17 @@ def partner_entries(slug):
             <td class="muted">{{ e.earmark_arm or "" }}</td>
             <td><strong>#{{ e.number }}</strong></td>
             <td>{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
-            <td>{{ "Yes" if e.paid else "No" }}</td>
+            <td>{{ "Yes" if e.entries_paid else "No" }}</td>
             <td>
               <!-- IMPORTANT: no nested forms inside the big bulk form -->
               <button
                 class="pill"
                 type="submit"
                 formmethod="post"
-                name="paid" value="{{ '0' if e.paid else '1' }}"
+                name="paid" value="{{ '0' if e.entries_paid else '1' }}"
                 formaction="{{ url_for('toggle_paid', entry_id=e.id, next=request.full_path) }}"
               >
-                {{ "Unmark" if e.paid else "Mark paid" }}
+                {{ "Unmark" if e.entries_paid else "Mark paid" }}
               </button>
 
               <a class="pill" href="{{ url_for('partner_edit_entry', slug=charity.slug, entry_id=e.id) }}">Edit</a>
@@ -7249,16 +7343,15 @@ def partner_bulk_entries(slug):
     if not charity: return redirect(url_for("partner_login"))
     ids = request.form.getlist("ids"); action = request.form.get("action")
     if not ids or not action: return entries_redirect(url_for("partner_entries", slug=slug))
-    q = mutable_entries(Entry.query.filter(Entry.charity_id == charity.id, Entry.id.in_(ids)))
-    now = datetime.now()
-    if action == "mark_paid":
-        for e in q.all(): e.paid = True; e.paid_at = now
-        db.session.commit()
-    elif action == "mark_unpaid":
-        for e in q.all(): e.paid = False; e.paid_at = None
+    q = Entry.query.filter(Entry.charity_id == charity.id, Entry.id.in_(ids))
+    if action in ("mark_paid", "mark_unpaid"):
+        now = datetime.utcnow()
+        for e in q.all():
+            e.set_entries_paid(action == "mark_paid", now)
         db.session.commit()
     elif action == "delete":
-        delete_entries(q); db.session.commit()
+        delete_entries(mutable_entries(q))
+        db.session.commit()
     return entries_redirect(url_for("partner_entries", slug=slug))
 
 # ====== (Optional) MANUAL MIGRATION ==========================================
@@ -7360,6 +7453,8 @@ def migrate_campaign_features():
         "entry": {
             "donation_amount_pence": "INTEGER",
             "auto_capture_intent": "VARCHAR(255)",
+            "entries_paid_override": "BOOLEAN",
+            "entries_paid_override_at": "TIMESTAMP",
         },
     }
     with db.engine.begin() as conn:
@@ -7517,10 +7612,14 @@ def contact():
     <form method="post" class="stack">
       <input type="hidden" name="token" value="{{ token }}">
       <label class="contact-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <div class="contact-fields">
+        <div class="contact-details">
       <label>First name<input name="first_name" value="{{ values.first_name }}" maxlength="100" autocomplete="given-name" required></label>
       <label>Last name<input name="last_name" value="{{ values.last_name }}" maxlength="100" autocomplete="family-name" required></label>
       <label>Email address<input type="email" name="email" value="{{ values.email }}" maxlength="254" autocomplete="email" required></label>
-      <label>Message<textarea name="message" rows="7" maxlength="4000" required>{{ values.message }}</textarea></label>
+        </div>
+      <label>Message<textarea name="message" rows="8" maxlength="4000" required>{{ values.message }}</textarea></label>
+      </div>
       <button class="btn" type="submit">Send message</button>
     </form>
     """, title="Contact Us", token=token, values=values, error=error), status
