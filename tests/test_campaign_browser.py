@@ -49,6 +49,13 @@ class CampaignBrowserTest(unittest.TestCase):
                         page.locator('input[name="username"]').fill(role)
                         page.locator('input[name="password"]').fill("test-password")
                         page.get_by_role("button", name="Log in").click()
+                        if role == "admin":
+                            expect(page.get_by_role("button", name="Add / Save")).to_be_visible()
+                            expect(page.locator("#campaign_terms_editor")).to_have_count(0)
+                            edit = page.get_by_role("row").filter(has_text="Browser Campaign")
+                            edit.get_by_role("link", name="Edit", exact=True).click()
+                            expect(page.get_by_role("textbox", name="Campaign-specific terms")).to_be_visible()
+                            expect(page.get_by_role("button", name="Save Changes")).to_be_visible()
                         prefix = "/admin/charity/" if role == "admin" else "/partner/"
                         page.goto(origin + prefix + "browser-ops/entries")
                         row = page.get_by_role("row").filter(has_text="Test Entry")

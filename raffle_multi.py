@@ -5078,30 +5078,7 @@ def admin_charities():
           <textarea name="tile_about" rows="3" placeholder="1–2 sentences about this cause..."></textarea>
         </label>
 
-        <h3 style="margin-top:16px">Campaign-specific terms and conditions</h3>
-      <label><input type="checkbox" name="campaign_terms_enabled" {% if charity.campaign_terms_enabled %}checked{% endif %}> Show campaign-specific terms</label>
-      <input type="hidden" name="campaign_terms_html" id="campaign_terms_input">
-      <div class="about-editor-wrap">
-        <div class="about-toolbar">
-          <button type="button" onclick="formatEditor('campaign_terms_editor','bold')">Bold</button>
-          <button type="button" onclick="formatEditor('campaign_terms_editor','italic')">Italic</button>
-          <button type="button" onclick="formatEditor('campaign_terms_editor','underline')">Underline</button>
-          <button type="button" onclick="formatEditor('campaign_terms_editor','insertUnorderedList')">Bullets</button>
-          <button type="button" onclick="formatEditor('campaign_terms_editor','insertOrderedList')">Numbered list</button>
-          <button type="button" onclick="formatEditor('campaign_terms_editor','formatBlock','h3')">Heading</button>
-          <button type="button" onclick="formatEditor('campaign_terms_editor','formatBlock','p')">Paragraph</button>
-          <select aria-label="Terms font" onchange="formatEditor('campaign_terms_editor','fontName',this.value)">
-            <option value="">Font</option><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Courier New</option>
-          </select>
-          <select aria-label="Terms text size" onchange="formatEditor('campaign_terms_editor','fontSize',this.value)">
-            <option value="">Size</option><option value="2">Small</option><option value="3">Normal</option><option value="5">Large</option>
-          </select>
-          <button type="button" onclick="clearEditor('campaign_terms_editor')">Clear formatting</button>
-        </div>
-        <div class="about-editor" id="campaign_terms_editor" contenteditable="true" role="textbox"
-             aria-label="Campaign-specific terms" aria-multiline="true"></div>
-      </div>
-      <label>Prizes (one per line)
+        <label>Prizes (one per line)
           <textarea name="prizes" rows="4" placeholder="Prize 1&#10;Prize 2&#10;Prize 3"></textarea>
         </label>
         <div style="margin-top:8px"><button class="btn">Add / Save</button></div>
@@ -5680,6 +5657,29 @@ def edit_charity(slug):
         </div>
       </div>
 
+      <h3 style="margin-top:16px">Campaign-specific terms and conditions</h3>
+      <label><input type="checkbox" name="campaign_terms_enabled" {% if charity.campaign_terms_enabled %}checked{% endif %}> Show campaign-specific terms</label>
+      <input type="hidden" name="campaign_terms_html" id="campaign_terms_input">
+      <div class="about-editor-wrap">
+        <div class="about-toolbar">
+          <button type="button" onclick="formatEditor('campaign_terms_editor','bold')">Bold</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','italic')">Italic</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','underline')">Underline</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','insertUnorderedList')">Bullets</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','insertOrderedList')">Numbered list</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','formatBlock','h3')">Heading</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','formatBlock','p')">Paragraph</button>
+          <select aria-label="Terms font" onchange="formatEditor('campaign_terms_editor','fontName',this.value)">
+            <option value="">Font</option><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Courier New</option>
+          </select>
+          <select aria-label="Terms text size" onchange="formatEditor('campaign_terms_editor','fontSize',this.value)">
+            <option value="">Size</option><option value="2">Small</option><option value="3">Normal</option><option value="5">Large</option>
+          </select>
+          <button type="button" onclick="clearEditor('campaign_terms_editor')">Clear formatting</button>
+        </div>
+        <div class="about-editor" id="campaign_terms_editor" contenteditable="true" role="textbox"
+             aria-label="Campaign-specific terms" aria-multiline="true"></div>
+      </div>
       <label>Prizes (one per line)
         <textarea name="prizes" rows="5" placeholder="Prize 1&#10;Prize 2&#10;Prize 3">{{ prizes_text or "" }}</textarea>
       </label>
