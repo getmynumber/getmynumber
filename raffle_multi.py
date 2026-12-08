@@ -21,6 +21,7 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import UniqueConstraint, inspect, text
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash, check_password_hash
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from markupsafe import Markup
 
@@ -7490,8 +7491,15 @@ def contact():
         else:
             try:
                 send_contact_message(values, token)
-            except (OSError, ValueError):
-                app.logger.warning("Contact email could not be delivered")
+            except HTTPError as failure:
+                response_type = "JSON" if failure.headers and failure.headers.get_content_type() == "application/json" else "non-JSON"
+                app.logger.warning("Contact email provider returned HTTP %s (%s response)", failure.code, response_type)
+                error, status = "We couldn’t send your message. Please email us directly.", 503
+            except URLError as failure:
+                app.logger.warning("Contact email provider connection failed (%s)", type(failure.reason).__name__)
+                error, status = "We couldn’t send your message. Please email us directly.", 503
+            except (OSError, ValueError) as failure:
+                app.logger.warning("Contact email could not be delivered (%s)", type(failure).__name__)
                 error, status = "We couldn’t send your message. Please email us directly.", 503
             else:
                 session["contact_sent_at"] = datetime.utcnow().timestamp()
@@ -7519,6 +7527,7 @@ def send_contact_message(values, token):
     api_key = os.environ.get("CONTACT_RESEND_API_KEY")
     sender = os.environ.get("CONTACT_FROM_EMAIL")
     if not api_key or not sender:
+        app.logger.warning("Contact email settings missing (API key present: %s, sender present: %s)", bool(api_key), bool(sender))
         raise ValueError("Contact email delivery is not configured")
     payload = {
         "from": sender,
@@ -7530,6 +7539,8 @@ def send_contact_message(values, token):
     mail_request = Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
                            headers={"Authorization": f"Bearer {api_key}",
                                     "Content-Type": "application/json",
+                                    "Accept": "application/json",
+                                    "User-Agent": "GetMyNumber-Contact/1.0",
                                     "Idempotency-Key": f"contact-{token}"})
     with urlopen(mail_request, timeout=8) as response:
         if not json.load(response).get("id"):
