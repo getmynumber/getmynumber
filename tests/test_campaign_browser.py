@@ -67,6 +67,14 @@ class CampaignBrowserTest(unittest.TestCase):
                         page.goto(origin + f"/{role}/campaign/browser-ops/live")
                         expect(page.locator(".ticket-chip")).to_have_count(250)
                         expect(page.locator("#live-sold")).to_have_text("Tickets sold: 0 / 250 (0%)")
+                        for width, height in ((1280, 720), (390, 844)):
+                            page.set_viewport_size({"width": width, "height": height})
+                            board = page.locator("#live-board").bounding_box()
+                            self.assertLessEqual(board["y"] + board["height"], height + 1)
+                            self.assertLessEqual(page.locator("#live-sold").bounding_box()["y"], height - 10)
+                            self.assertLessEqual(page.evaluate("document.documentElement.scrollHeight"), height)
+                            self.assertLess(page.locator(".live-list.taken").bounding_box()["height"],
+                                            page.locator(".live-list.available").bounding_box()["height"])
                         page.close()
                     browser.close()
         finally:
