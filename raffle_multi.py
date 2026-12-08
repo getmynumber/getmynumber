@@ -771,9 +771,20 @@ LAYOUT = """
     cursor:not-allowed;
   }
 
+  .campaign-hero-actions{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    align-items:center;
+    gap:6px;
+  }
+
+  .campaign-hero-actions .campaign-help-link{
+    padding:6px 10px;
+    font-size:12px;
+  }
+
   .ribbon{
-    position:absolute;
-    top:12px; right:12px;
     padding:6px 10px;
     font-size:12px;
     font-weight:800;
@@ -1721,6 +1732,8 @@ LAYOUT = """
         </div>
         <a href="{{ url_for('terms') }}">Terms</a>
         <span class="muted">•</span>
+        <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+        <span class="muted">•</span>
         <a href="{{ url_for('privacy') }}">Privacy</a>
         <span class="muted">•</span>
         <a href="{{ url_for('contact') }}">Contact</a>
@@ -2105,7 +2118,7 @@ def compute_hold_amount_pence(charity) -> int:
 
 HOW_IT_WORKS = """
     <div class="hero" style="text-align:center;align-items:center;">
-      <{{ heading_tag }} class="section-title">How Get My Number Works</{{ heading_tag }}>
+      <{{ heading_tag }} class="section-title" id="how-it-works" tabindex="-1">How Get My Number Works</{{ heading_tag }}>
       <p class="muted section-subtitle">
         Some campaigns have a fixed ticket price. Others place a temporary hold on your card before revealing your ticket number.
       </p>
@@ -2686,11 +2699,14 @@ def charity_page(slug):
     body = """
 
     <div class="hero" style="text-align:center; position:relative;">
-      {% if charity.fixed_price_enabled %}
-        <div class="ribbon">
-          FIXED PRICE · £{{ charity.fixed_ticket_price_pence|pounds }}
-        </div>
-      {% endif %}
+      <div class="campaign-hero-actions">
+        {% if charity.fixed_price_enabled %}
+          <div class="ribbon">
+            FIXED PRICE · £{{ charity.fixed_ticket_price_pence|pounds }}
+          </div>
+        {% endif %}
+        <a class="pill campaign-help-link" href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+      </div>
       {% if status == "sold_out" %}
         <div class="banner banner-soldout">Sold out</div>
       {% elif status == "coming_soon" %}
@@ -7017,7 +7033,7 @@ def partner_login():
     <h2>Partner Login</h2>
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit>
-      <label>Charity <input type="text" name="slug" placeholder="thekehilla" required></label>
+      <label>Campaign name <input type="text" name="slug" placeholder="thekehilla" required></label>
       <label>Username <input type="text" name="username" required></label>
       <label>Password <input type="password" name="password" required></label>
       <div style="margin-top:8px"><button class="btn">Log in</button></div>
