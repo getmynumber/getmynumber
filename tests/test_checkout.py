@@ -54,7 +54,12 @@ class FixedPriceCheckoutTest(unittest.TestCase):
                     reserved_id = reserved_entry.id
                 with client.session_transaction() as session:
                     session["admin_ok"] = True
-                self.assertEqual(client.post(f"/admin/entry/{reserved_id}/toggle-paid").status_code, 409)
+                self.assertEqual(client.post(f"/admin/entry/{reserved_id}/toggle-paid",
+                                             data={"paid": "1"}).status_code, 302)
+                with app.app_context():
+                    reserved_entry = db.session.get(Entry, reserved_id)
+                    self.assertTrue(reserved_entry.entries_paid)
+                    self.assertFalse(reserved_entry.paid)
                 edit = client.get("/admin/charity/checkout-test")
                 self.assertIn(b'value="5.50"', edit.data)
                 result = client.get("/checkout-test/success?session_id=cs_test")
