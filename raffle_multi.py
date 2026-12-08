@@ -958,6 +958,8 @@ LAYOUT = """
     text-decoration:none; /* important for <a class="btn"> */
   }
 
+  .btn.toolbar-logout{padding:11px 14px;border:1px solid transparent}
+
   /* Small button variant for admin/partner toolbars */
   .btn.small{
     padding:9px 12px;
@@ -1625,7 +1627,8 @@ LAYOUT = """
   .inventory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}
   .ticket-chip{text-align:center;padding:3px;border-radius:5px;font-weight:650;background:#dcf3e6;color:#146249}
   .ticket-taken{background:#f8e0e1;color:#8c2934;text-decoration:line-through}
-  .countdown-card.campaign-terms{display:block;text-align:left;overflow-wrap:anywhere}
+  .countdown-card.campaign-terms{display:block;text-align:left;overflow-wrap:anywhere;background:var(--card);font-size:10pt}
+  #campaign_terms_editor{font-size:10pt}
   .campaign-terms ul,.campaign-terms ol{padding-left:1.6em}
   .footer-contact{margin-top:6px}
   .contact-trap{position:absolute;left:-10000px}
@@ -3645,6 +3648,29 @@ def stripe_field(obj, key):
     return obj[key] if obj is not None and key in obj else None
 
 
+def expanded_receipt_url(payment):
+    charge = stripe_field(payment, "latest_charge")
+    if charge and not isinstance(charge, str):
+        return stripe_field(charge, "receipt_url")
+    return None
+
+
+def payment_receipt_url(payment, account):
+    receipt_url = expanded_receipt_url(payment)
+    charge = stripe_field(payment, "latest_charge")
+    if receipt_url or (charge and not isinstance(charge, str)):
+        return receipt_url
+    payment_id = stripe_field(payment, "id")
+    if not payment_id:
+        return None
+    try:
+        charges = stripe.Charge.list(payment_intent=payment_id, limit=1, stripe_account=account)
+        return getattr(charges.data[0], "receipt_url", None) if charges.data else None
+    except stripe.StripeError:
+        app.logger.warning("Stripe receipt link unavailable")
+        return None
+
+
 def reconcile_fixed_checkout(reservation, account, intent):
     if reservation.stripe_account_id != account:
         return None
@@ -4348,7 +4374,7 @@ def success(slug):
     acct = reservation.stripe_account_id
     try:
         checkout_session = stripe.checkout.Session.retrieve(
-            session_id, expand=["payment_intent"], stripe_account=acct,
+            session_id, expand=["payment_intent.latest_charge"], stripe_account=acct,
         )
     except stripe.StripeError:
         flash("We could not verify your payment yet. Please refresh to retry.")
@@ -4364,18 +4390,7 @@ def success(slug):
         return redirect(url_for("charity_page", slug=charity.slug))
     session["confirmed_fixed_checkout"] = token
 
-    # Receipt link (optional)
-    receipt_url = None
-    try:
-        charges = stripe.Charge.list(
-            payment_intent=payment_intent["id"],
-            limit=1,
-            stripe_account=acct,
-        )
-        if charges.data:
-            receipt_url = getattr(charges.data[0], "receipt_url", None)
-    except Exception as e:
-        app.logger.warning(f"Could not fetch receipt_url for fixed success: {e}")
+    receipt_url = payment_receipt_url(payment_intent, acct)
 
     paid_pence = int((payment_intent["amount_received"] if "amount_received" in payment_intent else payment_intent["amount"]) or 0)
     pounds, pence = divmod(paid_pence, 100)
@@ -4479,6 +4494,7 @@ def record_automatic_capture(entry, payment):
     entry.paid = True
     entry.paid_at = entry.paid_at or datetime.utcnow()
     entry.donation_amount_pence = amount
+    entry.receipt_url = expanded_receipt_url(payment) or entry.receipt_url
     db.session.commit()
     return True
 
@@ -4492,7 +4508,9 @@ def capture_revealed_number(entry):
     account = entry.stripe_account_id or ""
     if not account.startswith("acct_"):
         return False
-    payment = stripe.PaymentIntent.retrieve(entry.auto_capture_intent, stripe_account=account)
+    payment = stripe.PaymentIntent.retrieve(
+        entry.auto_capture_intent, expand=["latest_charge"], stripe_account=account,
+    )
     if (stripe_field(payment, "id") != entry.auto_capture_intent
             or stripe_field(payment, "currency") != "gbp"):
         return False
@@ -4500,12 +4518,18 @@ def capture_revealed_number(entry):
         if (stripe_field(payment, "amount_capturable") or 0) < amount:
             return False
         # This is a single partial capture. Stripe releases the remainder by default.
-        payment = stripe.PaymentIntent.capture(
-            entry.auto_capture_intent,
-            amount_to_capture=amount,
-            stripe_account=account,
-            idempotency_key=f"reveal-{entry.auto_capture_intent}",
-        )
+        capture_options = {
+            "amount_to_capture": amount,
+            "stripe_account": account,
+            "idempotency_key": f"reveal-{entry.auto_capture_intent}",
+        }
+        try:
+            payment = stripe.PaymentIntent.capture(
+                entry.auto_capture_intent, expand=["latest_charge"], **capture_options,
+            )
+        except stripe.IdempotencyError:
+            # Older retries may have recorded the request without an expansion.
+            payment = stripe.PaymentIntent.capture(entry.auto_capture_intent, **capture_options)
     return record_automatic_capture(entry, payment)
 
 
@@ -4624,16 +4648,16 @@ def confirm_payment(entry_id):
 
     # 1) Capture from the original hold       
     try:
-        # ✅ Ensure email is present on the PaymentIntent for receipts
-        stripe.PaymentIntent.modify(
-            entry.payment_intent_id,
-            receipt_email=(entry.email or None),
-            stripe_account=acct,
-        )
+        # Current Checkout sessions set the receipt email when the hold is created.
+        if not entry.stripe_account_id:
+            stripe.PaymentIntent.modify(
+                entry.payment_intent_id, receipt_email=(entry.email or None), stripe_account=acct,
+            )
 
         captured_pi = stripe.PaymentIntent.capture(
             entry.payment_intent_id,
             amount_to_capture=amount_pence,
+            expand=["latest_charge"],
             stripe_account=acct,
         )
 
@@ -4647,21 +4671,7 @@ def confirm_payment(entry_id):
         )
         return redirect(url_for("charity_page", slug=charity.slug))
 
-    # 2) Fetch the Charge explicitly, then get receipt_url
-    receipt_url = None
-    try:
-        charges = stripe.Charge.list(
-            payment_intent=entry.payment_intent_id,
-            limit=1,
-            stripe_account=acct,
-        )
-        if charges.data:
-            charge = charges.data[0]
-            receipt_url = getattr(charge, "receipt_url", None)
-    except Exception as e:
-        app.logger.warning(
-            f"Could not fetch charge/receipt_url for entry {entry.id}: {e}"
-        )
+    receipt_url = payment_receipt_url(captured_pi, acct)
 
     # 3) Mark entry as paid in your DB
     entry.donation_amount_pence = amount_pence
@@ -5112,7 +5122,7 @@ def admin_charities():
       </form>
     {% else %}
       <div class="row" style="margin-bottom:10px">
-        <a class="pill" href="{{ url_for('admin_logout') }}">Log out</a>
+        <a class="pill toolbar-logout" href="{{ url_for('admin_logout') }}">Log out</a>
       </div>
         <form method="post" enctype="multipart/form-data" style="margin-bottom:12px">
         <label>Slug <input type="text" name="slug" placeholder="thekehilla" required></label>
@@ -6086,7 +6096,6 @@ ENTRY_OVERVIEW = """
     <p class="muted">* Estimated after a 1.8% Stripe fee. Older payments without a recorded amount may be estimated.</p>
     <details style="margin:10px 0">
       <summary class="pill">Taken and available numbers</summary>
-      <p style="margin:8px 0"><a class="pill" href="{{ url_for('inventory_csv', area=area, slug=charity.slug) }}">Export numbers CSV</a></p>
       <h3>Taken or reserved</h3>
       <div class="inventory-grid">{% for n in inventory.taken %}<span class="ticket-chip ticket-taken">{{ n }}</span>{% else %}None{% endfor %}</div>
       <h3 style="margin-top:10px">Available</h3>
@@ -6356,7 +6365,7 @@ def admin_charity_entries(slug):
                           slug=charity.slug,
                           filter=request.args.get('filter',''),
                           earmark=request.args.get('earmark','')) }}">
-        Download CSV
+        Download Entries
       </a>
 
       <a class="pill" href="{{ url_for('admin_charities') }}">← Back</a>
@@ -7090,12 +7099,12 @@ def partner_entries(slug):
     <p class="muted">Total: {{ entries|length }}</p>
     <p>
       <a class="pill" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>
-      <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=request.args.get('earmark','')) }}">Download CSV</a>
+      <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=request.args.get('earmark','')) }}">Download Entries</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=request.args.get('earmark','')) }}">Unpaid</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=request.args.get('earmark','')) }}">Paid</a>
 
-      <a class="btn small" href="{{ url_for('partner_logout') }}">Log out</a>
+      <a class="btn toolbar-logout" href="{{ url_for('partner_logout') }}">Log out</a>
     </p>
 
     <form method="get" class="row" style="gap:10px;align-items:flex-end;margin:10px 0 14px 0;">
