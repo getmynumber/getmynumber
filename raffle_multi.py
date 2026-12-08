@@ -6530,7 +6530,7 @@ def admin_new_entry(slug):
                             name=name,
                             email=email,
                             phone=phone,
-                            number=candidate,
+                            number=num,
                             earmark_arm=earmark_arm
                         )
                         db.session.add(e)
