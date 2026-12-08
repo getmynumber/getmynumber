@@ -1,7 +1,6 @@
 import unittest
 from datetime import datetime
 from html.parser import HTMLParser
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from test_checkout import Charity, Entry, app, db
@@ -123,33 +122,42 @@ class CampaignOperationsTest(unittest.TestCase):
             session[f"auto_reveal_{self.entry_id}"] = "token"
         path = f"/api/reveal-number/{self.entry_id}"
         authorised = dict(id="pi_operations", currency="gbp", status="requires_capture", amount_capturable=1000)
-        settled = dict(id="pi_operations", currency="gbp", status="succeeded", amount_received=400)
+        settled = dict(id="pi_operations", currency="gbp", status="succeeded", amount_received=400,
+                       latest_charge={"receipt_url": "https://example.com/receipt"})
         with patch("raffle_multi.stripe.PaymentIntent.retrieve", return_value=authorised), \
              patch("raffle_multi.stripe.PaymentIntent.capture", return_value=settled) as capture, \
-             patch("raffle_multi.stripe.Charge.list", return_value=SimpleNamespace(data=[])):
+             patch("raffle_multi.stripe.Charge.list") as charges:
             self.assertEqual(self.client.get(path).status_code, 405)
             self.assertEqual(self.client.post(path).status_code, 403)
             capture.assert_not_called()
             for _ in range(2):
                 response = self.client.post(path, headers={"X-Reveal-Token": "token"})
                 self.assertEqual(response.json["ticket_number"], 4)
-            capture.assert_called_once_with("pi_operations", amount_to_capture=400,
+            capture.assert_called_once_with("pi_operations", amount_to_capture=400, expand=["latest_charge"],
                                             stripe_account="acct_operations", idempotency_key="reveal-pi_operations")
             confirmation = self.client.post(f"/confirm-payment/{self.entry_id}", follow_redirects=True)
             self.assertIn(b"Confirmed Donation", confirmation.data)
             self.assertIn(b'id="confetti-canvas"', confirmation.data)
             self.assertEqual(capture.call_count, 1)
+            self.assertIn(b"https://example.com/receipt", confirmation.data)
+            charges.assert_not_called()
 
     def test_manual_reveal_never_captures_and_confirmation_captures_ticket_number(self):
         with self.client.session_transaction() as session:
             session["reveal_entry_id"] = self.entry_id
-        with patch("raffle_multi.stripe.PaymentIntent.capture") as capture, \
-             patch("raffle_multi.stripe.PaymentIntent.modify"), \
-             patch("raffle_multi.stripe.Charge.list", return_value=SimpleNamespace(data=[])):
+        settled = {"latest_charge": {"receipt_url": "https://example.com/receipt"}}
+        with patch("raffle_multi.stripe.PaymentIntent.capture", return_value=settled) as capture, \
+             patch("raffle_multi.stripe.PaymentIntent.modify") as modify, \
+             patch("raffle_multi.stripe.Charge.list") as charges:
             self.assertEqual(self.client.get(f"/api/reveal-number/{self.entry_id}").json["ticket_number"], 4)
             capture.assert_not_called()
-            self.assertEqual(self.client.post(f"/confirm-payment/{self.entry_id}").status_code, 200)
-            capture.assert_called_once_with("pi_operations", amount_to_capture=400, stripe_account="acct_operations")
+            confirmation = self.client.post(f"/confirm-payment/{self.entry_id}")
+            self.assertEqual(confirmation.status_code, 200)
+            self.assertIn(b"https://example.com/receipt", confirmation.data)
+            capture.assert_called_once_with("pi_operations", amount_to_capture=400,
+                                            expand=["latest_charge"], stripe_account="acct_operations")
+            modify.assert_not_called()
+            charges.assert_not_called()
 
     def test_multiple_questions_track_only_incorrect_attempts(self):
         with app.app_context():
