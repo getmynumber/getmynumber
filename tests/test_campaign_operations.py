@@ -101,7 +101,50 @@ class CampaignOperationsTest(unittest.TestCase):
             self.assertEqual(entry.email, fields["email"])
         self.assertIn(b"That number is already taken", self.client.post(path, data=fields).data)
 
+    def test_past_campaign_blocks_new_entries_in_all_entry_forms(self):
+        slug = "operations-test"
+        public = f"/{slug}"
+        with app.app_context():
+            campaign = db.session.get(Charity, self.campaign_id)
+            campaign.campaign_status = "live"
+            campaign.show_in_past = True
+            db.session.commit()
+        details = {"name": "Late entry", "email": "late@example.com", "phone": "07700900123", "number": "10"}
+        page = self.client.get(public).data
+        self.assertIn(b'<strong role="status">This campaign has ended</strong>', page)
+        self.assertEqual(self.client.post(public, data=details).location, public)
+        with self.client.session_transaction() as session:
+            self.assertNotIn("pending_entry", session)
+            session["pending_entry"] = {"slug": slug, "hold_checkout_id": "cs_test_archived"}
+        with patch("raffle_multi.stripe.checkout.Session.create") as create:
+            self.assertEqual(self.client.post(public + "/start-hold").location, public)
+            create.assert_not_called()
+        with patch("raffle_multi.stripe.checkout.Session.retrieve", return_value={
+            "payment_intent": {"id": "pi_late", "status": "requires_capture", "amount": 1000}
+        }), patch("raffle_multi.stripe.PaymentIntent.cancel") as cancel:
+            self.assertEqual(self.client.get(public + "/hold-success?session_id=cs_test_archived").location, public)
+            cancel.assert_called_once_with("pi_late", stripe_account="acct_operations")
+        for role, path in (("admin", f"/admin/charity/{slug}/entries/new"),
+                           ("partner", f"/partner/{slug}/entries/new")):
+            self.login(role)
+            self.assertEqual(self.client.post(path, data=details).status_code, 302)
+        with app.app_context():
+            self.assertEqual(Entry.query.filter_by(charity_id=self.campaign_id).count(), 1)
+
+    def test_campaign_identity_and_bold_currency_on_authorisation(self):
+        with self.client.session_transaction() as session:
+            session["pending_entry"] = {"slug": "operations-test", "hold_amount_pence": 1000}
+        page = self.client.get("/operations-test/authorise").data
+        self.assertIn(b'<p class="campaign-name">Operations</p>', page)
+        self.assertIn(b'<strong>&pound;10</strong>', page)
+
     def test_inventory_dashboard_permissions_and_total(self):
+        self.login("admin")
+        admin = self.client.get("/admin/charity/operations-test/entries").data
+        self.assertIn(b"Download taken/ available numbers", admin)
+        self.assertEqual(self.client.get("/admin/campaign/operations-test/live").status_code, 200)
+        report = self.client.get("/admin/campaign/operations-test/numbers.csv").data
+        self.assertIn(b"Numbers taken,Numbers available\r\n4,1\r\n", report)
         self.login("partner")
         with app.app_context():
             entry = db.session.get(Entry, self.entry_id)
