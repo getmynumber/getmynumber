@@ -10,8 +10,10 @@
 
 from flask import (
     Flask, render_template_string, request, redirect,
-    url_for, session, flash, abort, Response, send_file, jsonify
+    url_for, session, flash, abort, Response, send_file, jsonify, g
 )
+from flask.sessions import SecureCookieSession
+from itsdangerous import BadData, URLSafeTimedSerializer
 import os, random, csv, io, json
 from uuid import uuid4
 from datetime import datetime, timedelta
@@ -188,7 +190,7 @@ def add_security_headers(resp):
 
     resp.headers["Content-Security-Policy"] = "; ".join(csp)
     resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     # Clickjacking protection (extra)
     resp.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -1568,35 +1570,60 @@ LAYOUT = """
   /* =========================
      Legal pages (Terms/Privacy)
      ========================= */
-  .page-legal{
-    text-align:left !important;
+  .card.page-legal{
+    max-width:76ch;
+    margin-inline:auto;
+    padding:clamp(20px, 5vw, 42px);
+    text-align:left;
+    line-height:1.65;
   }
 
-  .page-legal .hero{
-    text-align:left !important;
-    align-items:flex-start !important;
+  .page-legal .legal-heading{
+    margin:0;
+    color:var(--text);
+    font-size:clamp(1.65rem, 4vw, 2.3rem);
+    letter-spacing:-.025em;
+    line-height:1.2;
   }
 
-  .page-legal .stack{
-    justify-content:flex-start !important;
-    align-items:stretch !important;
-    text-align:left !important;
+  .page-legal .legal-date{margin:8px 0 0;font-size:.875rem}
+
+  .page-legal .legal-content{
+    display:grid;
+    gap:16px;
+    min-width:0;
+    font-size:1rem;
+    overflow-wrap:anywhere;
   }
 
-  .page-legal h1,
-  .page-legal h2,
-  .page-legal h3{
-    text-align:left !important;
-    margin-left:0 !important;
+  .page-legal .legal-content p{margin:0}
+  .page-legal .legal-content h2{
+    margin:0;
+    color:var(--text);
+    font-size:1.35rem;
+    line-height:1.3;
   }
 
-  .legal-divider{
+  .page-legal .legal-content h3{
+    margin:0 0 4px;
+    color:var(--text);
+    font-size:1.05rem;
+    line-height:1.4;
+  }
+
+  .page-legal .legal-content strong{font-weight:700}
+  .page-legal .legal-contact{margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
+  .page-legal a[href^="mailto:"]{text-decoration:underline;text-underline-offset:3px}
+
+  .page-legal .legal-divider{
     width:100%;
     height:1px;
     border:0;
-    background:rgba(207,227,234,0.95);
-    margin:16px 0;
+    background:var(--border);
+    margin:20px 0;
   }
+
+  .page-legal .legal-content .legal-divider{margin:8px 0 0}
 
   /* Legal breadcrumb row */
   .legal-breadcrumb{
@@ -1636,7 +1663,7 @@ LAYOUT = """
   }
   .past-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:min(85%,320px);gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 14px}
   .past-tiles > *{scroll-snap-align:start}
-  .entry-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:14px 0}
+  .entry-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:440px;margin:14px auto;text-align:center}
   .entry-summary > div{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft)}
   .entry-summary strong{display:block;font-size:1.25rem}
   .inventory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}
@@ -1757,7 +1784,9 @@ LAYOUT = """
       </div>
     </footer>
 
+    {% if not checkout_in_progress %}
     <script src="https://images.dmca.com/Badges/DMCABadgeHelper.min.js"></script>
+    {% endif %}
   </div>
    <script>
      (function () {
@@ -1843,6 +1872,7 @@ def render(body, **ctx):
     allow_copy = path.startswith("/admin") or path.startswith("/partner")
     ctx.setdefault("allow_copy", allow_copy or path == "/contact")
     ctx.setdefault("contact_email", CONTACT_EMAIL)
+    ctx["checkout_in_progress"] = "checkout_attempt" in g
 
     # Layout mode:
     # - wide: homepage + admin/partner pages
@@ -2433,57 +2463,57 @@ def home():
 @app.route("/terms")
 def terms():
     body = """
-    <div class="hero" style="text-align:left;align-items:flex-start;">
-      <h1 class="section-title">Get My Number Website Terms and Conditions</h1>
-      <p class="muted section-subtitle">Last updated: 1 February 2026</p>
-    </div>
+    <header>
+      <h1 class="legal-heading">Get My Number Website Terms and Conditions</h1>
+      <p class="muted legal-date">Last updated: 1 February 2026</p>
+    </header>
 
     <hr class="legal-divider">
 
-    <div class="stack">
-      <p><strong>1. About the Service</strong><br>
-      Get My Number provides a platform for running charity-linked campaigns (“Campaigns”).
-      Campaign availability may be paused, changed, or ended at any time.</p>
+    <div class="legal-content">
+      <section><h3>1. About the Service</h3>
+      <p>Get My Number provides a platform for running charity-linked campaigns (“Campaigns”).
+      Campaign availability may be paused, changed, or ended at any time.</p></section>
 
-      <p><strong>2. Donations</strong><br>
-      Where shown, we may place a temporary card authorisation (“hold”) via Stripe before issuing a number.
-      Your bank may show this as a pending amount.</p>
+      <section><h3>2. Donations</h3>
+      <p>Where shown, we may place a temporary card authorisation (“hold”) via Stripe before issuing a number.
+      Your bank may show this as a pending amount.</p></section>
 
-      <p><strong>3. No Guarantees</strong><br>
-      We do not guarantee uninterrupted availability, or that a Campaign will remain live until a specific time,
-      and we may stop a Campaign when tickets are sold out.</p>
+      <section><h3>3. No Guarantees</h3>
+      <p>We do not guarantee uninterrupted availability, or that a Campaign will remain live until a specific time,
+      and we may stop a Campaign when tickets are sold out.</p></section>
 
-      <p><strong>4. Acceptable Use</strong><br>
-      You agree not to misuse the site, attempt to access admin/partner areas without authorisation,
-      or interfere with security or performance.</p>
+      <section><h3>4. Acceptable Use</h3>
+      <p>You agree not to misuse the site, attempt to access admin/partner areas without authorisation,
+      or interfere with security or performance.</p></section>
 
-      <p><strong>5. Use of Site Content</strong><br>
-      All content on this website, including text, branding, layout, design, logos, graphics,
-      and underlying code, is owned by or licensed to Get My Number.</p>
+      <section><h3>5. Use of Site Content</h3>
+      <p>All content on this website, including text, branding, layout, design, logos, graphics,
+      and underlying code, is owned by or licensed to Get My Number.</p></section>
 
-      <p><strong>6. No Cloning, Scraping or Mirroring</strong><br>
-      You may not copy, reproduce, distribute, mirror, frame, scrape, reverse engineer,
+      <section><h3>6. No Cloning, Scraping or Mirroring</h3>
+      <p>You may not copy, reproduce, distribute, mirror, frame, scrape, reverse engineer,
       or create derivative works of any part of this site (including using automated tools,
       AI tools, or “website builders” that attempt to recreate a site from a URL),
       especially for the purpose of creating a competing product or service, without our
-      prior written consent.</p>
+      prior written consent.</p></section>
 
-      <p><strong>7. Prohibited Activities</strong><br>
-      You must not: (i) scrape, crawl, mirror, or download site content using automated tools; (ii) bypass security controls or access restricted areas without authorisation; (iii) interfere with site performance, integrity, or security; or (iv) impersonate Get My Number, a campaign, or a campaign organiser.</p>
+      <section><h3>7. Prohibited Activities</h3>
+      <p>You must not: (i) scrape, crawl, mirror, or download site content using automated tools; (ii) bypass security controls or access restricted areas without authorisation; (iii) interfere with site performance, integrity, or security; or (iv) impersonate Get My Number, a campaign, or a campaign organiser.</p></section>
 
       <hr class="legal-divider">
-      <h1 class="legal-title">Campaign Terms & Conditions</h1>
+      <h2>Campaign Terms &amp; Conditions</h2>
 
       <p>1. The T&amp;Cs shall apply to all the campaigns advertised on Our Website. Our campaigns are intended to raise funds for charities. Get My Number, also known as &ldquo;We&rdquo; or &ldquo;Us&rdquo;, will act as the administrator of all campaigns unless otherwise stated. Each campaign will have its own donation amount to donate to the charity and a closing date and time. Each campaign will state the maximum number of entries Get My Number will accept.</p>
 
       <p><strong>How To Enter:</strong><br>
       2. The campaign will be open until the date and time specified on Our Website for each campaign.<br>
-      3. To enter, you must follow the entry instructions on Our Website. You will be required to provide your name, email, and phone number. You will also be required to authorise a temporary card hold via Stripe before being issued a number. Following this, you will be issued with a number. Your number will be the amount you can donate to the charity to confirm entry.<br>
+      3. To enter, you must follow the entry instructions on Our Website. You will be required to provide your name, email, and phone number. You will also be required to authorise a temporary card hold via Stripe before being issued a number. Following this, you will be issued with a number. Your number will be the amount you can donate to the charity to confirm entry.</p>
 
       <p><strong>Skill / Multiple-Choice Question (where enabled):</strong><br>
       4. Some campaigns include a multiple-choice question (a “skill question”) that must be answered correctly before you can proceed to the temporary card authorisation stage. Where enabled, you will be asked to select one of the available answers and you must answer correctly to continue. To protect fairness and platform integrity, attempts are limited (typically a maximum of three), and the available options may be refreshed between attempts. If you do not answer correctly within the permitted attempts, you may be required to restart your entry journey. Skill questions are used to support campaign compliance and are not intended to provide advice or guidance of any kind.</p>
 
-      5. By entering any campaign on Our Website, you accept these T&amp;Cs and any campaign specific rules set out on Our Website. We recommend that you print and keep safe, or save to your device, a copy of the T&amp;Cs for future reference.</p>
+      <p>5. By entering any campaign on Our Website, you accept these T&amp;Cs and any campaign specific rules set out on Our Website. We recommend that you print and keep safe, or save to your device, a copy of the T&amp;Cs for future reference.</p>
 
       <p>6. The winner (&ldquo;the Winner&rdquo;) of the campaign will be selected at random from all eligible entries received by the closing date and time. Random selection may be performed by a random number generator.</p>
 
@@ -2561,7 +2591,7 @@ def terms():
       7. Interruption or failure of utility service.</p>
 
     </div>
-    <section class="stack" style="margin-top:18px">
+    <section class="legal-content legal-contact">
       <h2>Contact details</h2>
       <p>If you would like Get My Number to host your next charity campaign, please contact
         <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
@@ -2572,55 +2602,55 @@ def terms():
 @app.route("/privacy")
 def privacy():
     body = """
-    <div class="hero" style="text-align:left;align-items:flex-start;">
-      <h1 class="section-title">Privacy Policy</h1>
-      <p class="muted section-subtitle">Last updated: 1 February 2026</p>
-    </div>
+    <header>
+      <h1 class="legal-heading">Privacy Policy</h1>
+      <p class="muted legal-date">Last updated: 1 February 2026</p>
+    </header>
 
     <hr class="legal-divider">
 
-    <div class="stack">
+    <div class="legal-content">
 
-      <p><strong>1. What we collect</strong><br>
-      When you enter a Campaign, we collect your name, email address, phone number,
-      and your assigned ticket number.</p>
+      <section><h3>1. What we collect</h3>
+      <p>When you enter a Campaign, we collect your name, email address, phone number,
+      and your assigned ticket number.</p></section>
 
-      <p><strong>2. Donations</strong><br>
-      Donations/authorisations are processed by Stripe. We do not store full card details on our servers.</p>
+      <section><h3>2. Donations</h3>
+      <p>Donations/authorisations are processed by Stripe. We do not store full card details on our servers.</p></section>
 
-      <p><strong>3. Why We Use Data</strong><br>
-      We use your details to administer Campaign entries, provide support, prevent fraud/abuse,
-      and keep an audit trail of entries.</p>
+      <section><h3>3. Why We Use Data</h3>
+      <p>We use your details to administer Campaign entries, provide support, prevent fraud/abuse,
+      and keep an audit trail of entries.</p></section>
 
-      <p><strong>4. Sharing</strong><br>
-      We may share entry information with the relevant Campaign organiser/charity solely for Campaign administration,
-      and with service providers (e.g., Stripe) as required to operate the platform.</p>
+      <section><h3>4. Sharing</h3>
+      <p>We may share entry information with the relevant Campaign organiser/charity solely for Campaign administration,
+      and with service providers (e.g., Stripe) as required to operate the platform.</p></section>
 
-      <p><strong>5. Skill / Multiple-Choice Questions</strong><br>
-      Where enabled for a campaign, we may present a multiple-choice question that must be answered correctly before you proceed. Your selected answer may be processed to determine whether you can continue. We do not use this information for profiling or marketing. Where session controls are used (e.g. attempt limits), this information is typically stored temporarily and cleared when you complete or restart the entry process.</p>
+      <section><h3>5. Skill / Multiple-Choice Questions</h3>
+      <p>Where enabled for a campaign, we may present a multiple-choice question that must be answered correctly before you proceed. Your selected answer may be processed to determine whether you can continue. We do not use this information for profiling or marketing. Where session controls are used (e.g. attempt limits), this information is typically stored temporarily and cleared when you complete or restart the entry process.</p></section>
 
-      <p><strong>6. Lawful Basis</strong><br>
-      We process personal data to perform our contract with you when you enter a campaign (for example, to administer your entry and contact you if needed). We may also process data where it is in our legitimate interests to operate and secure the platform, prevent fraud and abuse, maintain audit trails, and improve reliability. Where we send non-essential communications (if any), we will do so only in accordance with applicable law.</p>
+      <section><h3>6. Lawful Basis</h3>
+      <p>We process personal data to perform our contract with you when you enter a campaign (for example, to administer your entry and contact you if needed). We may also process data where it is in our legitimate interests to operate and secure the platform, prevent fraud and abuse, maintain audit trails, and improve reliability. Where we send non-essential communications (if any), we will do so only in accordance with applicable law.</p></section>
 
-      <p><strong>7. International Transfers (Stripe)</strong><br>
-      Stripe may process personal data (including payment-related data) in locations outside the UK. Where this occurs, Stripe applies appropriate safeguards for international transfers. Please refer to Stripe’s privacy documentation for more information.</p>
+      <section><h3>7. International Transfers (Stripe)</h3>
+      <p>Stripe may process personal data (including payment-related data) in locations outside the UK. Where this occurs, Stripe applies appropriate safeguards for international transfers. Please refer to Stripe’s privacy documentation for more information.</p></section>
 
-      <p><strong>8. Retention</strong><br>
-      We retain entry records (such as name, email, phone (if provided), ticket number, timestamps, and payment reference IDs) for as long as necessary to administer campaigns, handle disputes, comply with legal obligations, and maintain an audit trail. Retention periods may vary by campaign and by legal requirement.</p>
+      <section><h3>8. Retention</h3>
+      <p>We retain entry records (such as name, email, phone (if provided), ticket number, timestamps, and payment reference IDs) for as long as necessary to administer campaigns, handle disputes, comply with legal obligations, and maintain an audit trail. Retention periods may vary by campaign and by legal requirement.</p></section>
 
-      <p><strong>9. Your Rights</strong><br>
-      You may have rights to request access to, correction of, or deletion of your personal data, and to object to or restrict certain processing. You may also have the right to data portability in certain circumstances. These rights are not absolute and may depend on the context and applicable law.</p>
+      <section><h3>9. Your Rights</h3>
+      <p>You may have rights to request access to, correction of, or deletion of your personal data, and to object to or restrict certain processing. You may also have the right to data portability in certain circumstances. These rights are not absolute and may depend on the context and applicable law.</p></section>
 
-      <p><strong>10. Complaints</strong><br>
-      If you have concerns, please contact us first so we can try to resolve them.</p>
+      <section><h3>10. Complaints</h3>
+      <p>If you have concerns, please contact us first so we can try to resolve them.</p></section>
 
-      <p><strong>11. Contact</strong><br>
-      For privacy queries, please contact Get My Number using the contact email address: getmynumberfundraise@gmail.com. Campaign organisers/charities may also act as independent controllers of your data for their own purposes where they receive your entry details for campaign administration.</p>
+      <section><h3>11. Contact</h3>
+      <p>For privacy queries, please contact Get My Number using the contact email address: getmynumberfundraise@gmail.com. Campaign organisers/charities may also act as independent controllers of your data for their own purposes where they receive your entry details for campaign administration.</p></section>
 
-      <p><strong>12. Cookies and Basic Logs</strong><br>
-      We may use essential cookies or similar technologies required for site operation (such as maintaining sessions). Our servers may also log basic technical information (such as IP address, browser type, and timestamps) for security, diagnostics, and fraud prevention.</p>
+      <section><h3>12. Cookies and Basic Logs</h3>
+      <p>We may use essential cookies or similar technologies required for site operation (such as maintaining sessions). Our servers may also log basic technical information (such as IP address, browser type, and timestamps) for security, diagnostics, and fraud prevention.</p></section>
     </div>
-    <section class="stack" style="margin-top:18px">
+    <section class="legal-content legal-contact">
       <h2>Contact details</h2>
       <p>If you would like Get My Number to host your next charity campaign, please contact
         <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
@@ -2645,6 +2675,66 @@ def favicon():
             return "", 404
         return send_file(png, mimetype="image/png")
     return send_file(path, mimetype="image/x-icon")
+
+CHECKOUT_COOKIE_LIFETIME = 30 * 60
+
+
+def checkout_cookie(attempt_id):
+    return f"gmn_checkout_{attempt_id}"
+
+
+def checkout_serializer(attempt_id):
+    return URLSafeTimedSerializer(app.secret_key, salt=checkout_cookie(attempt_id))
+
+
+def checkout_state():
+    # Keep legacy checkout links usable while new tabs use an independent cookie.
+    if "checkout_state" in g:
+        return g.checkout_state
+    attempt_id = request.args.get("attempt")
+    if attempt_id is None:
+        return session
+    if not re.fullmatch(r"[a-f0-9]{32}", attempt_id):
+        abort(400)
+    data = {}
+    cookie = request.cookies.get(checkout_cookie(attempt_id))
+    if cookie:
+        try:
+            data = checkout_serializer(attempt_id).loads(cookie, max_age=CHECKOUT_COOKIE_LIFETIME)
+        except BadData:
+            pass
+    g.checkout_attempt = attempt_id
+    g.checkout_state = SecureCookieSession(data)
+    return g.checkout_state
+
+
+@app.template_global()
+def checkout_url(endpoint, **values):
+    if "checkout_attempt" in g:
+        values["attempt"] = g.checkout_attempt
+    return url_for(endpoint, **values)
+
+
+def stripe_return_url(endpoint, slug):
+    url = checkout_url(endpoint, slug=slug, _external=True)
+    separator = "&" if "checkout_attempt" in g else "?"
+    return f"{url}{separator}session_id={{CHECKOUT_SESSION_ID}}"
+
+
+@app.after_request
+def save_checkout_state(response):
+    if "checkout_state" not in g:
+        return response
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "same-origin"
+    if g.checkout_state.modified:
+        response.set_cookie(
+            checkout_cookie(g.checkout_attempt),
+            checkout_serializer(g.checkout_attempt).dumps(dict(g.checkout_state)),
+            max_age=CHECKOUT_COOKIE_LIFETIME, secure=True, httponly=True, samesite="Lax",
+        )
+    return response
+
 
 @app.route("/<slug>", methods=["GET","POST"])
 def charity_page(slug):
@@ -2699,8 +2789,10 @@ def charity_page(slug):
             if (not earmark_arm) or (earmark_arm not in earmark_opts):
                 earmark_arm = None
 
-            session["pending_entry"] = {
-                "checkout_token": uuid4().hex,
+            g.checkout_attempt = uuid4().hex
+            g.checkout_state = SecureCookieSession()
+            g.checkout_state["pending_entry"] = {
+                "checkout_token": g.checkout_attempt,
                 "slug": charity.slug,
                 "name": name,
                 "email": email,
@@ -2710,15 +2802,9 @@ def charity_page(slug):
             }
 
             if getattr(charity, "skill_enabled", False):
-                session.pop("skill_passed", None)
-                session.pop("skill_options", None)
-                session.pop("skill_slug", None)
-                session["skill_attempts"] = 0
-                session.pop("multi_skill_progress", None)
-                return redirect(url_for("skill_gate", slug=charity.slug))
+                return redirect(checkout_url("skill_gate", slug=charity.slug))
 
-            # Always use the Authorise Hold page for every campaign
-            return redirect(url_for("authorise_hold", slug=charity.slug))
+            return redirect(checkout_url("authorise_hold", slug=charity.slug))
 
     # --------------------
     # GET: stats + page render
@@ -3083,12 +3169,13 @@ SKILL_PAGE_STYLES = """
 
 @app.route("/<slug>/skill", methods=["GET", "POST"])
 def skill_gate(slug):
+    flow = checkout_state()
     charity = get_charity_or_404(slug)
     if charity.show_in_past:
         flash("This campaign has ended.")
         return redirect(url_for("charity_page", slug=charity.slug))
 
-    pending = session.get("pending_entry")
+    pending = flow.get("pending_entry")
     if not pending or pending.get("slug") != charity.slug:
         flash("We could not find your details. Please start again.")
         return redirect(url_for("charity_page", slug=charity.slug))
@@ -3117,19 +3204,19 @@ def skill_gate(slug):
     def continue_url():
         # Always go to the Authorise Hold page after passing the skill gate
         # (Authorise page is GET, and it posts to /start-hold safely)
-        return url_for("authorise_hold", slug=charity.slug)
+        return checkout_url("authorise_hold", slug=charity.slug)
 
     # -----------------------
     # GET: render page once
     # -----------------------
     if request.method == "GET":
         # On first load, if no options exist, create them
-        session["skill_slug"] = charity.slug
-        if session.get("skill_attempts") is None:
-            session["skill_attempts"] = 0
+        flow["skill_slug"] = charity.slug
+        if flow.get("skill_attempts") is None:
+            flow["skill_attempts"] = 0
 
-        if not session.get("skill_options"):
-            session["skill_options"] = make_options()
+        if not flow.get("skill_options"):
+            flow["skill_options"] = make_options()
 
         body = """
         {{ skill_page_styles|safe }}
@@ -3234,7 +3321,7 @@ def skill_gate(slug):
             submitBtn.textContent = "Checking…";
 
             try{
-              const res = await fetch(window.location.pathname, {
+              const res = await fetch(window.location.pathname + window.location.search, {
                 method: "POST",
                 headers: { "X-Requested-With": "fetch" },
                 body: fd
@@ -3283,11 +3370,11 @@ def skill_gate(slug):
             charity=charity,
             q=q,
             img=getattr(charity, "skill_image_data", None),
-            options=session.get("skill_options") or make_options(),
+            options=flow.get("skill_options") or make_options(),
             step_current=step_current,
             step_total=step_total,
             flow_progress_pct=flow_progress_pct(charity, "skill"),
-            last_attempt=bool(session.get("skill_attempts")),
+            last_attempt=bool(flow.get("skill_attempts")),
             skill_page_styles=SKILL_PAGE_STYLES,
             page_class="page-skill",
             title=f"Skill check – {charity.name}",
@@ -3300,52 +3387,53 @@ def skill_gate(slug):
 
     # If not AJAX, just send back to GET (keeps behaviour sane)
     if not wants_json:
-        return redirect(url_for("skill_gate", slug=charity.slug))
+        return redirect(checkout_url("skill_gate", slug=charity.slug))
 
     posted = (request.form.get("answer") or "").strip()
-    options = session.get("skill_options") or []
-    if session.get("skill_slug") != charity.slug or not options:
+    options = flow.get("skill_options") or []
+    if flow.get("skill_slug") != charity.slug or not options:
         # reset session options if lost
-        session["skill_slug"] = charity.slug
-        session["skill_options"] = make_options()
-        return {"ok": False, "remaining": max(0, 2 - int(session.get("skill_attempts", 0) or 0)),
-                "options": session["skill_options"], "message": "Please try again."}, 200
+        flow["skill_slug"] = charity.slug
+        flow["skill_options"] = make_options()
+        return {"ok": False, "remaining": max(0, 2 - int(flow.get("skill_attempts", 0) or 0)),
+                "options": flow["skill_options"], "message": "Please try again."}, 200
 
     if posted not in options:
-        return {"ok": False, "remaining": max(0, 2 - int(session.get("skill_attempts", 0) or 0)),
+        return {"ok": False, "remaining": max(0, 2 - int(flow.get("skill_attempts", 0) or 0)),
                 "options": options, "message": "Please select one of the available answers."}, 200
 
     # Correct
     if posted.lower() == correct.lower():
-        session["skill_passed"] = True
-        session.pop("skill_options", None)
+        flow["skill_passed"] = True
+        flow.pop("skill_options", None)
         return {"ok": True, "redirect": continue_url()}, 200
 
     # Incorrect
-    attempts = int(session.get("skill_attempts", 0) or 0) + 1
-    session["skill_attempts"] = attempts
+    attempts = int(flow.get("skill_attempts", 0) or 0) + 1
+    flow["skill_attempts"] = attempts
     remaining = max(0, 2 - attempts)
 
     if attempts >= 2:
         # lock out (clear pending so they must restart)
-        session.pop("pending_entry", None)
-        session.pop("skill_options", None)
-        session.pop("skill_slug", None)
-        session.pop("skill_passed", None)
-        session.pop("skill_attempts", None)
+        flow.pop("pending_entry", None)
+        flow.pop("skill_options", None)
+        flow.pop("skill_slug", None)
+        flow.pop("skill_passed", None)
+        flow.pop("skill_attempts", None)
         flash("Both attempts were incorrect. Start again to continue.")
         return {"locked": True, "redirect": url_for("charity_page", slug=charity.slug)}, 200
 
     # regenerate fresh options for retry
-    session["skill_options"] = make_options()
+    flow["skill_options"] = make_options()
     return {
         "ok": False,
         "remaining": remaining,
-        "options": session["skill_options"],
+        "options": flow["skill_options"],
         "message": "Incorrect answer. This is your last attempt — the options have been refreshed."
     }, 200
 
 def multi_skill_gate(charity, extra_questions, step_current, step_total):
+    flow = checkout_state()
     questions = [{
         "question": charity.skill_question,
         "answers": _parse_skill_answers(charity.skill_answers_json),
@@ -3353,7 +3441,7 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
         "count": charity.skill_display_count,
     }, *extra_questions]
     version = sha256(json.dumps(questions, sort_keys=True).encode()).hexdigest()
-    progress = session.get("multi_skill_progress")
+    progress = flow.get("multi_skill_progress")
     if not progress or progress["version"] != version:
         progress = {"version": version, "seed": uuid4().hex,
                     "attempts": [0] * len(questions), "passed": [False] * len(questions)}
@@ -3384,16 +3472,16 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
             else:
                 progress["attempts"][index] += 1
         if all(progress["passed"]):
-            session["skill_passed"] = True
-            session.pop("multi_skill_progress", None)
+            flow["skill_passed"] = True
+            flow.pop("multi_skill_progress", None)
             return _continue_after_skill(charity)
         if any(attempts >= 2 for attempts in progress["attempts"]):
-            session.pop("pending_entry", None)
-            session.pop("multi_skill_progress", None)
-            session.pop("skill_passed", None)
+            flow.pop("pending_entry", None)
+            flow.pop("multi_skill_progress", None)
+            flow.pop("skill_passed", None)
             flash("Both attempts for a question were incorrect. Start again to continue.")
             return redirect(url_for("charity_page", slug=charity.slug))
-    session["multi_skill_progress"] = progress
+    flow["multi_skill_progress"] = progress
 
     return render("""
     {{ skill_page_styles|safe }}
@@ -3504,22 +3592,23 @@ def _continue_after_skill(charity):
       - else => create Stripe checkout hold (same as current POST flow)
     """
     # Always go to Authorise Hold after passing the skill gate
-    return redirect(url_for("authorise_hold", slug=charity.slug))
+    return redirect(checkout_url("authorise_hold", slug=charity.slug))
 
 @app.route("/<slug>/authorise", methods=["GET"])
 def authorise_hold(slug):
+    flow = checkout_state()
     charity = get_charity_or_404(slug)
     if charity.show_in_past:
         flash("This campaign has ended.")
         return redirect(url_for("charity_page", slug=charity.slug))
 
-    pending = session.get("pending_entry")
+    pending = flow.get("pending_entry")
     if not pending or pending.get("slug") != charity.slug:
         flash("We could not find your details. Please start again.")
         return redirect(url_for("charity_page", slug=charity.slug))
 
-    if getattr(charity, "skill_enabled", False) and not session.get("skill_passed"):
-        return redirect(url_for("skill_gate", slug=charity.slug))
+    if getattr(charity, "skill_enabled", False) and not flow.get("skill_passed"):
+        return redirect(checkout_url("skill_gate", slug=charity.slug))
 
     hold_pence = int(pending.get("hold_amount_pence") or 0)
     min_hold = int(charity.max_number or 0) * 100
@@ -3581,7 +3670,7 @@ def authorise_hold(slug):
         </div>
       </div>
 
-      <form method="post" data-safe-submit action="{{ url_for('start_hold', slug=charity.slug) }}" style="margin-top:14px">
+      <form method="post" data-safe-submit action="{{ checkout_url('start_hold', slug=charity.slug) }}" style="margin-top:14px">
         <button class="btn" type="submit">
           {{ button_text }}
         </button>
@@ -3749,15 +3838,16 @@ def reconcile_fixed_checkout(reservation, account, intent):
 
 @app.route("/<slug>/start-hold", methods=["POST"])
 def start_hold(slug):
+    flow = checkout_state()
     charity = get_charity_or_404(slug)
 
-    pending = session.get("pending_entry")
+    pending = flow.get("pending_entry")
     if not pending or pending.get("slug") != charity.slug:
         flash("We could not find your details. Please start again.")
         return redirect(url_for("charity_page", slug=charity.slug))
 
-    if getattr(charity, "skill_enabled", False) and not session.get("skill_passed"):
-        return redirect(url_for("skill_gate", slug=charity.slug))
+    if getattr(charity, "skill_enabled", False) and not flow.get("skill_passed"):
+        return redirect(checkout_url("skill_gate", slug=charity.slug))
 
     if charity.show_in_past or charity.campaign_status != "live" or campaign_draw_ended(campaign_draw_deadline(charity)):
         flash("This campaign is no longer accepting entries.")
@@ -3786,7 +3876,7 @@ def start_hold(slug):
         if not token:
             token = uuid4().hex
             pending["checkout_token"] = token
-            session["pending_entry"] = pending
+            flow["pending_entry"] = pending
         reservation = reserve_fixed_checkout(charity, pending, token, acct, price_pence)
         if not reservation:
             flash("No tickets are available. Please start again.")
@@ -3817,7 +3907,7 @@ def start_hold(slug):
                     "receipt_email": reservation.entry.email,
                     "metadata": metadata,
                 },
-                success_url=url_for("success", slug=charity.slug, _external=True) + "?session_id={CHECKOUT_SESSION_ID}",
+                success_url=stripe_return_url("success", charity.slug),
                 cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
                 stripe_account=acct,
             )
@@ -3836,7 +3926,7 @@ def start_hold(slug):
         if charity.auto_capture_enabled:
             if not pending.get("checkout_token"):
                 pending["checkout_token"] = uuid4().hex
-                session["pending_entry"] = pending
+                flow["pending_entry"] = pending
             checkout_options["idempotency_key"] = f"auto-hold-{pending['checkout_token']}"
         # Create Stripe Checkout Session for the hold (manual capture)
         try:
@@ -3860,7 +3950,7 @@ def start_hold(slug):
                         "auto_capture": "1" if charity.auto_capture_enabled else "0",
                     }
                 },
-                success_url=url_for("hold_success", slug=charity.slug, _external=True) + "?session_id={CHECKOUT_SESSION_ID}",
+                success_url=stripe_return_url("hold_success", charity.slug),
                 cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
                 stripe_account=acct,
                 **checkout_options,
@@ -3872,7 +3962,7 @@ def start_hold(slug):
 
         pending["hold_checkout_id"] = checkout.id
         pending["hold_auto_capture"] = charity.auto_capture_enabled
-        session["pending_entry"] = pending
+        flow["pending_entry"] = pending
         return redirect(checkout.url)
 
 @app.route("/<slug>/hold-success")
@@ -3886,6 +3976,7 @@ def hold_success(slug):
       - Shows a page with the number and a 'Confirm & Pay' button
         that will capture from the existing hold.
     """
+    flow = checkout_state()
     charity = get_charity_or_404(slug)
 
     # Fixed-price campaigns do NOT use the hold-success page
@@ -3930,21 +4021,21 @@ def hold_success(slug):
         payment_intent_id=payment_intent["id"],
     ).first()
     if existing:
-        pending = session.get("pending_entry") or {}
-        if session.get("reveal_entry_id") != existing.id:
+        pending = flow.get("pending_entry") or {}
+        if flow.get("reveal_entry_id") != existing.id:
             if (not existing.auto_capture_intent or pending.get("hold_checkout_id") != session_id
                     or pending.get("slug") != charity.slug):
                 abort(403)
-            session["reveal_entry_id"] = existing.id
+            flow["reveal_entry_id"] = existing.id
         if existing.paid and existing.auto_capture_intent:
-            return redirect(url_for("automatic_confirmation", entry_id=existing.id))
+            return redirect(checkout_url("automatic_confirmation", entry_id=existing.id))
         if existing.paid:
             flash("This entry has already been confirmed.")
             return redirect(url_for("charity_page", slug=charity.slug))
         entry = existing
         name = entry.name
     else:
-        pending = session.get("pending_entry")
+        pending = flow.get("pending_entry")
         if not pending or pending.get("slug") != charity.slug:
             flash("We could not find your details. Please start again.")
             return redirect(url_for("charity_page", slug=charity.slug))
@@ -3958,7 +4049,7 @@ def hold_success(slug):
                     stripe.PaymentIntent.cancel(payment_intent["id"], stripe_account=acct)
                 except stripe.StripeError:
                     app.logger.warning("Could not release an unused hold for an archived campaign")
-            session.pop("pending_entry", None)
+            flow.pop("pending_entry", None)
             flash("This campaign has ended. No new entry was created.")
             return redirect(url_for("charity_page", slug=charity.slug))
 
@@ -3991,7 +4082,7 @@ def hold_success(slug):
 
             try:
                 db.session.commit()
-                session["reveal_entry_id"] = entry.id
+                flow["reveal_entry_id"] = entry.id
 
                 refresh_campaign_status(charity)
                 break
@@ -4002,7 +4093,7 @@ def hold_success(slug):
                     entry = Entry.query.filter_by(charity_id=charity.id,
                                                   auto_capture_intent=payment_intent["id"]).first()
                     if entry:
-                        session["reveal_entry_id"] = entry.id
+                        flow["reveal_entry_id"] = entry.id
                         break
                 entry = None
                 continue
@@ -4013,13 +4104,16 @@ def hold_success(slug):
             return redirect(url_for("charity_page", slug=charity.slug))
 
     ticks_block = build_ticks_block([
-        "&pound;<strong><span id='hold-amt'></span></strong> temporarily held on your card",
-        "You donate &pound;<strong><span id='pay-amt'></span></strong>",
-        "&pound;<strong><span id='release-amt'></span></strong> will be released",
+        "<strong>&pound;<span id='hold-amt'></span></strong> temporarily held on your card",
+        "You donate <strong>&pound;<span id='pay-amt'></span></strong>",
+        "<strong>&pound;<span id='release-amt'></span></strong> will be released",
     ], wrap_card=False)
 
-    # Clean up the session data used for pending
-    session.pop("pending_entry", None)
+    # Keep only the entry reference for reveal and confirmation.
+    flow.pop("pending_entry", None)
+    if "checkout_attempt" in g:
+        for key in ("skill_passed", "skill_options", "skill_slug", "skill_attempts", "multi_skill_progress"):
+            flow.pop(key, None)
 
     step_current, step_total = flow_step_meta(charity, "reveal")
 
@@ -4067,7 +4161,7 @@ def hold_success(slug):
          </div>
 
          <!-- Everything else stays in the main card (not inside secondary) -->
-         <form method="post" action="{{ url_for('confirm_payment', slug=charity.slug, entry_id=entry.id) }}" data-safe-submit style="margin-top:14px;">
+         <form method="post" action="{{ checkout_url('confirm_payment', slug=charity.slug, entry_id=entry.id) }}" data-safe-submit style="margin-top:14px;">
 
            {% if charity.optional_donation_enabled and not entry.auto_capture_intent %}
              <label style="display:flex; align-items:center; gap:10px; justify-content:center; flex-wrap:wrap;">
@@ -4115,7 +4209,7 @@ def hold_success(slug):
          {% if charity.continue_without_donating_enabled and not entry.auto_capture_intent %}        
            <div style="display:flex; justify-content:flex-end; margin-top:8px;">
              <form method="post"
-                   action="{{ url_for('continue_without_donating', entry_id=entry.id) }}"
+                   action="{{ checkout_url('continue_without_donating', entry_id=entry.id) }}"
                    data-safe-submit
                    style="margin:0;">
                <button
@@ -4262,7 +4356,6 @@ def hold_success(slug):
 
    <script>
    (function() {
-     const entryId = {{ entry.id|int }};
      const btn = document.getElementById("reveal-btn");
      const zone = document.getElementById("wheel-zone");
      const wheel = document.getElementById("wheel");
@@ -4332,7 +4425,7 @@ def hold_success(slug):
        const t = setTimeout(() => controller.abort(), timeoutMs);
 
        try {
-         const resp = await fetch(`/api/reveal-number/${entryId}`, {
+         const resp = await fetch({{ checkout_url('api_reveal_number', entry_id=entry.id)|tojson }}, {
            credentials: "same-origin",
            {% if entry.auto_capture_intent %}
            method: "POST",
@@ -4417,7 +4510,7 @@ def hold_success(slug):
         body,
         charity=charity,
         entry=entry,
-        reveal_token=session.setdefault(f"auto_reveal_{entry.id}", uuid4().hex) if entry.auto_capture_intent else None,
+        reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex) if entry.auto_capture_intent else None,
         name=name,
         ticks_block=ticks_block,
         step_current=step_current,
@@ -4428,10 +4521,11 @@ def hold_success(slug):
 
 @app.route("/<slug>/success")
 def success(slug):
+    flow = checkout_state()
     charity = get_charity_or_404(slug)
     session_id = request.args.get("session_id")
-    pending = session.get("pending_entry") or {}
-    token = pending.get("checkout_token") or session.get("confirmed_fixed_checkout")
+    pending = flow.get("pending_entry") or {}
+    token = pending.get("checkout_token") or flow.get("confirmed_fixed_checkout")
     reservation = db.session.get(FixedCheckout, token) if token else None
     if (not session_id or not reservation or not reservation.entry
             or reservation.entry.charity_id != charity.id):
@@ -4455,7 +4549,7 @@ def success(slug):
     if not entry:
         flash("Payment is not yet confirmed.", "confirmation_help")
         return redirect(url_for("charity_page", slug=charity.slug))
-    session["confirmed_fixed_checkout"] = token
+    flow["confirmed_fixed_checkout"] = token
 
     receipt_url = payment_receipt_url(payment_intent, acct)
 
@@ -4464,19 +4558,19 @@ def success(slug):
     paid_gbp = f"{pounds}.{pence:02d}"
 
     ticks_block_final = build_ticks_block([
-        f"Paid &pound;<strong>{paid_gbp}</strong> to <strong>{charity.name}</strong>",
+        f"Paid <strong>&pound;{paid_gbp}</strong> to <strong>{charity.name}</strong>",
         "Your entry has been confirmed",
     ], wrap_card=False)
 
     step_current, step_total = flow_step_meta(charity, "confirmed")
 
     # ✅ Clear flow session so it cannot be reused
-    session.pop("pending_entry", None)
-    session.pop("skill_passed", None)
-    session.pop("skill_options", None)
-    session.pop("skill_slug", None)
-    session.pop("skill_attempts", None)
-    session.pop("reveal_entry_id", None)
+    flow.pop("pending_entry", None)
+    flow.pop("skill_passed", None)
+    flow.pop("skill_options", None)
+    flow.pop("skill_slug", None)
+    flow.pop("skill_attempts", None)
+    flow.pop("reveal_entry_id", None)
 
     body = """
     <div class="hero">
@@ -4521,8 +4615,9 @@ def success(slug):
 
 @app.route("/api/reveal-number/<int:entry_id>", methods=["GET", "POST"])
 def api_reveal_number(entry_id):
+    flow = checkout_state()
     # Only allow reveal for the entry created in THIS browser session
-    if session.get("reveal_entry_id") != entry_id:
+    if flow.get("reveal_entry_id") != entry_id:
         return jsonify({"ok": False, "error": "Not authorised"}), 403
 
     # The number is already stored, so a retry can return the same number.
@@ -4530,7 +4625,7 @@ def api_reveal_number(entry_id):
     if e.auto_capture_intent:
         if request.method != "POST":
             abort(405)
-        token = session.get(f"auto_reveal_{e.id}", "")
+        token = flow.get(f"auto_reveal_{e.id}", "")
         supplied = request.headers.get("X-Reveal-Token", "")
         if not token or not compare_digest(supplied.encode(), token.encode()):
             abort(403)
@@ -4602,7 +4697,8 @@ def capture_revealed_number(entry):
 
 @app.get("/entry/<int:entry_id>/confirmation")
 def automatic_confirmation(entry_id):
-    if session.get("reveal_entry_id") != entry_id:
+    flow = checkout_state()
+    if flow.get("reveal_entry_id") != entry_id:
         abort(403)
     entry = Entry.query.get_or_404(entry_id)
     if not entry.auto_capture_intent or not entry.paid or entry.donation_amount_pence != entry.number * 100:
@@ -4621,6 +4717,7 @@ def automatic_confirmation(entry_id):
 
 @app.route("/confirm-payment/<int:entry_id>", methods=["POST"])
 def confirm_payment(entry_id):
+    flow = checkout_state()
     """
     Called when user clicks 'Confirm & Donate' after their number is assigned.
 
@@ -4629,13 +4726,13 @@ def confirm_payment(entry_id):
     - The rest of the authorised amount is released by the bank.
     - Then fetches the related Charge from Stripe to get a receipt_url.
     """
-    if session.get("reveal_entry_id") != entry_id:
+    if flow.get("reveal_entry_id") != entry_id:
         abort(403)
 
     entry = Entry.query.get_or_404(entry_id)
     charity = Charity.query.get_or_404(entry.charity_id)
     if entry.auto_capture_intent:
-        return redirect(url_for("automatic_confirmation", entry_id=entry.id))
+        return redirect(checkout_url("automatic_confirmation", entry_id=entry.id))
     held = int(entry.hold_amount_pence or 0)
     optional_ok = bool(getattr(charity, "optional_donation_enabled", False))
     no_donation_req = (request.form.get("no_donation") == "1")
@@ -4676,14 +4773,14 @@ def confirm_payment(entry_id):
     amount_pence = amount_gbp * 100
     if (not allow_zero) and amount_gbp < 1:
         flash("This campaign requires a minimum donation of £1.")
-        return redirect(url_for("hold_success", slug=charity.slug))
+        return redirect(checkout_url("hold_success", slug=charity.slug))
 
     held_pence = int(entry.hold_amount_pence or HOLD_AMOUNT_PENCE or 0)
 
     max_gbp = int((entry.hold_amount_pence or 0) // 100)
     if amount_gbp > max_gbp:
         flash(f"Donation cannot exceed £{max_gbp}.")
-        return redirect(url_for("hold_success", slug=charity.slug))
+        return redirect(checkout_url("hold_success", slug=charity.slug))
 
     # Basic safety checks: positive and within the held amount
     held = int(entry.hold_amount_pence or 0)
@@ -4693,7 +4790,7 @@ def confirm_payment(entry_id):
     if amount_pence < 0 or amount_pence > held:
         app.logger.error(f"Invalid amount_to_capture for entry {entry.id}: {amount_pence} (held={held})")
         flash("Please enter a valid amount (0 or more).")
-        return redirect(url_for("hold_success", slug=charity.slug))
+        return redirect(checkout_url("hold_success", slug=charity.slug))
     # If £0 donation (only allowed when optional donations are enabled),
     # cancel the PaymentIntent to release the authorisation
     if allow_zero and amount_pence == 0:
@@ -4756,9 +4853,9 @@ def render_donation_confirmation(entry, charity, receipt_url):
     held_gbp = held_pence // 100
     released_gbp = max(0, held_gbp - paid_gbp)
     ticks_block_final = build_ticks_block([
-        f"Paid &pound;<strong>{paid_gbp}</strong> to <strong>{charity.name}</strong>",
-        f"&pound;<strong>{held_gbp}</strong> was temporarily held",
-        f"&pound;<strong>{released_gbp}</strong> will be released",
+        f"Paid <strong>&pound;{paid_gbp}</strong> to <strong>{charity.name}</strong>",
+        f"<strong>&pound;{held_gbp}</strong> was temporarily held",
+        f"<strong>&pound;{released_gbp}</strong> will be released",
     ], wrap_card=False)
 
     step_current, step_total = flow_step_meta(charity, "confirmed")
@@ -4867,7 +4964,8 @@ def no_donation_done(entry_id):
 
 @app.route("/entry/<int:entry_id>/continue-without-donating", methods=["POST"])
 def continue_without_donating(entry_id):
-    if session.get("reveal_entry_id") != entry_id:
+    flow = checkout_state()
+    if flow.get("reveal_entry_id") != entry_id:
         abort(403)
 
     entry = Entry.query.get_or_404(entry_id)
@@ -4884,7 +4982,7 @@ def continue_without_donating(entry_id):
     acct = (getattr(entry, "stripe_account_id", None) or getattr(charity, "stripe_account_id", None) or "").strip()
     if not acct.startswith("acct_"):
         flash("Payment configuration is missing. Please contact support.")
-        return redirect(url_for("hold_success", slug=charity.slug))
+        return redirect(checkout_url("hold_success", slug=charity.slug))
 
     # If already marked paid, just show the final page
     if getattr(entry, "paid", False):
@@ -4921,7 +5019,7 @@ def continue_without_donating(entry_id):
     except Exception as e:
         app.logger.exception(e)
         flash("We couldn't release the hold automatically. Please contact support.")
-        return redirect(url_for("hold_success", slug=charity.slug))
+        return redirect(checkout_url("hold_success", slug=charity.slug))
 
     step_current, step_total = flow_step_meta(charity, "confirm")
     body = """
@@ -6158,9 +6256,7 @@ ENTRY_OVERVIEW = """
     <div class="entry-summary">
       <div>Tickets sold<strong>{{ inventory.sold }}</strong></div>
       <div>Tickets left<strong>{{ inventory.available|length }}</strong></div>
-      <div>Total raise*<strong>£{{ inventory.net }}</strong></div>
     </div>
-    <p class="muted">* Estimated after a 1.8% Stripe fee. Older payments without a recorded amount may be estimated.</p>
     <details style="margin:10px 0">
       <summary class="pill">Taken and available numbers</summary>
       {% if area == 'admin' %}
@@ -6177,22 +6273,12 @@ ENTRY_OVERVIEW = """
 
 
 def ticket_inventory(charity):
-    rows = db.session.query(
-        Entry.number, Entry.paid, Entry.donation_amount_pence, FixedCheckout.amount_pence
-    ).outerjoin(FixedCheckout, FixedCheckout.entry_id == Entry.id).filter(
+    rows = db.session.query(Entry.number, Entry.paid).filter(
         Entry.charity_id == charity.id
-    ).order_by(Entry.number).all()
+    ).all()
     taken = {row.number for row in rows if 1 <= row.number <= charity.max_number}
-    paid = [row for row in rows if row.paid]
-    gross = sum(
-        next(amount for amount in (row.donation_amount_pence, row.amount_pence,
-            charity.fixed_ticket_price_pence if charity.fixed_price_enabled else row.number * 100)
-            if amount is not None)
-        for row in paid
-    )
-    return dict(taken=sorted(taken), sold=len(paid), total=charity.max_number,
-                available=[n for n in range(1, charity.max_number + 1) if n not in taken],
-                net=format_pounds((gross * 982 + 500) // 1000))
+    return dict(taken=sorted(taken), sold=sum(bool(row.paid) for row in rows), total=charity.max_number,
+                available=[n for n in range(1, charity.max_number + 1) if n not in taken])
 
 
 def entries_campaign(area, slug, dashboard=False):
@@ -6254,7 +6340,7 @@ def live_dashboard(area, slug):
       .live-list.taken{background:#f8e0e1;color:#8c2934}
       .live-list.available{background:#dcf3e6;color:#146249}
       .live-board footer{font-size:clamp(10px,1.6vh,16px)}
-      #live-update:empty{display:none}
+      #live-update:empty,#fullscreen-status:empty{display:none}
       @media(max-width:600px){
         .live-board main{grid-template-columns:minmax(0,1fr) minmax(0,30%)}
         .live-board header{grid-template-columns:minmax(52px,1fr) minmax(0,5fr) minmax(52px,1fr)}
@@ -6277,6 +6363,7 @@ def live_dashboard(area, slug):
       </main>
       <footer>
         <p id="live-update" class="muted" role="status"></p>
+        <p id="fullscreen-status" class="muted" role="status"></p>
         <strong id="live-sold"></strong>
         <div class="progress" style="margin-top:6px"><i id="live-progress"></i></div>
       </footer>
@@ -6316,12 +6403,18 @@ def live_dashboard(area, slug):
         ticketGrid.style.setProperty('--ticket-font', Math.max(7, Math.min(16, Math.floor(bestSize * .7))) + 'px');
       }
       new ResizeObserver(fitTickets).observe(ticketGrid);
-      button.hidden = !board.requestFullscreen;
+      const fullscreenStatus = byId('fullscreen-status');
       button.addEventListener('click', async () => {
         try {
+          if (!document.fullscreenEnabled || !board.requestFullscreen) {
+            throw new Error('Fullscreen is unavailable');
+          }
           if (document.fullscreenElement) await document.exitFullscreen();
           else await board.requestFullscreen();
-        } catch { byId('live-update').textContent = 'Full screen is unavailable.'; }
+          fullscreenStatus.textContent = '';
+        } catch {
+          fullscreenStatus.textContent = 'Full screen is unavailable in this browser. Open the dashboard in a regular browser tab to try again.';
+        }
       });
       document.addEventListener('fullscreenchange', () => {
         button.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
