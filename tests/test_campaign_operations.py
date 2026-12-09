@@ -1,4 +1,7 @@
+import re
 import unittest
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 from datetime import datetime
 from html.parser import HTMLParser
 from unittest.mock import patch
@@ -71,6 +74,9 @@ class CampaignOperationsTest(unittest.TestCase):
             self.assertEqual(parser.depth, 0)
             self.assertIn("<td>1</td>", html)
             self.assertIn("Tickets sold", html)
+            self.assertIn("Tickets left", html)
+            self.assertNotIn("Total raise", html)
+            self.assertNotIn("1.8% Stripe fee", html)
             with app.app_context():
                 db.session.get(Entry, self.entry_id).auto_capture_intent = "pi_operations"
                 db.session.commit()
@@ -138,7 +144,7 @@ class CampaignOperationsTest(unittest.TestCase):
         self.assertIn(b'<p class="campaign-name">Operations</p>', page)
         self.assertIn(b'<strong>&pound;10</strong>', page)
 
-    def test_inventory_dashboard_permissions_and_total(self):
+    def test_inventory_dashboard_permissions_and_counts(self):
         self.login("admin")
         admin = self.client.get("/admin/charity/operations-test/entries").data
         self.assertIn(b"Download taken/ available numbers", admin)
@@ -163,8 +169,6 @@ class CampaignOperationsTest(unittest.TestCase):
         status = self.client.get(root + "/live/status").json
         self.assertEqual((status["taken"], status["sold"], status["total"]), ([4], 1, 10))
         self.assertNotIn(4, status["available"])
-        with patch("raffle_multi.get_connect_status"):
-            self.assertIn("£12.12", self.client.get("/partner/operations-test/entries").get_data(as_text=True))
 
     def test_auto_capture_only_on_post_and_once(self):
         with app.app_context():
@@ -235,6 +239,69 @@ class CampaignOperationsTest(unittest.TestCase):
         self.assertNotIn(b"Attempts remaining", response.data)
         response = self.client.post(path, data={"quiz_token": token, "answer_1": "D"})
         self.assertTrue(response.location.endswith("/authorise"))
+
+    def test_two_checkout_tabs_keep_their_own_quiz_and_hold(self):
+        with app.app_context():
+            campaign = db.session.get(Charity, self.campaign_id)
+            campaign.campaign_status = "live"
+            campaign.skill_enabled = True
+            campaign.skill_question = "First?"
+            campaign.skill_answers_json = '["A", "B"]'
+            campaign.skill_correct_answer = "A"
+            campaign.extra_skill_questions_json = '[{"question":"Second?","answers":["C","D"],"correct":"D"}]'
+            db.session.commit()
+        campaign_url = "/operations-test"
+        attempts = []
+        for name in ("First supporter", "Second supporter"):
+            email = name.replace(" ", ".") + "@example.com"
+            start = self.client.post(campaign_url, data={"name": name, "email": email, "phone": "07700900123"})
+            path = start.location
+            key = parse_qs(urlsplit(path).query)["attempt"][0]
+            self.assertIn("HttpOnly", start.headers["Set-Cookie"])
+            self.assertEqual(start.headers["Referrer-Policy"], "same-origin")
+            quiz = self.client.get(path)
+            token = re.search(rb'name="quiz_token" value="([^"]+)"', quiz.data)[1].decode()
+            attempts.append((path, key, token, email))
+        self.assertNotEqual(attempts[0][1], attempts[1][1])
+        self.assertNotEqual(attempts[0][2], attempts[1][2])
+        self.assertEqual(app.test_client().get(attempts[0][0]).location, campaign_url)
+
+        sessions = {}
+        returns = []
+
+        def create_checkout(**values):
+            checkout_id = f"cs_test_tab_{len(sessions)}"
+            sessions[checkout_id] = {"payment_intent": {
+                "id": f"pi_tab_{len(sessions)}", "status": "requires_capture", "amount": 1000,
+            }}
+            returns.append(values["success_url"].replace("{CHECKOUT_SESSION_ID}", checkout_id))
+            return SimpleNamespace(id=checkout_id, url="https://example.com/checkout")
+
+        with (
+            patch("raffle_multi.stripe.checkout.Session.create", side_effect=create_checkout) as create,
+            patch("raffle_multi.stripe.checkout.Session.retrieve",
+                  side_effect=lambda checkout_id, **options: sessions[checkout_id]),
+        ):
+            for path, key, token, email in attempts:
+                response = self.client.post(path, data={"quiz_token": token, "answer_0": "A", "answer_1": "D"})
+                self.assertEqual(response.location, f"{campaign_url}/authorise?attempt={key}")
+                review = self.client.get(response.location)
+                start_hold = f"{campaign_url}/start-hold?attempt={key}"
+                self.assertIn(f'action="{start_hold}"'.encode(), review.data)
+                self.assertEqual(self.client.post(start_hold).location, "https://example.com/checkout")
+                self.assertEqual(create.call_args.kwargs["customer_email"], email)
+            for url in reversed(returns):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"<strong>&pound;<span id='hold-amt'>", response.data)
+
+        with app.app_context():
+            entries = [Entry.query.filter_by(payment_intent_id=f"pi_tab_{index}").one() for index in range(2)]
+            self.assertEqual([entry.email for entry in entries], [attempt[3] for attempt in attempts])
+            entry_ids = [entry.id for entry in entries]
+        for entry_id, (_, key, _, _) in zip(entry_ids, attempts):
+            self.assertEqual(self.client.get(f"/api/reveal-number/{entry_id}?attempt={key}").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/reveal-number/{entry_ids[0]}?attempt={attempts[1][1]}").status_code, 403)
 
     def test_ended_and_sold_out_campaigns_replace_countdown(self):
         path = "/operations-test"
