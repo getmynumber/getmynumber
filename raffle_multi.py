@@ -1629,7 +1629,11 @@ LAYOUT = """
   .nav-menu > div{position:absolute;z-index:50;top:100%;right:0;min-width:145px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;box-shadow:var(--shadow)}
   .nav-menu a{display:block;padding:8px;color:var(--text)}
   .footer .footer-email{color:inherit;font:inherit}
-  @media(max-width:600px){.nav .nav-links{display:none}.nav-menu{display:block}}
+  @media(max-width:600px){
+    .nav{position:relative;z-index:60}
+    .nav .nav-links{display:none}
+    .nav-menu{display:block}
+  }
   .past-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:min(85%,320px);gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 14px}
   .past-tiles > *{scroll-snap-align:start}
   .entry-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:14px 0}
@@ -1638,13 +1642,18 @@ LAYOUT = """
   .inventory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}
   .ticket-chip{text-align:center;padding:3px;border-radius:5px;font-weight:650;background:#dcf3e6;color:#146249}
   .ticket-taken{background:#f8e0e1;color:#8c2934;text-decoration:line-through}
-  .countdown-card.campaign-terms{display:block;text-align:left;overflow-wrap:anywhere;background:var(--card);font-size:10pt}
+  .countdown-card.campaign-terms{display:block;text-align:left;overflow-wrap:anywhere;background:var(--card);font-size:10pt;border-bottom:0;margin-bottom:0}
   #campaign_terms_editor{font-size:10pt}
   .campaign-terms ul,.campaign-terms ol{padding-left:1.6em}
   .footer-contact{margin-top:6px}
   .contact-trap{position:absolute;left:-10000px}
   .contact-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:start}
   .contact-details{display:grid;gap:10px}
+  .contact-title{margin-bottom:12px}
+  .campaign-identity{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 16px;text-align:center}
+  .campaign-identity-main{margin:6px 0 0}
+  .campaign-identity img{width:52px;height:52px;flex:0 0 52px;border-radius:14px;border:1px solid var(--border);object-fit:cover}
+  .campaign-identity .campaign-name{margin:0;font-size:clamp(20px,4vw,26px);font-weight:800;line-height:1.15;overflow-wrap:anywhere;min-width:0}
   .contact-fields label{display:grid;gap:4px;min-width:0}
   .contact-fields input,.contact-fields textarea{width:100%;box-sizing:border-box}
   .contact-fields textarea{min-height:180px;resize:vertical}
@@ -1787,7 +1796,7 @@ def build_ticks_block(items, wrap_card=True):
     lines_html = "\n".join(
         f"""
         <div style="display:flex;align-items:flex-start;gap:8px">
-          <span class="tick">&#10003;</span>
+          <span class="tick" style="flex:0 0 26px;gap:0;line-height:1" aria-hidden="true">&#10003;</span>
           <span>{item}</span>
         </div>
         """.strip()
@@ -1809,6 +1818,26 @@ def build_ticks_block(items, wrap_card=True):
     </div>
     """.strip()
 
+CAMPAIGN_JOURNEY_ENDPOINTS = {
+    "charity_page", "skill_gate", "authorise_hold", "hold_success", "success",
+    "automatic_confirmation", "confirm_payment", "no_donation_done",
+    "continue_without_donating", "donation_success",
+}
+
+CAMPAIGN_IDENTITY = """
+    <div class="campaign-identity{% if campaign_home %} campaign-identity-main{% endif %}">
+      {% if journey_logo %}
+        <img src="{{ journey_logo }}" alt="">
+      {% endif %}
+      {% if campaign_home %}
+        <h1 class="campaign-name">{{ charity.name }}</h1>
+      {% else %}
+        <p class="campaign-name">{{ charity.name }}</p>
+      {% endif %}
+    </div>
+"""
+
+
 def render(body, **ctx):
     path = request.path or ""
     allow_copy = path.startswith("/admin") or path.startswith("/partner")
@@ -1826,6 +1855,16 @@ def render(body, **ctx):
     ctx.setdefault("SITE_LOGO_DATA_URI", SITE_LOGO_DATA_URI)
 
     ctx.setdefault("HOLD_AMOUNT_PENCE", HOLD_AMOUNT_PENCE)
+    charity = ctx.get("charity")
+    if charity is not None and request.endpoint in CAMPAIGN_JOURNEY_ENDPOINTS:
+        ctx["campaign_home"] = request.endpoint == "charity_page"
+        ctx["journey_logo"] = charity.logo_data or (
+            KEHILLA_LOGO_DATA_URI if charity.slug == "thekehilla" else None
+        )
+        if ctx["campaign_home"]:
+            body = body.replace("{{ campaign_identity }}", CAMPAIGN_IDENTITY)
+        else:
+            body = CAMPAIGN_IDENTITY + body
     inner = render_template_string(body, request=request, datetime=datetime, **ctx)
     return render_template_string(LAYOUT, body=inner, request=request, datetime=datetime, **ctx)
 
@@ -2237,6 +2276,9 @@ def home():
         elif status == "inactive":
             banner = "INACTIVE"
 
+        if c.show_in_past and status != "sold_out":
+            status = "inactive"
+            banner = "ENDED"
         blocked = status in ("inactive", "sold_out", "coming_soon")
 
         about = (getattr(c, "tile_about", None) or "").strip()
@@ -2257,6 +2299,7 @@ def home():
             "pct": pct,
             "banner": banner,
             "blocked": blocked,
+            "past": c.show_in_past,
             "status": status,
         }
 
@@ -2302,7 +2345,7 @@ def home():
         <div class="cause-about">
           {% if t.about %}
             {{ t.about|safe }}
-          {% else %}
+          {% elif not t.past %}
             View the campaign to see how to enter and support this cause.
           {% endif %}
         </div>
@@ -2315,7 +2358,9 @@ def home():
         </div>
 
         <div class="tile-cta">
-          {% if not t.blocked %}
+          {% if t.past %}
+            <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">View past campaign</a>
+          {% elif not t.blocked %}
             <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">Select this Campaign</a>
           {% else %}
             <button class="btn" type="button" disabled>
@@ -2604,9 +2649,6 @@ def favicon():
 @app.route("/<slug>", methods=["GET","POST"])
 def charity_page(slug):
     charity = get_charity_or_404(slug)
-    charity_logo = getattr(charity, "logo_data", None) or (
-        KEHILLA_LOGO_DATA_URI if charity.slug == "thekehilla" else None
-    )
     poster_data = (getattr(charity, "poster_data", None) or "").strip() or None
 
     # Auto-switch to sold out if no tickets remain
@@ -2614,7 +2656,7 @@ def charity_page(slug):
 
     status = (getattr(charity, "campaign_status", "live") or "live").strip()
     draw_deadline = campaign_draw_deadline(charity)
-    campaign_ended = status == "inactive" or campaign_draw_ended(draw_deadline)
+    campaign_ended = charity.show_in_past or status == "inactive" or campaign_draw_ended(draw_deadline)
     is_blocked = status != "live" or campaign_ended
 
     # Tickets remaining banner (only when live)
@@ -2624,7 +2666,7 @@ def charity_page(slug):
     pct = int((taken / total) * 100) if total else 0
 
     remaining_banner = None
-    if status == "live" and remaining > 0:
+    if not is_blocked and remaining > 0:
         if remaining <= 25:
             remaining_banner = f"Only {remaining} ticket{'s' if remaining != 1 else ''} left"
 
@@ -2684,7 +2726,7 @@ def charity_page(slug):
     total = charity.max_number
     remaining = len(available_numbers(charity))
     remaining_banner = None
-    if status == "live":
+    if not is_blocked:
         if remaining <= 0:
             remaining_banner = None  # sold_out banner will handle this
         elif remaining <= 10:
@@ -2719,13 +2761,7 @@ def charity_page(slug):
         <div class="banner banner-remaining">{{ remaining_banner }}</div>
       {% endif %}
 
-      <div style="display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
-        {% if charity_logo %}
-          <img src="{{ charity_logo }}" alt="{{ charity.name }} logo"
-               style="width:52px;height:52px;border-radius:14px;border:1px solid var(--border);object-fit:cover;">
-        {% endif %}
-        <h1 style="margin:0">{{ charity.name }}</h1>
-      </div>
+      {{ campaign_identity }}
 
       {% if poster_data %}
         <img src="{{ poster_data }}" alt="{{ charity.name }} campaign poster"
@@ -2959,7 +2995,6 @@ def charity_page(slug):
         flow_progress_pct=flow_progress_pct(charity, "details"),
         draw_iso=draw_iso,
         campaign_ended=campaign_ended,
-        charity_logo=charity_logo,
         poster_data=poster_data,
         campaign_terms=clean_campaign_terms(charity.campaign_terms_html or ""),
         status=status,
@@ -3049,6 +3084,9 @@ SKILL_PAGE_STYLES = """
 @app.route("/<slug>/skill", methods=["GET", "POST"])
 def skill_gate(slug):
     charity = get_charity_or_404(slug)
+    if charity.show_in_past:
+        flash("This campaign has ended.")
+        return redirect(url_for("charity_page", slug=charity.slug))
 
     pending = session.get("pending_entry")
     if not pending or pending.get("slug") != charity.slug:
@@ -3471,6 +3509,9 @@ def _continue_after_skill(charity):
 @app.route("/<slug>/authorise", methods=["GET"])
 def authorise_hold(slug):
     charity = get_charity_or_404(slug)
+    if charity.show_in_past:
+        flash("This campaign has ended.")
+        return redirect(url_for("charity_page", slug=charity.slug))
 
     pending = session.get("pending_entry")
     if not pending or pending.get("slug") != charity.slug:
@@ -3490,7 +3531,7 @@ def authorise_hold(slug):
     if getattr(charity, "fixed_price_enabled", False):
         price_gbp = format_pounds(charity.fixed_ticket_price_pence)
         ticks_block = build_ticks_block([
-            f"You will be charged &pound;<strong>{price_gbp}</strong> for your ticket",
+            f"You will be charged <strong>&pound;{price_gbp}</strong> for your ticket",
             "Payment is processed immediately by Stripe",
             "After payment, you will be redirected to your confirmation page",
         ], wrap_card=False)
@@ -3505,7 +3546,7 @@ def authorise_hold(slug):
         hold_gbp = int(hold_pence // 100)
 
         ticks_block = build_ticks_block([
-            f"&pound;<strong>{hold_gbp}</strong> will be temporarily held on your card",
+            f"<strong>&pound;{hold_gbp}</strong> will be temporarily held on your card",
             f"You will be allocated a random number after authorisation",
             f"Any remaining hold will be released and returned to you.",
         ], wrap_card=False)
@@ -3718,7 +3759,7 @@ def start_hold(slug):
     if getattr(charity, "skill_enabled", False) and not session.get("skill_passed"):
         return redirect(url_for("skill_gate", slug=charity.slug))
 
-    if charity.campaign_status != "live" or campaign_draw_ended(campaign_draw_deadline(charity)):
+    if charity.show_in_past or charity.campaign_status != "live" or campaign_draw_ended(campaign_draw_deadline(charity)):
         flash("This campaign is no longer accepting entries.")
         return redirect(url_for("charity_page", slug=charity.slug))
 
@@ -3910,6 +3951,16 @@ def hold_success(slug):
 
         if pending.get("hold_checkout_id") != session_id:
             abort(403)
+
+        if charity.show_in_past:
+            if payment_intent["status"] == "requires_capture":
+                try:
+                    stripe.PaymentIntent.cancel(payment_intent["id"], stripe_account=acct)
+                except stripe.StripeError:
+                    app.logger.warning("Could not release an unused hold for an archived campaign")
+            session.pop("pending_entry", None)
+            flash("This campaign has ended. No new entry was created.")
+            return redirect(url_for("charity_page", slug=charity.slug))
 
         name = pending["name"]
         email = pending["email"]
@@ -6112,6 +6163,11 @@ ENTRY_OVERVIEW = """
     <p class="muted">* Estimated after a 1.8% Stripe fee. Older payments without a recorded amount may be estimated.</p>
     <details style="margin:10px 0">
       <summary class="pill">Taken and available numbers</summary>
+      {% if area == 'admin' %}
+        <div style="margin:8px 0">
+          <a class="pill" href="{{ url_for('inventory_csv', area='admin', slug=charity.slug) }}">Download taken/ available numbers</a>
+        </div>
+      {% endif %}
       <h3>Taken or reserved</h3>
       <div class="inventory-grid">{% for n in inventory.taken %}<span class="ticket-chip ticket-taken">{{ n }}</span>{% else %}None{% endfor %}</div>
       <h3 style="margin-top:10px">Available</h3>
@@ -6374,7 +6430,7 @@ def admin_charity_entries(slug):
       <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=request.args.get('earmark','')) }}">All</a>
       <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=request.args.get('earmark','')) }}">Unpaid</a>
       <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=request.args.get('earmark','')) }}">Paid</a>
-      <a class="btn" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>
+      {% if not charity.show_in_past %}<a class="btn" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}
 
       <a class="btn small"
          href="{{ url_for('admin_charity_entries_csv',
@@ -6495,6 +6551,9 @@ def admin_new_entry(slug):
         return redirect(url_for("admin_charities"))
     charity = Charity.query.filter_by(slug=slug).first_or_404()
     charity_logo = getattr(charity, "logo_data", None)
+    if charity.show_in_past:
+        flash("This campaign has ended. No new entries can be added.")
+        return redirect(url_for("admin_charity_entries", slug=charity.slug))
     msg = None
 
     if request.method == "POST":
@@ -6839,6 +6898,8 @@ def admin_charity_entries_import_csv(slug):
             updated += 1
             if existing.payment_ref is None:
                 existing.payment_ref = payment_ref or next_payment_ref(charity.id)
+        elif charity.show_in_past:
+            skipped += 1
         else:
             ref = payment_ref if payment_ref and payment_ref > 0 and payment_ref not in used_refs else max(used_refs, default=0) + 1
             used_refs.add(ref)
@@ -7114,7 +7175,7 @@ def partner_entries(slug):
     </div>
     <p class="muted">Total: {{ entries|length }}</p>
     <p>
-      <a class="pill" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>
+      {% if not charity.show_in_past %}<a class="pill" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}
       <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=request.args.get('earmark','')) }}">Download Entries</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=request.args.get('earmark','')) }}">Unpaid</a>
@@ -7216,6 +7277,9 @@ def partner_entries(slug):
 def partner_new_entry(slug):
     charity = partner_guard(slug)
     if not charity: return redirect(url_for("partner_login"))
+    if charity.show_in_past:
+        flash("This campaign has ended. No new entries can be added.")
+        return redirect(url_for("partner_entries", slug=charity.slug))
     msg = None
     # Earmark options for this charity (if enabled)
     earmark_opts = []
@@ -7631,7 +7695,7 @@ def contact():
                 return redirect(url_for("contact"))
 
     return render("""
-    <h1>Contact Us</h1>
+    <h1 class="contact-title">Contact Us</h1>
     <p>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
     {% if error %}<p class="badge warn" role="alert">{{ error }}</p>{% endif %}
     <form method="post" class="stack">
