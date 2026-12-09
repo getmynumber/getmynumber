@@ -58,6 +58,10 @@ class CampaignBrowserTest(unittest.TestCase):
                             expect(page.get_by_role("button", name="Save Changes")).to_be_visible()
                         prefix = "/admin/charity/" if role == "admin" else "/partner/"
                         page.goto(origin + prefix + "browser-ops/entries")
+                        summary = page.locator(".entry-summary")
+                        expect(summary.locator(":scope > div")).to_have_count(2)
+                        box = summary.bounding_box()
+                        self.assertAlmostEqual(box["x"] + box["width"] / 2, 640, delta=2)
                         row = page.get_by_role("row").filter(has_text="Test Entry")
                         row.get_by_role("button", name="Mark paid").click()
                         expect(row.get_by_role("cell", name="Yes", exact=False)).to_be_visible()
@@ -76,6 +80,24 @@ class CampaignBrowserTest(unittest.TestCase):
                             self.assertLess(page.locator(".live-list.taken").bounding_box()["height"],
                                             page.locator(".live-list.available").bounding_box()["height"])
                         if role == "admin":
+                            page.evaluate("""Object.defineProperty(document, 'fullscreenEnabled', {value: false})""")
+                            with page.expect_response(lambda response: response.url.endswith("/live/status"),
+                                                      timeout=8000):
+                                page.get_by_role("button", name="Full screen", exact=True).click()
+                                expect(page.locator("#fullscreen-status")).to_contain_text("Full screen is unavailable")
+                            expect(page.locator("#fullscreen-status")).to_contain_text("Full screen is unavailable")
+                            for path, title in (("/terms", "Get My Number Website Terms and Conditions"),
+                                                ("/privacy", "Privacy Policy")):
+                                page.goto(origin + path)
+                                expect(page.get_by_role("heading", level=1)).to_have_text(title)
+                                expect(page.locator(".page-legal .legal-content").first).to_be_visible()
+                                expect(page.get_by_role("heading", name="Contact details")).to_be_visible()
+                                for width in (390, 1280):
+                                    page.set_viewport_size({"width": width, "height": 844})
+                                    card = page.locator(".page-legal").bounding_box()
+                                    self.assertLessEqual(card["x"] + card["width"], width)
+                                    self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                            page.set_viewport_size({"width": 390, "height": 844})
                             page.goto(origin + "/browser-ops")
                             page.locator(".nav-menu summary").click()
                             expect(page.get_by_role("link", name="Contact Us", exact=True)).to_be_visible()
