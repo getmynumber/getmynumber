@@ -75,6 +75,15 @@ class CampaignBrowserTest(unittest.TestCase):
                             self.assertLessEqual(page.evaluate("document.documentElement.scrollHeight"), height)
                             self.assertLess(page.locator(".live-list.taken").bounding_box()["height"],
                                             page.locator(".live-list.available").bounding_box()["height"])
+                        if role == "admin":
+                            page.goto(origin + "/browser-ops")
+                            page.locator(".nav-menu summary").click()
+                            expect(page.get_by_role("link", name="Contact Us", exact=True)).to_be_visible()
+                            self.assertTrue(page.get_by_role("link", name="Contact Us", exact=True).evaluate(
+                                """link => { const box = link.getBoundingClientRect();
+                                    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+                                    return link.contains(hit); }"""
+                            ))
                         page.close()
                     browser.close()
         finally:
