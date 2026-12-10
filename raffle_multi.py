@@ -1672,6 +1672,7 @@ LAYOUT = """
     gap:14px;
     overflow-x:auto;
     scroll-snap-type:x mandatory;
+    scroll-padding-inline:3px;
     padding:4px 3px 18px;
   }
   .past-tiles > *{scroll-snap-align:start}
