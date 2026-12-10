@@ -1661,21 +1661,35 @@ LAYOUT = """
     .nav .nav-links{display:none}
     .nav-menu{display:block}
   }
-  .past-gallery{max-width:880px;margin:0 auto}
+  .past-gallery{max-width:1040px;margin:0 auto}
   .past-gallery-controls{justify-content:center;margin:0 0 8px}
   .past-gallery-controls button:disabled{opacity:.45;cursor:default}
   .past-tiles{
     display:grid;
-    grid-template-rows:repeat(3,auto);
+    --gallery-gap:14px;
+    grid-template-rows:repeat(2,auto);
     grid-auto-flow:column;
-    grid-auto-columns:min(86%,320px);
-    gap:14px;
+    grid-auto-columns:calc((100% - 3 * var(--gallery-gap)) / 3.22);
+    gap:var(--gallery-gap);
     overflow-x:auto;
     scroll-snap-type:x mandatory;
     scroll-padding-inline:3px;
     padding:4px 3px 18px;
   }
   .past-tiles > *{scroll-snap-align:start}
+  .tiles-grid > .muted{grid-column:1 / -1}
+  @media(max-width:640px){
+    .tiles-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .past-tiles{
+      --gallery-gap:8px;
+      grid-auto-columns:calc((100% - 2 * var(--gallery-gap)) / 2.22);
+    }
+    .cause-tile{min-height:0;padding:9px;border-radius:12px}
+    .cause-top{flex-wrap:wrap;gap:6px}
+    .cause-img{width:32px;height:32px;border-radius:8px}
+    .cause-poster{border-radius:10px}
+    .tile-cta .btn,.tile-cta .pill{white-space:normal;text-align:center;padding:8px 5px;font-size:12px}
+  }
   .past-tiles:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:10px}
   .cause-heading{min-width:0}
   .cause-name,.cause-about{overflow-wrap:anywhere}
@@ -2375,13 +2389,13 @@ HOW_IT_WORKS = """
 
 
 def campaign_description(charity, *, homepage=False):
-    descriptions = (charity.tile_about, charity.page_about) if homepage else (charity.page_about, charity.tile_about)
-    for raw in descriptions:
-        if raw:
-            cleaned = bleach.clean(raw, tags={"p", "br", "div", "span", "b", "strong",
-                                              "i", "em", "u", "ul", "ol", "li", "h3", "h4"}, strip=True)
-            if bleach.clean(cleaned, tags=set(), strip=True).replace("&nbsp;", "").strip():
-                return cleaned
+    raw = charity.tile_about if homepage else charity.page_about
+    if not raw:
+        return ""
+    cleaned = bleach.clean(raw, tags={"p", "br", "div", "span", "b", "strong",
+                                      "i", "em", "u", "ul", "ol", "li", "h3", "h4"}, strip=True)
+    if bleach.clean(cleaned, tags=set(), strip=True).replace("&nbsp;", "").strip():
+        return cleaned
     return ""
 
 
@@ -2479,15 +2493,7 @@ def home():
         {% endif %}
 
         <div class="cause-about">
-          {% if t.about %}
-            {{ t.about|safe }}
-          {% elif t.prizes %}
-            Featured {{ "prize" if (t.prizes|length) == 1 else "prizes" }}: {{ t.prizes[:2] | join(" and ") }}
-          {% elif t.past or t.blocked %}
-            View the campaign to learn about this fundraiser.
-          {% else %}
-            View the campaign to see how to enter and support this cause.
-          {% endif %}
+          {{ t.about|safe }}
         </div>
 
         <div class="tile-progress">
