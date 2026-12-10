@@ -1363,7 +1363,6 @@ LAYOUT = """
     margin: 12px auto 18px;
     max-width: 720px;
  }
- .banner-soldout{ background: rgba(0,0,0,.10); }
  .banner-comingsoon{ background: rgba(0,0,0,.08); }
 
  .form-disabled{
@@ -1662,8 +1661,68 @@ LAYOUT = """
     .nav .nav-links{display:none}
     .nav-menu{display:block}
   }
-  .past-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:min(85%,320px);gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 14px}
+  .past-gallery{max-width:1040px;margin:0 auto}
+  .past-gallery-controls{justify-content:center;margin:0 0 8px}
+  .past-gallery-controls button:disabled{opacity:.45;cursor:default}
+  .past-tiles{
+    display:grid;
+    --gallery-gap:14px;
+    grid-template-rows:repeat(2,auto);
+    grid-auto-flow:column;
+    grid-auto-columns:calc((100% - 3 * var(--gallery-gap)) / 3.22);
+    gap:var(--gallery-gap);
+    overflow-x:auto;
+    scroll-snap-type:x mandatory;
+    scroll-padding-inline:3px;
+    padding:4px 3px 18px;
+  }
   .past-tiles > *{scroll-snap-align:start}
+  .tiles-grid > .muted{grid-column:1 / -1}
+  @media(max-width:640px){
+    .tiles-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .past-tiles{
+      --gallery-gap:8px;
+      grid-auto-columns:calc((100% - 2 * var(--gallery-gap)) / 2.22);
+    }
+    .cause-tile{min-height:0;padding:9px;border-radius:12px}
+    .cause-top{flex-wrap:wrap;gap:6px}
+    .cause-img{width:32px;height:32px;border-radius:8px}
+    .cause-poster{border-radius:10px}
+    .tile-cta .btn,.tile-cta .pill{white-space:normal;text-align:center;padding:8px 5px;font-size:12px}
+  }
+  .past-tiles:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:10px}
+  .cause-heading{min-width:0}
+  .cause-name,.cause-about{overflow-wrap:anywhere}
+  .cause-about ul,.cause-about ol{padding-left:1.3em}
+  .cause-about p + p,.campaign-description p + p{margin-top:.65em}
+  .campaign-status-chip{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    width:fit-content;
+    margin-bottom:5px;
+    padding:4px 8px;
+    border:1px solid #d6e3eb;
+    border-radius:999px;
+    background:#f1f6f9;
+    color:#385364;
+    font-size:12px;
+    font-weight:700;
+    line-height:1.2;
+  }
+  .campaign-status-chip::before{
+    content:"";
+    width:6px;
+    height:6px;
+    border-radius:50%;
+    background:currentColor;
+    flex:none;
+  }
+  .campaign-soldout-status{display:flex;justify-content:center;margin-top:2px}
+  .campaign-soldout-status .campaign-status-chip{margin:0}
+  .campaign-description{max-width:720px;margin:12px auto 0;line-height:1.55;overflow-wrap:anywhere}
+  .campaign-description ul,.campaign-description ol{padding-left:1.4em;text-align:left}
+  @media(prefers-reduced-motion:no-preference){.past-tiles{scroll-behavior:smooth}}
   .entry-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:440px;margin:14px auto;text-align:center}
   .entry-summary > div{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft)}
   .entry-summary strong{display:block;font-size:1.25rem}
@@ -2329,6 +2388,17 @@ HOW_IT_WORKS = """
 """
 
 
+def campaign_description(charity, *, homepage=False):
+    raw = charity.tile_about if homepage else charity.page_about
+    if not raw:
+        return ""
+    cleaned = bleach.clean(raw, tags={"p", "br", "div", "span", "b", "strong",
+                                      "i", "em", "u", "ul", "ol", "li", "h3", "h4"}, strip=True)
+    if bleach.clean(cleaned, tags=set(), strip=True).replace("&nbsp;", "").strip():
+        return cleaned
+    return ""
+
+
 @app.route("/")
 def home():
     charities = Charity.query.order_by(Charity.home_rank.asc(), Charity.name.asc()).all()
@@ -2353,18 +2423,18 @@ def home():
 
         banner = ""
         if status == "sold_out":
-            banner = "SOLD OUT"
+            banner = "Sold out"
         elif status == "coming_soon":
-            banner = "COMING SOON"
+            banner = "Coming soon"
         elif status == "inactive":
-            banner = "INACTIVE"
+            banner = "Inactive"
 
         if c.show_in_past and status != "sold_out":
             status = "inactive"
-            banner = "ENDED"
+            banner = "Ended"
         blocked = status in ("inactive", "sold_out", "coming_soon")
 
-        about = (getattr(c, "tile_about", None) or "").strip()
+        about = campaign_description(c, homepage=True)
 
         prizes = []
         try:
@@ -2395,10 +2465,6 @@ def home():
     body = """
     {% macro render_campaign_tile(t) %}
       <div class="cause-tile">
-        {% if t.banner %}
-          <div class="ribbon">{{ t.banner }}</div>
-        {% endif %}
-
         <div class="cause-top">
           <div class="cause-img">
             {% if t.img %}
@@ -2407,7 +2473,8 @@ def home():
               <span style="font-size:18px">🤍</span>
             {% endif %}
           </div>
-          <div>
+          <div class="cause-heading">
+            {% if t.banner %}<span class="campaign-status-chip">{{ t.banner }}</span>{% endif %}
             <div class="cause-name">{{ t.name }}</div>
 
             {% if t.prizes and (t.prizes|length) > 0 %}
@@ -2426,11 +2493,7 @@ def home():
         {% endif %}
 
         <div class="cause-about">
-          {% if t.about %}
-            {{ t.about|safe }}
-          {% elif not t.past %}
-            View the campaign to see how to enter and support this cause.
-          {% endif %}
+          {{ t.about|safe }}
         </div>
 
         <div class="tile-progress">
@@ -2443,13 +2506,13 @@ def home():
         <div class="tile-cta">
           {% if t.past %}
             <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">View past campaign</a>
+          {% elif t.status == "sold_out" %}
+            <a class="pill" href="{{ url_for('charity_page', slug=t.slug) }}">View campaign</a>
           {% elif not t.blocked %}
             <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">Select this Campaign</a>
           {% else %}
             <button class="btn" type="button" disabled>
-              {% if t.status == "sold_out" %}
-                Sold out
-              {% elif t.status == "coming_soon" %}
+              {% if t.status == "coming_soon" %}
                 Coming Soon
               {% else %}
                 Unavailable
@@ -2488,15 +2551,37 @@ def home():
         </p>
       </div>
 
-      <div class="row" style="justify-content:center;margin-bottom:8px">
-        <button type="button" class="pill" aria-label="Previous campaigns" onclick="document.getElementById('past-tiles').scrollBy(-300,0)">← Previous</button>
-        <button type="button" class="pill" aria-label="Next campaigns" onclick="document.getElementById('past-tiles').scrollBy(300,0)">Next →</button>
+      <div class="past-gallery">
+        <div class="row past-gallery-controls">
+          <button type="button" class="pill" id="past-previous" aria-label="Previous campaigns" aria-controls="past-tiles" disabled>← Previous</button>
+          <button type="button" class="pill" id="past-next" aria-label="Next campaigns" aria-controls="past-tiles">Next →</button>
+        </div>
+        <div class="past-tiles" id="past-tiles" tabindex="0" role="region" aria-label="Past campaigns">
+          {% for t in tiles_past %}
+            {{ render_campaign_tile(t) }}
+          {% endfor %}
+        </div>
       </div>
-      <div class="past-tiles" id="past-tiles" tabindex="0" aria-label="Past campaigns">
-        {% for t in tiles_past %}
-          {{ render_campaign_tile(t) }}
-        {% endfor %}
-      </div>
+      <script>
+        (() => {
+          const gallery = document.getElementById('past-tiles');
+          const previous = document.getElementById('past-previous');
+          const next = document.getElementById('past-next');
+          function updateControls() {
+            previous.disabled = gallery.scrollLeft < 1;
+            next.disabled = gallery.scrollLeft + gallery.clientWidth >= gallery.scrollWidth - 1;
+          }
+          function move(direction) {
+            const gap = parseFloat(getComputedStyle(gallery).columnGap) || 0;
+            gallery.scrollBy(direction * (gallery.firstElementChild.offsetWidth + gap), 0);
+          }
+          previous.addEventListener('click', () => move(-1));
+          next.addEventListener('click', () => move(1));
+          gallery.addEventListener('scroll', updateControls, {passive: true});
+          new ResizeObserver(updateControls).observe(gallery);
+          updateControls();
+        })();
+      </script>
     {% endif %}
 
     <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
@@ -2889,9 +2974,7 @@ def charity_page(slug):
         {% endif %}
         <a class="pill campaign-help-link" href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
       </div>
-      {% if status == "sold_out" %}
-        <div class="banner banner-soldout">Sold out</div>
-      {% elif status == "coming_soon" %}
+      {% if status == "coming_soon" %}
         <div class="banner banner-comingsoon">Coming soon</div>
       {% elif status == "inactive" %}
         <div class="banner banner-inactive">Inactive</div>
@@ -2917,16 +3000,16 @@ def charity_page(slug):
              ">
       {% endif %}
 
-      {% if charity.page_about %}
-        <div class="muted" style="max-width:720px;margin:12px auto 0;line-height:1.55">
-          {{ (charity.page_about or "")|safe }}
-        </div>
+      {% if description %}
+        <div class="campaign-description muted">{{ description|safe }}</div>
       {% endif %}
 
-      {% if draw_iso or campaign_ended or status == "sold_out" %}
+      {% if status == "sold_out" %}
+        <div class="campaign-soldout-status"><strong class="campaign-status-chip" role="status">Sold out</strong></div>
+      {% elif draw_iso or campaign_ended %}
       <div class="countdown-card">
-        {% if status == "sold_out" or campaign_ended %}
-          <strong role="status">{{ "Sold out" if status == "sold_out" else "This campaign has ended" }}</strong>
+        {% if campaign_ended %}
+          <strong role="status">This campaign has ended</strong>
         {% else %}
         <div class="countdown-label">
           <div class="step-label">Raffle draw</div>
@@ -3136,6 +3219,7 @@ def charity_page(slug):
         draw_iso=draw_iso,
         campaign_ended=campaign_ended,
         poster_data=poster_data,
+        description=campaign_description(charity),
         campaign_terms=clean_campaign_terms(charity.campaign_terms_html or ""),
         status=status,
         is_blocked=is_blocked
