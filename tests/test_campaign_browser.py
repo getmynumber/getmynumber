@@ -53,7 +53,10 @@ class CampaignBrowserTest(unittest.TestCase):
                             expect(page.get_by_role("button", name="Add / Save")).to_be_visible()
                             expect(page.locator("#campaign_terms_editor")).to_have_count(0)
                             edit = page.get_by_role("row").filter(has_text="Browser Campaign")
+                            page.set_viewport_size({"width": 320, "height": 844})
+                            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
                             edit.get_by_role("link", name="Edit", exact=True).click()
+                            page.set_viewport_size({"width": 1280, "height": 720})
                             expect(page.get_by_role("textbox", name="Campaign-specific terms")).to_be_visible()
                             expect(page.get_by_role("button", name="Save Changes")).to_be_visible()
                         prefix = "/admin/charity/" if role == "admin" else "/partner/"
@@ -62,12 +65,22 @@ class CampaignBrowserTest(unittest.TestCase):
                         expect(summary.locator(":scope > div")).to_have_count(2)
                         box = summary.bounding_box()
                         self.assertAlmostEqual(box["x"] + box["width"] / 2, 640, delta=2)
+                        page.set_viewport_size({"width": 320, "height": 844})
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
                         row = page.get_by_role("row").filter(has_text="Test Entry")
+                        expect(row).to_have_css("display", "grid")
+                        expect(row.get_by_role("link", name="Edit", exact=True)).to_be_visible()
+                        select_all = page.get_by_role("checkbox", name="Select all entries")
+                        select_all.check()
+                        expect(row.get_by_role("checkbox")).to_be_checked()
+                        select_all.uncheck()
+                        expect(row.get_by_role("checkbox")).not_to_be_checked()
                         row.get_by_role("button", name="Mark paid").click()
                         expect(row.get_by_role("cell", name="Yes", exact=False)).to_be_visible()
                         row.get_by_role("checkbox").check()
                         page.get_by_role("button", name="Unmark", exact=True).first.click()
                         expect(row.get_by_role("button", name="Mark paid")).to_be_visible()
+                        page.set_viewport_size({"width": 1280, "height": 720})
                         page.goto(origin + f"/{role}/campaign/browser-ops/live")
                         expect(page.locator(".ticket-chip")).to_have_count(250)
                         expect(page.locator("#live-sold")).to_have_text("Tickets sold: 0 / 250 (0%)")
@@ -97,6 +110,19 @@ class CampaignBrowserTest(unittest.TestCase):
                                     card = page.locator(".page-legal").bounding_box()
                                     self.assertLessEqual(card["x"] + card["width"], width)
                                     self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                            for path in ("/contact", "/terms", "/privacy"):
+                                page.set_viewport_size({"width": 320, "height": 844})
+                                page.goto(origin + path)
+                                emails = page.locator("section.card p a[href^='mailto:']")
+                                self.assertGreater(emails.count(), 0)
+                                for email in emails.all():
+                                    self.assertTrue(email.evaluate("""link => {
+                                        const box = link.closest('section.card').getBoundingClientRect();
+                                        return link.parentElement.innerText.trim().endsWith(link.textContent.trim())
+                                            && Array.from(link.getClientRects()).every(rect =>
+                                                rect.left >= box.left && rect.right <= box.right);
+                                    }"""))
+                                self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
                             page.set_viewport_size({"width": 390, "height": 844})
                             page.goto(origin + "/browser-ops")
                             page.locator(".nav-menu summary").click()
