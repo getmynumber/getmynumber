@@ -66,7 +66,10 @@ class CampaignBrowserTest(unittest.TestCase):
                         box = summary.bounding_box()
                         self.assertAlmostEqual(box["x"] + box["width"] / 2, 640, delta=2)
                         page.set_viewport_size({"width": 320, "height": 844})
-                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320,
+                                         page.evaluate("""Array.from(document.querySelectorAll('body *'))
+                                             .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
+                                             .slice(0, 10).map(el => [el.tagName, el.className, el.id])"""))
                         row = page.get_by_role("row").filter(has_text="Test Entry")
                         expect(row).to_have_css("display", "grid")
                         expect(row.get_by_role("link", name="Edit", exact=True)).to_be_visible()
