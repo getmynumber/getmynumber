@@ -1690,6 +1690,8 @@ LAYOUT = """
   .entry-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .mobile-select-all{display:none}
   @media(max-width:700px){
+    .entry-import label,.entry-filter label{min-width:0;width:100%}
+    .entry-import input[type="file"],.entry-filter select{width:100%;max-width:100%;min-width:0}
     .records-table{display:block;background:transparent;border:0;overflow:visible}
     .records-table tbody{display:grid;gap:10px}
     .records-table tbody tr{
@@ -6588,10 +6590,10 @@ def admin_charity_entries(slug):
       <a class="pill" href="{{ url_for('admin_charities') }}">← Back</a>
     </p>
 
-    <form method="post"
+    <form method="post" class="entry-import"
           action="{{ url_for('admin_charity_entries_import_csv', slug=charity.slug) }}"
           enctype="multipart/form-data"
-          style="margin:10px 0; padding:10px; border:1px solid rgba(255,255,255,.12); border-radius:12px;">
+          style="margin:10px 0; padding:10px; border:1px solid var(--border); border-radius:12px;">
       <div class="row" style="gap:10px; align-items:flex-end;">
         <label style="max-width:380px;">
           Restore entries from CSV
@@ -6607,7 +6609,7 @@ def admin_charity_entries(slug):
       </p>
     </form>
 
-    <form method="get" action="{{ url_for('admin_charity_entries', slug=charity.slug) }}" style="margin:10px 0;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+    <form method="get" class="entry-filter" action="{{ url_for('admin_charity_entries', slug=charity.slug) }}" style="margin:10px 0;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
       <input type="hidden" name="filter" value="{{ request.args.get('filter','') }}">
       <label style="max-width:260px;">
         Earmark filter
@@ -7329,7 +7331,7 @@ def partner_entries(slug):
       <a class="btn toolbar-logout" href="{{ url_for('partner_logout') }}">Log out</a>
     </p>
 
-    <form method="get" class="row" style="gap:10px;align-items:flex-end;margin:10px 0 14px 0;">
+    <form method="get" class="row entry-filter" style="gap:10px;align-items:flex-end;margin:10px 0 14px 0;">
       <input type="hidden" name="filter" value="{{ request.args.get('filter','') }}">
       <label style="max-width:260px;">
         Earmark filter
