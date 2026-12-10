@@ -9,4 +9,4 @@ python-dotenv
 psycopg2-binary
 stripe>=10
 Stripe
-
+bleach[css]>=6.2,<7
