@@ -72,7 +72,7 @@ class CampaignOperationsTest(unittest.TestCase):
             parser.feed(html)
             self.assertFalse(parser.invalid)
             self.assertEqual(parser.depth, 0)
-            self.assertIn("<td>1</td>", html)
+            self.assertIn('<td role="cell" data-label="ID">1</td>', html)
             self.assertIn("Tickets sold", html)
             self.assertIn("Tickets left", html)
             self.assertNotIn("Total raise", html)
