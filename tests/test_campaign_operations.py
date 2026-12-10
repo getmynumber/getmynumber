@@ -352,7 +352,7 @@ class CampaignOperationsTest(unittest.TestCase):
         with app.app_context():
             campaign = db.session.get(Charity, self.campaign_id)
             campaign.show_in_past = True
-            campaign.tile_about = '<p><br></p>'
+            campaign.tile_about = '<p>Original homepage description</p>'
             campaign.page_about = '<p>Existing campaign description</p>'
             campaign.campaign_terms_enabled = True
             campaign.campaign_terms_html = '<ul><li><strong>Draw rules</strong></li></ul><img src=x onerror=alert(1)>'
@@ -364,7 +364,16 @@ class CampaignOperationsTest(unittest.TestCase):
         homepage = self.client.get("/").data
         self.assertIn(b"Past Campaigns", homepage)
         self.assertIn(b'id="past-tiles"', homepage)
-        self.assertIn(b"Existing campaign description", homepage)
+        self.assertIn(b"Original homepage description", homepage)
+        self.assertNotIn(b"Existing campaign description", homepage)
+        with app.app_context():
+            campaign = db.session.get(Charity, self.campaign_id)
+            campaign.tile_about = '<p><br></p>'
+            db.session.commit()
+        homepage = self.client.get("/").data
+        self.assertNotIn(b"Original homepage description", homepage)
+        self.assertNotIn(b"Existing campaign description", homepage)
+        self.assertNotIn(b"View the campaign to learn about this fundraiser.", homepage)
 
     def test_auto_capture_reconciles_lost_response_without_recharging(self):
         with app.app_context():
