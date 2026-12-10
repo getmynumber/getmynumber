@@ -1655,6 +1655,7 @@ LAYOUT = """
   .nav-menu summary::-webkit-details-marker{display:none}
   .nav-menu > div{position:absolute;z-index:50;top:100%;right:0;min-width:145px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;box-shadow:var(--shadow)}
   .nav-menu a{display:block;padding:8px;color:var(--text)}
+  a[href^="mailto:"]{overflow-wrap:anywhere}
   .footer .footer-email{color:inherit;font:inherit}
   @media(max-width:600px){
     .nav{position:relative;z-index:60}
@@ -1675,7 +1676,7 @@ LAYOUT = """
   .footer-contact{margin-top:6px}
   .contact-trap{position:absolute;left:-10000px}
   .contact-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:start}
-  .contact-details{display:grid;gap:10px}
+  .contact-details{display:grid;gap:10px;min-width:0}
   .contact-title{margin-bottom:12px}
   .campaign-identity{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 16px;text-align:center}
   .campaign-identity-main{margin:6px 0 0}
@@ -1684,7 +1685,57 @@ LAYOUT = """
   .contact-fields label{display:grid;gap:4px;min-width:0}
   .contact-fields input,.contact-fields textarea{width:100%;box-sizing:border-box}
   .contact-fields textarea{min-height:180px;resize:vertical}
-  @media(max-width:600px){.contact-fields{grid-template-columns:1fr}}
+  @media(max-width:600px){.contact-fields{grid-template-columns:minmax(0,1fr)}}
+
+  .entry-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .mobile-select-all{display:none}
+  @media(max-width:700px){
+    .records-table{display:block;background:transparent;border:0;overflow:visible}
+    .records-table tbody{display:grid;gap:10px}
+    .records-table tbody tr{
+      display:grid;
+      gap:7px;
+      padding:12px;
+      border:1px solid var(--border);
+      border-radius:var(--radius-sm);
+      background:var(--card);
+    }
+    .records-table tbody tr td{padding:0;border:0;background:transparent;overflow-wrap:anywhere}
+    .records-table td[data-label]{
+      display:grid;
+      grid-template-columns:minmax(65px, 30%) minmax(0, 1fr);
+      gap:8px;
+      align-items:baseline;
+    }
+    .records-table td[data-label]::before{
+      content:attr(data-label);
+      color:var(--muted);
+      font-weight:650;
+    }
+    .records-table .record-actions{
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      gap:6px;
+      padding-top:8px;
+      border-top:1px solid var(--border);
+    }
+    .records-table .record-actions .pill,.records-table .record-actions button{max-width:100%}
+    .records-table thead th:not(.record-selection){
+      position:absolute;
+      width:1px;
+      height:1px;
+      padding:0;
+      border:0;
+      clip-path:inset(50%);
+      overflow:hidden;
+      white-space:nowrap;
+    }
+    .records-table thead .record-selection{padding:0 0 9px;background:transparent;border:0}
+    .records-table .record-selection label{display:flex;align-items:center;gap:8px}
+    .records-table .record-selection input{width:auto;accent-color:var(--brand)}
+    .mobile-select-all{display:inline}
+  }
  </style>
    <script>
      document.addEventListener("submit", function(event) {
@@ -2594,7 +2645,7 @@ def terms():
     <section class="legal-content legal-contact">
       <h2>Contact details</h2>
       <p>If you would like Get My Number to host your next charity campaign, please contact
-        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
     </section>
     """
     return render(body, title="Terms", page_class="page-legal")
@@ -2645,7 +2696,8 @@ def privacy():
       <p>If you have concerns, please contact us first so we can try to resolve them.</p></section>
 
       <section><h3>11. Contact</h3>
-      <p>For privacy queries, please contact Get My Number using the contact email address: getmynumberfundraise@gmail.com. Campaign organisers/charities may also act as independent controllers of your data for their own purposes where they receive your entry details for campaign administration.</p></section>
+      <p>For privacy queries, please email Get My Number at <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+      <p>Campaign organisers/charities may also act as independent controllers of your data for their own purposes where they receive your entry details for campaign administration.</p></section>
 
       <section><h3>12. Cookies and Basic Logs</h3>
       <p>We may use essential cookies or similar technologies required for site operation (such as maintaining sessions). Our servers may also log basic technical information (such as IP address, browser type, and timestamps) for security, diagnostics, and fraud prevention.</p></section>
@@ -2653,7 +2705,7 @@ def privacy():
     <section class="legal-content legal-contact">
       <h2>Contact details</h2>
       <p>If you would like Get My Number to host your next charity campaign, please contact
-        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
     </section>
     """
     return render(body, title="Privacy", page_class="page-legal")
@@ -5315,14 +5367,14 @@ def admin_charities():
         </label>
         <div style="margin-top:8px"><button class="btn">Add / Save</button></div>
       </form>
-      <table>
-        <thead><tr><th>Slug</th><th>Name</th><th>Status</th><th>Max</th><th>Remaining</th><th>Actions</th></tr></thead>
-        <tbody>
+      <table class="records-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Slug</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Max</th><th scope="col" role="columnheader">Remaining</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+        <tbody role="rowgroup">
           {% for c in charities %}
-            <tr>
-              <td>{{ c.slug }}</td>
-              <td>{{ c.name }}</td>
-              <td>
+            <tr role="row">
+              <td role="cell" data-label="Slug">{{ c.slug }}</td>
+              <td role="cell" data-label="Name">{{ c.name }}</td>
+              <td role="cell" data-label="Status">
                 {% set st = (c.campaign_status or 'live') %}
                 {% if st == 'live' %}
                   <span class="badge ok">LIVE</span>
@@ -5335,9 +5387,9 @@ def admin_charities():
                 {% endif %}
 
               </td>
-              <td>{{ c.max_number }}</td>
-              <td>{{ remaining[c.id] }}</td>
-              <td>
+              <td role="cell" data-label="Max">{{ c.max_number }}</td>
+              <td role="cell" data-label="Remaining">{{ remaining[c.id] }}</td>
+              <td class="record-actions" role="cell">
                 <a class="pill" href="{{ url_for('charity_page', slug=c.slug) }}">Open</a>
                 <a class="pill" href="{{ url_for('edit_charity', slug=c.slug) }}">Edit</a>
                 <a class="pill" href="{{ url_for('admin_charity_entries', slug=c.slug) }}">Entries</a>
@@ -6519,7 +6571,7 @@ def admin_charity_entries(slug):
     </div>
     <p class="muted">Total: {{ entries|length }}</p>
 
-    <p>
+    <p class="entry-toolbar">
       <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=request.args.get('earmark','')) }}">All</a>
       <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=request.args.get('earmark','')) }}">Unpaid</a>
       <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=request.args.get('earmark','')) }}">Paid</a>
@@ -6582,30 +6634,30 @@ def admin_charity_entries(slug):
                 onclick="return confirm('Delete selected entries?')">Delete</button>
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th><input type="checkbox" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"></th>
-            <th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Earmark</th>
-	    <th>Number</th><th>Created</th><th>Paid</th><th>Actions</th>
+      <table class="records-table" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"><span class="mobile-select-all">Select all entries</span></label></th>
+            <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Phone</th><th scope="col" role="columnheader">Earmark</th>
+	    <th scope="col" role="columnheader">Number</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Paid</th><th scope="col" role="columnheader">Actions</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {% for e in entries %}
-            <tr>
-              <td><input class="rowcb" type="checkbox" name="ids" value="{{ e.id }}"></td>
-              <td>{{ e.payment_ref }}</td>
-              <td>{{ e.name }}</td>
-              <td>{{ e.email }}</td>
-              <td>{{ e.phone }}</td>
-              <td class="muted">{{ e.earmark_arm or "" }}</td>
-              <td><strong>#{{ e.number }}</strong></td>           
-              <td>{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
-              <td>
+            <tr role="row">
+              <td class="record-selection" role="cell"><input class="rowcb" type="checkbox" aria-label="Select ticket {{ e.number }}" name="ids" value="{{ e.id }}"></td>
+              <td role="cell" data-label="ID">{{ e.payment_ref }}</td>
+              <td role="cell" data-label="Name">{{ e.name }}</td>
+              <td role="cell" data-label="Email">{{ e.email }}</td>
+              <td role="cell" data-label="Phone">{{ e.phone }}</td>
+              <td class="muted" role="cell" data-label="Earmark">{{ e.earmark_arm or "" }}</td>
+              <td role="cell" data-label="Number"><strong>#{{ e.number }}</strong></td>           
+              <td role="cell" data-label="Created">{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
+              <td role="cell" data-label="Paid">
                 {{ "Yes" if e.entries_paid else "No" }}
                 {% if e.entries_paid_at %}<span class="muted">({{ e.entries_paid_at.strftime("%Y-%m-%d %H:%M") }})</span>{% endif %}
               </td>
-              <td style="white-space:nowrap">
+              <td class="record-actions" role="cell">
                   <button
                     class="pill"
                     type="submit"
@@ -7132,13 +7184,13 @@ def admin_charity_users(slug):
       <label>Password <input type="password" name="password" required></label>
       <div style="margin-top:8px"><button class="btn">Create User</button></div>
     </form>
-    <table>
-      <thead><tr><th>Username</th><th>Actions</th></tr></thead>
-      <tbody>
+    <table class="records-table" role="table">
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Username</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+      <tbody role="rowgroup">
         {% for u in users %}
-          <tr>
-            <td>{{ u.username }}</td>
-            <td>
+          <tr role="row">
+            <td role="cell" data-label="Username">{{ u.username }}</td>
+            <td class="record-actions" role="cell">
               <form method="post" action="{{ url_for('admin_delete_user', slug=charity.slug, uid=u.id) }}" style="display:inline" onsubmit="return confirm('Delete user {{ u.username }}?')">
                 <button class="btn danger small" type="submit">Delete</button>
               </form>
@@ -7267,7 +7319,7 @@ def partner_entries(slug):
       {% endif %}
     </div>
     <p class="muted">Total: {{ entries|length }}</p>
-    <p>
+    <p class="entry-toolbar">
       {% if not charity.show_in_past %}<a class="pill" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}
       <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=request.args.get('earmark','')) }}">Download Entries</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a>
@@ -7304,25 +7356,25 @@ def partner_entries(slug):
                 onclick="return confirm('Delete selected entries?')">Delete</button>
       </div>
 
-      <table>
-        <thead><tr>
-          <th><input type="checkbox" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"></th>
-          <th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Earmark</th>
-          <th>No.</th><th>Created</th><th>Paid</th><th>Actions</th>
+      <table class="records-table" role="table">
+        <thead role="rowgroup"><tr role="row">
+          <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"><span class="mobile-select-all">Select all entries</span></label></th>
+          <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Phone</th><th scope="col" role="columnheader">Earmark</th>
+          <th scope="col" role="columnheader">No.</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Paid</th><th scope="col" role="columnheader">Actions</th>
         </tr></thead>
-        <tbody>
+        <tbody role="rowgroup">
         {% for e in entries %}
-          <tr>
-            <td><input class="rowcb" type="checkbox" name="ids" value="{{ e.id }}"></td>
-            <td>{{ e.payment_ref }}</td>
-            <td>{{ e.name }}</td>
-            <td>{{ e.email }}</td>
-            <td>{{ e.phone }}</td>
-            <td class="muted">{{ e.earmark_arm or "" }}</td>
-            <td><strong>#{{ e.number }}</strong></td>
-            <td>{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
-            <td>{{ "Yes" if e.entries_paid else "No" }}</td>
-            <td>
+          <tr role="row">
+            <td class="record-selection" role="cell"><input class="rowcb" type="checkbox" aria-label="Select ticket {{ e.number }}" name="ids" value="{{ e.id }}"></td>
+            <td role="cell" data-label="ID">{{ e.payment_ref }}</td>
+            <td role="cell" data-label="Name">{{ e.name }}</td>
+            <td role="cell" data-label="Email">{{ e.email }}</td>
+            <td role="cell" data-label="Phone">{{ e.phone }}</td>
+            <td class="muted" role="cell" data-label="Earmark">{{ e.earmark_arm or "" }}</td>
+            <td role="cell" data-label="Number"><strong>#{{ e.number }}</strong></td>
+            <td role="cell" data-label="Created">{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
+            <td role="cell" data-label="Paid">{{ "Yes" if e.entries_paid else "No" }}</td>
+            <td class="record-actions" role="cell">
               <!-- IMPORTANT: no nested forms inside the big bulk form -->
               <button
                 class="pill"
@@ -7789,7 +7841,7 @@ def contact():
 
     return render("""
     <h1 class="contact-title">Contact Us</h1>
-    <p>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+    <p>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
     {% if error %}<p class="badge warn" role="alert">{{ error }}</p>{% endif %}
     <form method="post" class="stack">
       <input type="hidden" name="token" value="{{ token }}">
