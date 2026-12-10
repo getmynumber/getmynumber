@@ -318,7 +318,7 @@ class CampaignOperationsTest(unittest.TestCase):
             campaign.draw_at = None
             campaign.campaign_status = "sold_out"
             db.session.commit()
-        self.assertIn(b'<strong role="status">Sold out</strong>', self.client.get(path).data)
+        self.assertIn(b'<strong class="campaign-status-chip" role="status">Sold out</strong>', self.client.get(path).data)
 
     def test_contact_validates_and_calls_mail_provider_once(self):
         self.assertIn(b"Contact Us", self.client.get("/contact").data)
@@ -352,6 +352,8 @@ class CampaignOperationsTest(unittest.TestCase):
         with app.app_context():
             campaign = db.session.get(Charity, self.campaign_id)
             campaign.show_in_past = True
+            campaign.tile_about = '<p><br></p>'
+            campaign.page_about = '<p>Existing campaign description</p>'
             campaign.campaign_terms_enabled = True
             campaign.campaign_terms_html = '<ul><li><strong>Draw rules</strong></li></ul><img src=x onerror=alert(1)>'
             db.session.commit()
@@ -362,6 +364,7 @@ class CampaignOperationsTest(unittest.TestCase):
         homepage = self.client.get("/").data
         self.assertIn(b"Past Campaigns", homepage)
         self.assertIn(b'id="past-tiles"', homepage)
+        self.assertIn(b"Existing campaign description", homepage)
 
     def test_auto_capture_reconciles_lost_response_without_recharging(self):
         with app.app_context():
