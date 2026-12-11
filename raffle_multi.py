@@ -2516,8 +2516,7 @@ def home():
 
     </div>
 
-    {% if tiles_past and (tiles_past|length) > 0 %}
-      <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
+    <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
 
       <div class="hero" style="text-align:center;align-items:center;">
         <h2 class="section-title">Past Campaigns</h2>
@@ -2529,6 +2528,7 @@ def home():
         <a class="btn" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
       </div>
 
+    {% if tiles_past %}
       <div class="past-gallery">
         <div class="row past-gallery-controls">
           <button type="button" class="pill" id="past-previous" aria-label="Previous campaigns" aria-controls="past-tiles" disabled>← Previous</button>
@@ -2560,6 +2560,8 @@ def home():
           updateControls();
         })();
       </script>
+    {% else %}
+      <p class="muted archive-heading">There are no past campaigns to display.</p>
     {% endif %}
 
     <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
