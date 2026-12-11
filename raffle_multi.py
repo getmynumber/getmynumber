@@ -613,12 +613,25 @@ LAYOUT = """
     margin:0 auto 16px;
   }
 
+  .campaign-gallery-page{container-type:inline-size}
   .tiles-grid{
     display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),320px));
+    grid-template-columns:repeat(2,minmax(0,153px));
     justify-content:center;
     column-gap:14px;
     margin-top:14px;
+  }
+
+  @media(min-width:641px){
+    @container (min-width:574px){
+      .tiles-grid{grid-template-columns:repeat(4,minmax(0,153px))}
+      .tiles-grid > .cause-tile:last-child:nth-child(2n + 1){grid-column:2 / span 2}
+    }
+    @container (min-width:868px){
+      .tiles-grid{grid-template-columns:repeat(6,minmax(0,153px))}
+      .tiles-grid > .cause-tile:last-child:nth-child(2n + 1){grid-column:auto / span 2}
+      .tiles-grid > .cause-tile:last-child:nth-child(3n + 1){grid-column:3 / span 2}
+    }
   }
 
   .cause-tile{
@@ -626,6 +639,7 @@ LAYOUT = """
     display:grid;
     grid-template-columns:42px minmax(0,1fr);
     grid-template-rows:subgrid;
+    grid-column:span 2;
     grid-row:span 7;
     column-gap:10px;
     min-width:0;
@@ -1633,9 +1647,8 @@ LAYOUT = """
   .nav{position:relative;z-index:60;min-height:60px}
   .nav-menu{position:relative}
   .nav-menu-mobile{display:none}
-  .nav-menu summary{list-style:none;cursor:pointer}
+  .nav-menu summary{list-style:none;cursor:pointer;padding:10px;font-size:22px}
   .nav-menu summary::-webkit-details-marker{display:none}
-  .nav-menu-mobile summary{padding:10px;font-size:22px}
   .nav-menu > div{position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;box-shadow:var(--shadow)}
   .nav-menu > div a{display:block;padding:9px 10px;color:var(--text);border-radius:8px}
   .nav-menu > div a:hover,.nav-menu > div a:focus-visible{background:var(--bg-soft)}
@@ -1654,7 +1667,8 @@ LAYOUT = """
   .tiles-grid > .muted{grid-column:1 / -1}
   @media(max-width:640px){
     .campaign-gallery-page{margin-inline:-8px;padding-inline:10px}
-    .tiles-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+    .tiles-grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px}
+    .tiles-grid > .cause-tile:last-child:nth-child(2n + 1){grid-column:2 / span 2}
     .cause-tile{
       grid-template-columns:28px minmax(0,1fr);
       column-gap:5px;
@@ -1809,7 +1823,7 @@ LAYOUT = """
            <a href="{{ url_for('admin_charities') }}">Admin</a>
            <a href="{{ url_for('partner_login') }}">Partner</a>
            <details class="nav-menu">
-             <summary class="pill">More <span aria-hidden="true">▾</span></summary>
+             <summary aria-label="Menu">☰</summary>
              <div>
                <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
                <a href="{{ url_for('contact') }}">Contact Us</a>
