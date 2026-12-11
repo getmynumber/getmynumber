@@ -369,14 +369,11 @@ LAYOUT = """
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ title or "Get My Number" }}</title>
+<link rel="icon" type="image/png" sizes="128x128" href="{{ url_for('favicon_png') }}">
+<link rel="apple-touch-icon" sizes="128x128" href="{{ url_for('favicon_png') }}">
 {% if SITE_LOGO_DATA_URI %}
-  <link rel="icon" href="{{ url_for('favicon') }}">
-  <link rel="apple-touch-icon" href="{{ url_for('site_logo_png') }}">
   <meta property="og:image" content="{{ url_for('site_logo_png', _external=True) }}">
   <meta name="twitter:image" content="{{ url_for('site_logo_png', _external=True) }}">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
   <link rel="manifest" href="/site.webmanifest">
 
   <meta property="og:type" content="website">
@@ -627,7 +624,7 @@ LAYOUT = """
   .cause-tile{
     position:relative;
     display:grid;
-    grid-template-columns:54px minmax(0,1fr);
+    grid-template-columns:42px minmax(0,1fr);
     grid-template-rows:subgrid;
     grid-row:span 7;
     column-gap:10px;
@@ -648,9 +645,9 @@ LAYOUT = """
     pointer-events:none;
   }
   .cause-img{
-    grid-area:1 / 1 / 3 / 2;
-    align-self:start;
-    width:54px;height:54px;
+    grid-area:1 / 1;
+    align-self:center;
+    width:42px;height:42px;
     border-radius:14px;
     border:1px solid var(--border);
     background:var(--bg-soft);
@@ -659,8 +656,8 @@ LAYOUT = """
   }
   .cause-img img{width:100%;height:100%;object-fit:cover;display:block}
   .cause-name,.cause-prizes{grid-column:2;overflow-wrap:anywhere}
-  .cause-name{grid-row:1;align-self:start;font-weight:900;font-size:15px;line-height:1.2}
-  .cause-prizes{grid-row:2;font-size:13px;line-height:1.35;padding-top:5px;min-height:36px}
+  .cause-name{grid-row:1;align-self:center;font-weight:900;font-size:15px;line-height:1.2}
+  .cause-prizes{grid-row:2;font-size:13px;line-height:1.3;padding-top:1px}
   .cause-poster,.cause-about,.tile-progress,.tile-cta{grid-column:1 / -1;min-width:0}
   .cause-poster{grid-row:3;margin-top:12px;border-radius:12px;overflow:hidden}
   .cause-poster img{width:100%;height:110px;object-fit:contain;display:block;background:#fff}
@@ -1633,65 +1630,31 @@ LAYOUT = """
     opacity:0.6;
   }
 
-  .nav-menu{display:none;position:relative}
-  .nav-menu summary{list-style:none;cursor:pointer;padding:10px;font-size:22px}
+  .nav{position:relative;z-index:60;min-height:60px}
+  .nav-menu{position:relative}
+  .nav-menu-mobile{display:none}
+  .nav-menu summary{list-style:none;cursor:pointer}
   .nav-menu summary::-webkit-details-marker{display:none}
-  .nav-menu > div{position:absolute;z-index:50;top:100%;right:0;min-width:145px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px;box-shadow:var(--shadow)}
-  .nav-menu a{display:block;padding:8px;color:var(--text)}
+  .nav-menu-mobile summary{padding:10px;font-size:22px}
+  .nav-menu > div{position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;box-shadow:var(--shadow)}
+  .nav-menu > div a{display:block;padding:9px 10px;color:var(--text);border-radius:8px}
+  .nav-menu > div a:hover,.nav-menu > div a:focus-visible{background:var(--bg-soft)}
   a[href^="mailto:"]{overflow-wrap:anywhere}
   .footer .footer-email{color:inherit;font:inherit}
   @media(max-width:700px){
-    .nav{position:relative;z-index:60}
+    .nav{min-height:48px}
     .nav .nav-links{display:none}
-    .nav-menu{display:block}
+    .nav-menu-mobile{display:block}
   }
-  .nav{min-height:48px}
   .nav .wordmark{font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
   .nav .wordmark span{color:var(--brand)}
-  .past-gallery{max-width:1040px;margin:0 auto}
   .archive-heading{text-align:center;margin-bottom:12px}
-  .past-gallery-controls{justify-content:center;margin:0 0 8px}
-  .past-gallery-controls button:disabled{opacity:.45;cursor:default}
-  .past-tiles{
-    display:grid;
-    --gallery-gap:14px;
-    grid-template-rows:repeat(14,auto);
-    grid-auto-flow:column;
-    grid-auto-columns:calc((100% - 3 * var(--gallery-gap)) / 3.22);
-    column-gap:var(--gallery-gap);
-    overflow-x:auto;
-    scroll-snap-type:x mandatory;
-    scroll-padding-inline:3px;
-    padding:4px 3px 0;
-  }
-  .past-tiles > *{scroll-snap-align:start}
+  .archive-action{text-align:center;margin:12px 0 18px}
+  .archive-action .pill{padding:7px 12px;font-size:12px;text-decoration:none}
   .tiles-grid > .muted{grid-column:1 / -1}
-  .campaign-grid-container,.past-gallery{container-type:inline-size}
   @media(max-width:640px){
     .campaign-gallery-page{margin-inline:-8px;padding-inline:10px}
-    .tiles-grid,.past-tiles{
-      --phone-tile-height:calc((100cqw - 8px) * 377 / 640);
-      --phone-tile-rows:
-        calc(var(--phone-tile-height) * .20)
-        calc(var(--phone-tile-height) * .135)
-        calc(var(--phone-tile-height) * .25)
-        calc(var(--phone-tile-height) * .16)
-        0px
-        calc(var(--phone-tile-height) * .105)
-        calc(var(--phone-tile-height) * .15 + 8px);
-    }
-    .tiles-grid{
-      grid-template-columns:repeat(2,minmax(0,1fr));
-      grid-auto-rows:var(--phone-tile-rows);
-      column-gap:8px;
-    }
-    .past-tiles{
-      --gallery-gap:8px;
-      grid-template-rows:var(--phone-tile-rows);
-      grid-auto-columns:calc((100% - var(--gallery-gap)) / 2);
-      padding-inline:0;
-      scroll-padding-inline:0;
-    }
+    .tiles-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
     .cause-tile{
       grid-template-columns:28px minmax(0,1fr);
       column-gap:5px;
@@ -1699,21 +1662,17 @@ LAYOUT = """
       margin-bottom:8px;
       border-radius:10px;
     }
-    .cause-tile::before{content:none}
     .cause-img{width:28px;height:28px;border-radius:7px}
-    .cause-name,.cause-prizes,.cause-about{min-height:0;overflow:auto;scrollbar-width:thin}
-    .cause-name{align-self:stretch;font-size:11px;line-height:1.12}
-    .cause-prizes{padding-top:1px;font-size:10px;line-height:1.12}
-    .cause-poster{margin-top:4px;border-radius:7px}
-    .cause-poster img{height:100%}
-    .cause-about{margin-top:4px;font-size:9px;line-height:1.3}
+    .cause-name{font-size:11px;line-height:1.14}
+    .cause-prizes{font-size:10px;line-height:1.18}
+    .cause-poster{margin-top:6px;border-radius:7px}
+    .cause-poster img{height:52px}
+    .cause-about{margin-top:5px;font-size:9px;line-height:1.3}
     .tile-progress,.cause-tile .tile-cta{margin-top:6px}
     .tile-progress .muted{font-size:9px;margin-bottom:3px}
     .tile-progress .progress-track{height:5px}
     .cause-tile .tile-cta .btn{padding:4px 3px;font-size:10px}
-    .tiles-grid > .muted{grid-row:1 / span 2}
   }
-  .past-tiles:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:10px}
   .cause-about{overflow-wrap:anywhere}
   .cause-about ul,.cause-about ol{padding-left:1.3em}
   .cause-about p + p,.campaign-description p + p{margin-top:.65em}
@@ -1742,7 +1701,6 @@ LAYOUT = """
   @media(max-width:680px){.admin-edit-columns{grid-template-columns:minmax(0,1fr)}}
   .campaign-description{max-width:720px;margin:12px auto 0;line-height:1.55;overflow-wrap:anywhere}
   .campaign-description ul,.campaign-description ol{padding-left:1.4em;text-align:left}
-  @media(prefers-reduced-motion:no-preference){.past-tiles{scroll-behavior:smooth}}
   .entry-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:440px;margin:14px auto;text-align:center}
   .entry-summary > div{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft)}
   .entry-summary strong{display:block;font-size:1.25rem}
@@ -1850,10 +1808,15 @@ LAYOUT = """
          <div class="nav-links">
            <a href="{{ url_for('admin_charities') }}">Admin</a>
            <a href="{{ url_for('partner_login') }}">Partner</a>
-           <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
-           <a href="{{ url_for('contact') }}">Contact</a>
+           <details class="nav-menu">
+             <summary class="pill">More <span aria-hidden="true">▾</span></summary>
+             <div>
+               <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
+               <a href="{{ url_for('contact') }}">Contact Us</a>
+             </div>
+           </details>
          </div>
-         <details class="nav-menu">
+         <details class="nav-menu nav-menu-mobile">
            <summary aria-label="Menu">☰</summary>
            <div><a href="{{ url_for('admin_charities') }}">Admin</a>
            <a href="{{ url_for('partner_login') }}">Partner</a>
@@ -2503,7 +2466,6 @@ def home():
     </div>
 
     <h2 class="section-title">Current Campaigns</h2>
-    <div class="campaign-grid-container">
     <div class="tiles-grid">
       {% for t in tiles_current %}
         {{ render_campaign_tile(t) }}
@@ -2514,8 +2476,6 @@ def home():
       {% endfor %}
     </div>
 
-    </div>
-
     <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
 
       <div class="hero" style="text-align:center;align-items:center;">
@@ -2524,45 +2484,16 @@ def home():
           Some of the campaigns we have worked on in the past
         </p>
       </div>
-      <div class="archive-heading">
-        <a class="btn" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
+      <div class="archive-action">
+        <a class="pill" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
       </div>
-
-    {% if tiles_past %}
-      <div class="past-gallery">
-        <div class="row past-gallery-controls">
-          <button type="button" class="pill" id="past-previous" aria-label="Previous campaigns" aria-controls="past-tiles" disabled>← Previous</button>
-          <button type="button" class="pill" id="past-next" aria-label="Next campaigns" aria-controls="past-tiles">Next →</button>
-        </div>
-        <div class="past-tiles" id="past-tiles" tabindex="0" role="region" aria-label="Past campaigns">
-          {% for t in tiles_past %}
-            {{ render_campaign_tile(t) }}
-          {% endfor %}
-        </div>
+      <div class="tiles-grid" id="past-tiles">
+        {% for t in tiles_past %}
+          {{ render_campaign_tile(t) }}
+        {% else %}
+          <p class="muted archive-heading">There are no past campaigns to display.</p>
+        {% endfor %}
       </div>
-      <script>
-        (() => {
-          const gallery = document.getElementById('past-tiles');
-          const previous = document.getElementById('past-previous');
-          const next = document.getElementById('past-next');
-          function updateControls() {
-            previous.disabled = gallery.scrollLeft < 1;
-            next.disabled = gallery.scrollLeft + gallery.clientWidth >= gallery.scrollWidth - 1;
-          }
-          function move(direction) {
-            const gap = parseFloat(getComputedStyle(gallery).columnGap) || 0;
-            gallery.scrollBy(direction * (gallery.firstElementChild.getBoundingClientRect().width + gap), 0);
-          }
-          previous.addEventListener('click', () => move(-1));
-          next.addEventListener('click', () => move(1));
-          gallery.addEventListener('scroll', updateControls, {passive: true});
-          new ResizeObserver(updateControls).observe(gallery);
-          updateControls();
-        })();
-      </script>
-    {% else %}
-      <p class="muted archive-heading">There are no past campaigns to display.</p>
-    {% endif %}
 
     <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
 
@@ -2592,14 +2523,12 @@ def past_campaigns():
           <a href="#contact-us">contact us</a> and the GetMyNumber team will be happy to help.
         </p>
       </header>
-      <div class="campaign-grid-container">
       <div class="tiles-grid">
         {% for tile in tiles %}
           {{ render_campaign_tile(tile, archive=True) }}
         {% else %}
           <p class="muted">There are no past campaigns to display.</p>
         {% endfor %}
-      </div>
       </div>
     """
     return contact_form_page(
@@ -2814,16 +2743,15 @@ def site_logo_png():
         return "", 404
     return send_file(path, mimetype="image/png")
 
+@app.route("/gmn-icon.png")
+def favicon_png():
+    return send_file(os.path.join(BASE_DIR, "gmn-icon.png"), mimetype="image/png")
+
+
 @app.route("/favicon.ico")
 def favicon():
-    path = os.path.join(BASE_DIR, "favicon.ico")
-    if not os.path.exists(path):
-        # fallback to the PNG if ico isn't present
-        png = os.path.join(BASE_DIR, "site-logo.png")
-        if not os.path.exists(png):
-            return "", 404
-        return send_file(png, mimetype="image/png")
-    return send_file(path, mimetype="image/x-icon")
+    return redirect(url_for("favicon_png"))
+
 
 CHECKOUT_COOKIE_LIFETIME = 30 * 60
 

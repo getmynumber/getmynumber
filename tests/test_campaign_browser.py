@@ -126,9 +126,16 @@ class CampaignBrowserTest(unittest.TestCase):
                                                 rect.left >= box.left && rect.right <= box.right);
                                     }"""))
                                 self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
+                            page.set_viewport_size({"width": 1280, "height": 720})
+                            page.goto(origin + "/")
+                            menu = page.locator(".nav-links .nav-menu")
+                            menu.locator("summary").click()
+                            expect(menu.get_by_role("link", name="Past Campaigns")).to_have_attribute("href", "/past-campaigns")
+                            expect(menu.get_by_role("link", name="Contact Us")).to_be_visible()
+
                             page.set_viewport_size({"width": 390, "height": 844})
                             page.goto(origin + "/browser-ops")
-                            page.locator(".nav-menu summary").click()
+                            page.get_by_label("Menu", exact=True).click()
                             expect(page.get_by_role("link", name="Contact Us", exact=True)).to_be_visible()
                             self.assertTrue(page.get_by_role("link", name="Contact Us", exact=True).evaluate(
                                 """link => { const box = link.getBoundingClientRect();
