@@ -133,6 +133,12 @@ class CampaignBrowserTest(unittest.TestCase):
                             menu.locator("summary").click()
                             expect(menu.get_by_role("link", name="Past Campaigns")).to_have_attribute("href", "/past-campaigns")
                             expect(menu.get_by_role("link", name="Contact Us")).to_be_visible()
+                            menu.locator("div").click(position={"x": 3, "y": 3})
+                            expect(menu).to_have_attribute("open", "")
+                            page.locator(".nav").click(position={"x": 200, "y": 4})
+                            expect(menu).to_have_attribute("open", "")
+                            page.get_by_role("heading", level=1).click()
+                            expect(menu.get_by_role("link", name="Contact Us")).to_be_hidden()
                             with app.app_context():
                                 db.session.get(Charity, campaign_id).show_in_past = True
                                 db.session.commit()
@@ -156,6 +162,8 @@ class CampaignBrowserTest(unittest.TestCase):
                                     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
                                     return link.contains(hit); }"""
                             ))
+                            page.locator(".campaign-name").click()
+                            expect(page.get_by_role("link", name="Contact Us", exact=True)).to_be_hidden()
                         page.close()
                     browser.close()
         finally:
