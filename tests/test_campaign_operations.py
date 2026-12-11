@@ -62,6 +62,33 @@ class CampaignOperationsTest(unittest.TestCase):
             else:
                 session.update(partner_ok=True, partner_slug="operations-test", partner_charity_id=self.campaign_id)
 
+    def test_earmark_filter_shows_configured_and_recorded_earmarks(self):
+        for area, path in (("admin", "/admin/charity/operations-test/entries"),
+                           ("partner", "/partner/operations-test/entries")):
+            self.login(area)
+            with patch("raffle_multi.get_connect_status"):
+                page = self.client.get(path + "?earmark=obsolete").data
+                self.assertNotIn(b"Earmark filter", page)
+                self.assertIn(b"Sample", page)
+                with app.app_context():
+                    campaign = db.session.get(Charity, self.campaign_id)
+                    campaign.earmark_enabled = True
+                    campaign.earmark_options_json = '["School fund"]'
+                    db.session.get(Entry, self.entry_id).earmark_arm = "Historic donation"
+                    db.session.commit()
+                page = self.client.get(path).data
+                self.assertIn(b"Earmark filter", page)
+                self.assertIn(b'data-label="Earmark">Historic donation', page)
+                self.assertIn(b'value="School fund"', page)
+                self.assertIn(b'value="Historic donation"', page)
+                self.assertNotIn(b"Sample", self.client.get(path + "?earmark=School+fund").data)
+                with app.app_context():
+                    campaign = db.session.get(Charity, self.campaign_id)
+                    campaign.earmark_enabled = False
+                    campaign.earmark_options_json = None
+                    db.session.get(Entry, self.entry_id).earmark_arm = None
+                    db.session.commit()
+
     def test_entry_forms_actions_and_campaign_isolation(self):
         for area, page in (("admin", "/admin/charity/operations-test/entries"),
                            ("partner", "/partner/operations-test/entries")):
@@ -350,15 +377,17 @@ class CampaignOperationsTest(unittest.TestCase):
         self.assertNotIn(b'href="/operations-other">View Past Campaign</a>', page.data)
         self.assertIn(b'href="#contact-us">contact us</a>', page.data)
         self.assertIn(b'id="contact-us"', page.data)
+        self.assertIn(b'type="tel" name="phone"', page.data)
         with self.client.session_transaction() as session:
             token = session["contact_token"]
         form = dict(token=token, first_name="Test", last_name="User",
-                    email="test@example.com", message="Campaign enquiry")
+                    email="test@example.com", phone="+44 7700 900123", message="Campaign enquiry")
         with patch("raffle_multi.send_contact_message") as send:
             response = self.client.post("/past-campaigns", data=form)
             self.assertEqual(response.status_code, 302)
             self.assertTrue(response.location.endswith("/past-campaigns#contact-us"))
             send.assert_called_once()
+            self.assertEqual(send.call_args.args[0]["phone"], "+44 7700 900123")
 
     def test_homepage_uses_the_gmn_favicon(self):
         self.assertIn(b'rel="icon" type="image/png" sizes="128x128" href="/gmn-icon.png"', self.client.get("/").data)
@@ -369,7 +398,9 @@ class CampaignOperationsTest(unittest.TestCase):
         self.assertEqual(self.client.get("/favicon.ico").location, "/gmn-icon.png")
 
     def test_contact_validates_and_calls_mail_provider_once(self):
-        self.assertIn(b"Contact Us", self.client.get("/contact").data)
+        page = self.client.get("/contact").data
+        self.assertIn(b"Contact Us", page)
+        self.assertIn(b'type="tel" name="phone"', page)
         with self.client.session_transaction() as session:
             token = session["contact_token"]
         with patch("raffle_multi.send_contact_message") as send:
@@ -379,6 +410,7 @@ class CampaignOperationsTest(unittest.TestCase):
             send.assert_not_called()
             self.assertEqual(self.client.post("/contact", data=form).status_code, 302)
             send.assert_called_once()
+            self.assertEqual(send.call_args.args[0]["phone"], "")
 
     def test_legacy_entry_reference_is_backfilled_without_changing_existing_ids(self):
         with app.app_context():
