@@ -129,13 +129,27 @@ class CampaignBrowserTest(unittest.TestCase):
                             page.set_viewport_size({"width": 1280, "height": 720})
                             page.goto(origin + "/")
                             menu = page.locator(".nav-links .nav-menu")
+                            expect(menu.locator("summary")).to_have_text("☰")
                             menu.locator("summary").click()
                             expect(menu.get_by_role("link", name="Past Campaigns")).to_have_attribute("href", "/past-campaigns")
                             expect(menu.get_by_role("link", name="Contact Us")).to_be_visible()
+                            with app.app_context():
+                                db.session.get(Charity, campaign_id).show_in_past = True
+                                db.session.commit()
+                            page.reload()
+                            for width in (390, 1280):
+                                page.set_viewport_size({"width": width, "height": 844})
+                                card = page.locator("#past-tiles .cause-tile")
+                                expect(card).to_have_count(1)
+                                box = card.bounding_box()
+                                self.assertAlmostEqual(box["x"] + box["width"] / 2, width / 2, delta=2)
+                            with app.app_context():
+                                db.session.get(Charity, campaign_id).show_in_past = False
+                                db.session.commit()
 
                             page.set_viewport_size({"width": 390, "height": 844})
                             page.goto(origin + "/browser-ops")
-                            page.get_by_label("Menu", exact=True).click()
+                            page.locator(".nav-menu-mobile summary").click()
                             expect(page.get_by_role("link", name="Contact Us", exact=True)).to_be_visible()
                             self.assertTrue(page.get_by_role("link", name="Contact Us", exact=True).evaluate(
                                 """link => { const box = link.getBoundingClientRect();
