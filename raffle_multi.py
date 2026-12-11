@@ -1668,16 +1668,17 @@ LAYOUT = """
   .tiles-grid > .muted{grid-column:1 / -1}
   .campaign-grid-container,.past-gallery{container-type:inline-size}
   @media(max-width:640px){
+    .campaign-gallery-page{margin-inline:-8px;padding-inline:10px}
     .tiles-grid,.past-tiles{
       --phone-tile-height:calc((100cqw - 8px) * 377 / 640);
       --phone-tile-rows:
-        calc(var(--phone-tile-height) * .15)
-        calc(var(--phone-tile-height) * .115)
-        calc(var(--phone-tile-height) * .29)
-        calc(var(--phone-tile-height) * .145)
+        calc(var(--phone-tile-height) * .20)
+        calc(var(--phone-tile-height) * .135)
+        calc(var(--phone-tile-height) * .25)
+        calc(var(--phone-tile-height) * .16)
         0px
-        calc(var(--phone-tile-height) * .12)
-        calc(var(--phone-tile-height) * .18 + 8px);
+        calc(var(--phone-tile-height) * .105)
+        calc(var(--phone-tile-height) * .15 + 8px);
     }
     .tiles-grid{
       grid-template-columns:repeat(2,minmax(0,1fr));
@@ -1701,8 +1702,8 @@ LAYOUT = """
     .cause-tile::before{content:none}
     .cause-img{width:28px;height:28px;border-radius:7px}
     .cause-name,.cause-prizes,.cause-about{min-height:0;overflow:auto;scrollbar-width:thin}
-    .cause-name{align-self:stretch;font-size:11px}
-    .cause-prizes{padding-top:2px;font-size:10px;line-height:1.2}
+    .cause-name{align-self:stretch;font-size:11px;line-height:1.12}
+    .cause-prizes{padding-top:1px;font-size:10px;line-height:1.12}
     .cause-poster{margin-top:4px;border-radius:7px}
     .cause-poster img{height:100%}
     .cause-about{margin-top:4px;font-size:9px;line-height:1.3}
@@ -2570,6 +2571,7 @@ def home():
         heading_tag="h2",
         tiles_current=tiles_current,
         tiles_past=tiles_past,
+        page_class="campaign-gallery-page",
         flow_progress_pct=None,
         step_current=None,
         step_total=None,
@@ -2598,7 +2600,10 @@ def past_campaigns():
       </div>
       </div>
     """
-    return contact_form_page(body, "GetMyNumber Past Campaigns", tiles=list(campaign_tiles(charities)))
+    return contact_form_page(
+        body, "GetMyNumber Past Campaigns",
+        tiles=list(campaign_tiles(charities)), page_class="campaign-gallery-page",
+    )
 
 
 @app.route("/terms")
