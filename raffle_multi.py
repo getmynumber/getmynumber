@@ -618,82 +618,66 @@ LAYOUT = """
 
   .tiles-grid{
     display:grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 320px));
-    justify-content:center;          /* keeps tiles centered as you add more */
-    gap:14px;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),320px));
+    justify-content:center;
+    column-gap:14px;
     margin-top:14px;
   }
 
   .cause-tile{
     position:relative;
-    background:linear-gradient(180deg, rgba(255,255,255,0.95), rgba(248,254,255,0.95));
-    border:1px solid rgba(207,227,234,0.95);
-    border-radius:18px;
-    box-shadow:0 16px 40px rgba(3,46,66,0.10);
-    overflow:hidden;
+    display:grid;
+    grid-template-columns:54px minmax(0,1fr);
+    grid-template-rows:subgrid;
+    grid-row:span 7;
+    column-gap:10px;
+    min-width:0;
     padding:16px;
-    display:flex;
-    flex-direction:column;
-    min-height: 360px;
+    margin-bottom:14px;
+    background:linear-gradient(180deg,#ffffff,#f8feff);
+    border:1px solid var(--border);
+    border-radius:18px;
+    box-shadow:0 10px 24px rgba(3,46,66,.10);
   }
-
-  .cause-top{
-    display:flex;
-    align-items:center;
-    gap:12px;
-    margin-bottom:10px;
+  .cause-tile::before{
+    content:"";
+    grid-area:1 / 1 / -1 / -1;
+    align-self:start;
+    width:100%;
+    aspect-ratio:320 / 380;
+    pointer-events:none;
   }
-
   .cause-img{
+    grid-area:1 / 1 / 3 / 2;
+    align-self:start;
     width:54px;height:54px;
     border-radius:14px;
-    border:1px solid rgba(207,227,234,0.95);
-    background:rgba(228,243,247,0.8);
+    border:1px solid var(--border);
+    background:var(--bg-soft);
     display:flex;align-items:center;justify-content:center;
     overflow:hidden;
-    flex:0 0 auto;
   }
-  .cause-img img{width:100%;height:100%;object-fit:cover;display:block;}
-
-  .cause-name{
-    font-weight:900;
-    font-size:15px;
-    line-height:1.2;
-  }
-
-  .cause-prizes{
-    font-size:13px;
-    margin-top:6px;
-    line-height:1.35;
-  }
-
-  .cause-about{
-    margin-top:10px;
-    font-size:13px;
-    line-height:1.45;
-    color:var(--muted);
-    flex: 1 1 auto;
+  .cause-img img{width:100%;height:100%;object-fit:cover;display:block}
+  .cause-name,.cause-prizes{grid-column:2;overflow-wrap:anywhere}
+  .cause-name{grid-row:1;align-self:start;font-weight:900;font-size:15px;line-height:1.2}
+  .cause-prizes{grid-row:2;font-size:13px;line-height:1.35;padding-top:5px;min-height:36px}
+  .cause-poster,.cause-about,.tile-progress,.tile-cta{grid-column:1 / -1;min-width:0}
+  .cause-poster{grid-row:3;margin-top:12px;border-radius:12px;overflow:hidden}
+  .cause-poster img{width:100%;height:110px;object-fit:contain;display:block;background:#fff}
+  .cause-about{grid-row:4 / 6;margin-top:10px;color:var(--muted);font-size:13px;line-height:1.45}
+  .tile-progress{grid-row:6;margin-top:12px}
+  .tile-progress .muted{font-size:12px;margin-bottom:6px}
+  .cause-tile .tile-cta{grid-row:7;margin-top:12px}
+  .cause-tile .tile-cta .btn{width:100%;text-align:center;white-space:normal}
+  .cause-tile .tile-cta .btn:disabled{
+    opacity:1;
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));
+    color:#fff;
+    cursor:default;
+    transform:none;
+    box-shadow:none;
   }
 
-  .cause-poster{
-    margin-top:10px;
-    border-radius:16px;
-    overflow:hidden;
-    border:0;
-    background:rgba(228,243,247,0.55);
-  }
-
-  .cause-poster img{
-    width:100%;
-    height:110px;          /* keeps it compact */
-    object-fit:contain;    /* NO CROPPING */
-    display:block;
-    background:#fff;  
-  }
-
-  .tile-progress{
-    margin-top:12px;
-  }
   .progress-track{
     height:8px;
     border-radius:999px;
@@ -1656,70 +1640,105 @@ LAYOUT = """
   .nav-menu a{display:block;padding:8px;color:var(--text)}
   a[href^="mailto:"]{overflow-wrap:anywhere}
   .footer .footer-email{color:inherit;font:inherit}
-  @media(max-width:600px){
+  @media(max-width:700px){
     .nav{position:relative;z-index:60}
     .nav .nav-links{display:none}
     .nav-menu{display:block}
   }
+  .nav{min-height:48px}
+  .nav .wordmark{font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
+  .nav .wordmark span{color:var(--brand)}
   .past-gallery{max-width:1040px;margin:0 auto}
+  .archive-heading{text-align:center;margin-bottom:12px}
   .past-gallery-controls{justify-content:center;margin:0 0 8px}
   .past-gallery-controls button:disabled{opacity:.45;cursor:default}
   .past-tiles{
     display:grid;
     --gallery-gap:14px;
-    grid-template-rows:repeat(2,auto);
+    grid-template-rows:repeat(14,auto);
     grid-auto-flow:column;
     grid-auto-columns:calc((100% - 3 * var(--gallery-gap)) / 3.22);
-    gap:var(--gallery-gap);
+    column-gap:var(--gallery-gap);
     overflow-x:auto;
     scroll-snap-type:x mandatory;
     scroll-padding-inline:3px;
-    padding:4px 3px 18px;
+    padding:4px 3px 0;
   }
   .past-tiles > *{scroll-snap-align:start}
   .tiles-grid > .muted{grid-column:1 / -1}
+  .campaign-grid-container,.past-gallery{container-type:inline-size}
   @media(max-width:640px){
-    .tiles-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .tiles-grid,.past-tiles{
+      --phone-tile-height:calc((100cqw - 8px) * 377 / 640);
+      --phone-tile-rows:
+        calc(var(--phone-tile-height) * .15)
+        calc(var(--phone-tile-height) * .115)
+        calc(var(--phone-tile-height) * .29)
+        calc(var(--phone-tile-height) * .145)
+        0px
+        calc(var(--phone-tile-height) * .12)
+        calc(var(--phone-tile-height) * .18 + 8px);
+    }
+    .tiles-grid{
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      grid-auto-rows:var(--phone-tile-rows);
+      column-gap:8px;
+    }
     .past-tiles{
       --gallery-gap:8px;
-      grid-auto-columns:calc((100% - 2 * var(--gallery-gap)) / 2.22);
+      grid-template-rows:var(--phone-tile-rows);
+      grid-auto-columns:calc((100% - var(--gallery-gap)) / 2);
+      padding-inline:0;
+      scroll-padding-inline:0;
     }
-    .cause-tile{min-height:0;padding:9px;border-radius:12px}
-    .cause-top{flex-wrap:wrap;gap:6px}
-    .cause-img{width:32px;height:32px;border-radius:8px}
-    .cause-poster{border-radius:10px}
-    .tile-cta .btn,.tile-cta .pill{white-space:normal;text-align:center;padding:8px 5px;font-size:12px}
+    .cause-tile{
+      grid-template-columns:28px minmax(0,1fr);
+      column-gap:5px;
+      padding:8px;
+      margin-bottom:8px;
+      border-radius:10px;
+    }
+    .cause-tile::before{content:none}
+    .cause-img{width:28px;height:28px;border-radius:7px}
+    .cause-name,.cause-prizes,.cause-about{min-height:0;overflow:auto;scrollbar-width:thin}
+    .cause-name{align-self:stretch;font-size:11px}
+    .cause-prizes{padding-top:2px;font-size:10px;line-height:1.2}
+    .cause-poster{margin-top:4px;border-radius:7px}
+    .cause-poster img{height:100%}
+    .cause-about{margin-top:4px;font-size:9px;line-height:1.3}
+    .tile-progress,.cause-tile .tile-cta{margin-top:6px}
+    .tile-progress .muted{font-size:9px;margin-bottom:3px}
+    .tile-progress .progress-track{height:5px}
+    .cause-tile .tile-cta .btn{padding:4px 3px;font-size:10px}
+    .tiles-grid > .muted{grid-row:1 / span 2}
   }
   .past-tiles:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:10px}
-  .cause-heading{min-width:0}
-  .cause-name,.cause-about{overflow-wrap:anywhere}
+  .cause-about{overflow-wrap:anywhere}
   .cause-about ul,.cause-about ol{padding-left:1.3em}
   .cause-about p + p,.campaign-description p + p{margin-top:.65em}
-  .campaign-status-chip{
-    display:inline-flex;
-    align-items:center;
-    gap:6px;
-    width:fit-content;
-    margin-bottom:5px;
-    padding:4px 8px;
-    border:1px solid #d6e3eb;
+  .campaign-soldout-status{display:flex;justify-content:center;margin:6px 0 2px}
+  .campaign-soldout-status .campaign-status-chip{
+    padding:9px 26px;
+    border:1px solid #c6e8e6;
     border-radius:999px;
-    background:#f1f6f9;
-    color:#385364;
-    font-size:12px;
-    font-weight:700;
+    background:var(--bg-soft);
+    color:#0c615a;
+    font-size:clamp(20px,4vw,28px);
+    font-weight:900;
     line-height:1.2;
   }
-  .campaign-status-chip::before{
-    content:"";
-    width:6px;
-    height:6px;
-    border-radius:50%;
-    background:currentColor;
-    flex:none;
-  }
-  .campaign-soldout-status{display:flex;justify-content:center;margin-top:2px}
-  .campaign-soldout-status .campaign-status-chip{margin:0}
+  .archive-contact{border-top:1px solid var(--border);margin-top:24px;padding-top:20px}
+  .archive-heading a:not(.btn){color:#087a73;font-weight:650}
+  .admin-edit-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .admin-edit-header p{margin-top:4px}
+  .admin-edit-form{display:grid;gap:16px}
+  .admin-edit-panel{min-width:0;padding:clamp(12px,3vw,20px);border:1px solid var(--border);border-radius:14px;background:var(--card-2)}
+  .admin-edit-panel > h3:first-child{margin:0 0 12px;color:#0c615a}
+  .admin-edit-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .admin-edit-panel label{margin-top:10px}
+  .admin-edit-panel input[type=file],.admin-edit-panel img{max-width:100%}
+  .admin-edit-actions{position:sticky;bottom:0;z-index:4;display:flex;justify-content:flex-end;padding:10px 0;background:var(--card)}
+  @media(max-width:680px){.admin-edit-columns{grid-template-columns:minmax(0,1fr)}}
   .campaign-description{max-width:720px;margin:12px auto 0;line-height:1.55;overflow-wrap:anywhere}
   .campaign-description ul,.campaign-description ol{padding-left:1.4em;text-align:left}
   @media(prefers-reduced-motion:no-preference){.past-tiles{scroll-behavior:smooth}}
@@ -1825,22 +1844,19 @@ LAYOUT = """
    <body class="{{ layout_mode }}">
        <nav class="nav">
          <a class="logo" href="{{ url_for('home') }}">
-           {% if SITE_LOGO_DATA_URI %}
-             <img class="logo-badge-img" src="{{ url_for('site_logo_png') }}" alt="Get My Number logo">
-           {% else %}
-             <span class="logo-badge">🎟️</span>
-           {% endif %}
-             <strong>Get My Number</strong>
+           <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
          <div class="nav-links">
            <a href="{{ url_for('admin_charities') }}">Admin</a>
            <a href="{{ url_for('partner_login') }}">Partner</a>
+           <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
            <a href="{{ url_for('contact') }}">Contact</a>
          </div>
          <details class="nav-menu">
            <summary aria-label="Menu">☰</summary>
            <div><a href="{{ url_for('admin_charities') }}">Admin</a>
            <a href="{{ url_for('partner_login') }}">Partner</a>
+           <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
            <a href="{{ url_for('contact') }}">Contact Us</a></div>
          </details>
        </nav>
@@ -1982,7 +1998,7 @@ CAMPAIGN_IDENTITY = """
 def render(body, **ctx):
     path = request.path or ""
     allow_copy = path.startswith("/admin") or path.startswith("/partner")
-    ctx.setdefault("allow_copy", allow_copy or path == "/contact")
+    ctx.setdefault("allow_copy", allow_copy or path in ("/contact", "/past-campaigns"))
     ctx.setdefault("contact_email", CONTACT_EMAIL)
     ctx["checkout_in_progress"] = "checkout_attempt" in g
 
@@ -1990,7 +2006,7 @@ def render(body, **ctx):
     # - wide: homepage + admin/partner pages
     # - narrow: public flow pages like /<slug>, /<slug>/authorise, /<slug>/reveal, etc
     layout_mode = "layout-wide"
-    if not (path == "/" or path.startswith("/admin") or path.startswith("/partner")):
+    if not (path in ("/", "/past-campaigns") or path.startswith("/admin") or path.startswith("/partner")):
         layout_mode = "layout-narrow"
     ctx.setdefault("layout_mode", layout_mode)
 
@@ -2399,91 +2415,47 @@ def campaign_description(charity, *, homepage=False):
     return ""
 
 
-@app.route("/")
-def home():
-    charities = Charity.query.order_by(Charity.home_rank.asc(), Charity.name.asc()).all()
-
-    tiles_current = []
-    tiles_past = []
-    for c in charities:
-        maxn = int(getattr(c, "max_number", 0) or 0)
-        rem = len(available_numbers(c)) if maxn > 0 else 0
-        sold = max(0, maxn - rem)
-        pct = int(round((sold / maxn) * 100)) if maxn > 0 else 0
-        pct = max(0, min(100, pct))
-
-        status = (getattr(c, "campaign_status", "live") or "live").strip()
-        # fall back to older boolean flags if present
-        if getattr(c, "is_sold_out", False):
+def campaign_tiles(charities):
+    for charity in charities:
+        total = int(charity.max_number or 0)
+        remaining = len(available_numbers(charity)) if total > 0 else 0
+        status = (charity.campaign_status or "live").strip()
+        if status == "sold_out" or charity.is_sold_out or (total > 0 and not remaining):
             status = "sold_out"
-        if getattr(c, "is_coming_soon", False):
+        elif charity.show_in_past or campaign_draw_ended(campaign_draw_deadline(charity)):
+            status = "ended"
+        elif charity.is_coming_soon:
             status = "coming_soon"
-        # IMPORTANT: do NOT override campaign_status with legacy is_live here.
-        # campaign_status is the single source of truth for public display.
 
-        banner = ""
-        if status == "sold_out":
-            banner = "Sold out"
-        elif status == "coming_soon":
-            banner = "Coming soon"
-        elif status == "inactive":
-            banner = "Inactive"
-
-        if c.show_in_past and status != "sold_out":
-            status = "inactive"
-            banner = "Ended"
-        blocked = status in ("inactive", "sold_out", "coming_soon")
-
-        about = campaign_description(c, homepage=True)
-
-        prizes = []
-        try:
-            prizes = _parse_prizes(getattr(c, "prizes_json", "") or "")
-        except Exception:
-            prizes = []
-
-        tile_obj = {
-            "slug": c.slug,
-            "name": c.name,
-            "img": getattr(c, "logo_data", None),
-            "poster": getattr(c, "poster_data", None),
-            "about": about,
-            "prizes": prizes,
-            "pct": pct,
-            "banner": banner,
-            "blocked": blocked,
-            "past": c.show_in_past,
+        yield {
+            "slug": charity.slug,
+            "name": charity.name,
+            "img": charity.logo_data,
+            "poster": charity.poster_data,
+            "about": campaign_description(charity, homepage=True),
+            "prizes": _parse_prizes(charity.prizes_json or ""),
+            "pct": 100 if status == "sold_out" else round((total - remaining) * 100 / total) if total > 0 else 0,
             "status": status,
         }
 
-        # Past campaigns go into their own section if toggled on
-        if getattr(c, "show_in_past", False):
-            tiles_past.append(tile_obj)
-        else:
-            tiles_current.append(tile_obj)
 
-    body = """
-    {% macro render_campaign_tile(t) %}
-      <div class="cause-tile">
-        <div class="cause-top">
-          <div class="cause-img">
-            {% if t.img %}
-              <img src="{{ t.img }}" alt="{{ t.name }} logo">
-            {% else %}
-              <span style="font-size:18px">🤍</span>
-            {% endif %}
-          </div>
-          <div class="cause-heading">
-            {% if t.banner %}<span class="campaign-status-chip">{{ t.banner }}</span>{% endif %}
-            <div class="cause-name">{{ t.name }}</div>
+CAMPAIGN_TILE = """
+    {% macro render_campaign_tile(t, archive=False) %}
+      <article class="cause-tile">
+        <div class="cause-img">
+          {% if t.img %}
+            <img src="{{ t.img }}" alt="">
+          {% else %}
+            <span aria-hidden="true">🤍</span>
+          {% endif %}
+        </div>
+        <h3 class="cause-name">{{ t.name }}</h3>
 
-            {% if t.prizes and (t.prizes|length) > 0 %}
-              <div class="cause-prizes">
-                <strong>{% if (t.prizes|length) == 1 %}Prize{% else %}Prizes{% endif %}:</strong>
-                {{ t.prizes[:2] | join(" • ") }}{% if (t.prizes|length) > 2 %} • …{% endif %}
-              </div>
-            {% endif %}
-          </div>
+        <div class="cause-prizes">
+          {% if t.prizes %}
+            <strong>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}:</strong>
+            {{ t.prizes[:2] | join(" • ") }}{% if t.prizes|length > 2 %} • …{% endif %}
+          {% endif %}
         </div>
 
         {% if t.poster %}
@@ -2492,37 +2464,36 @@ def home():
           </div>
         {% endif %}
 
-        <div class="cause-about">
-          {{ t.about|safe }}
-        </div>
+        <div class="cause-about">{{ t.about|safe }}</div>
 
         <div class="tile-progress">
-          <div class="muted" style="font-size:12px;margin-bottom:6px;">Tickets Sold</div>
+          <div class="muted">Tickets Sold</div>
           <div class="progress-track">
             <div class="progress-fill" style="width: {{ t.pct }}%;"></div>
           </div>
         </div>
 
         <div class="tile-cta">
-          {% if t.past %}
-            <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">View past campaign</a>
-          {% elif t.status == "sold_out" %}
-            <a class="pill" href="{{ url_for('charity_page', slug=t.slug) }}">View campaign</a>
-          {% elif not t.blocked %}
-            <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">Select this Campaign</a>
+          {% if archive %}
+            <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">View Past Campaign</a>
+          {% elif t.status == "live" %}
+            <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">View campaign</a>
           {% else %}
-            <button class="btn" type="button" disabled>
-              {% if t.status == "coming_soon" %}
-                Coming Soon
-              {% else %}
-                Unavailable
-              {% endif %}
-            </button>
+            <button class="btn" type="button" disabled>{{ t.status.replace('_', ' ')|title }}</button>
           {% endif %}
         </div>
-      </div>
+      </article>
     {% endmacro %}
+"""
 
+
+@app.route("/")
+def home():
+    charities = Charity.query.order_by(Charity.home_rank.asc(), Charity.name.asc()).all()
+    tiles_current = list(campaign_tiles(c for c in charities if not c.show_in_past))
+    tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past))
+
+    body = CAMPAIGN_TILE + """
     <div class="hero" style="text-align:center;align-items:center;">
       <h1 class="section-title">Choose a Charity to Support</h1>
       <p class="muted section-subtitle">
@@ -2531,6 +2502,7 @@ def home():
     </div>
 
     <h2 class="section-title">Current Campaigns</h2>
+    <div class="campaign-grid-container">
     <div class="tiles-grid">
       {% for t in tiles_current %}
         {{ render_campaign_tile(t) }}
@@ -2541,6 +2513,8 @@ def home():
       {% endfor %}
     </div>
 
+    </div>
+
     {% if tiles_past and (tiles_past|length) > 0 %}
       <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
 
@@ -2549,6 +2523,9 @@ def home():
         <p class="muted section-subtitle">
           Some of the campaigns we have worked on in the past
         </p>
+      </div>
+      <div class="archive-heading">
+        <a class="btn" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
       </div>
 
       <div class="past-gallery">
@@ -2573,7 +2550,7 @@ def home():
           }
           function move(direction) {
             const gap = parseFloat(getComputedStyle(gallery).columnGap) || 0;
-            gallery.scrollBy(direction * (gallery.firstElementChild.offsetWidth + gap), 0);
+            gallery.scrollBy(direction * (gallery.firstElementChild.getBoundingClientRect().width + gap), 0);
           }
           previous.addEventListener('click', () => move(-1));
           next.addEventListener('click', () => move(1));
@@ -2597,6 +2574,32 @@ def home():
         step_current=None,
         step_total=None,
     )
+
+@app.route("/past-campaigns", methods=["GET", "POST"])
+def past_campaigns():
+    charities = Charity.query.filter_by(show_in_past=True).order_by(
+        Charity.home_rank.asc(), Charity.name.asc()
+    ).all()
+    body = CAMPAIGN_TILE + """
+      <header class="hero archive-heading">
+        <h1 class="section-title">GetMyNumber Past Campaigns</h1>
+        <p class="muted section-subtitle">
+          GetMyNumber is proud to have supported these charities. If you’re thinking of running a campaign,
+          <a href="#contact-us">contact us</a> and the GetMyNumber team will be happy to help.
+        </p>
+      </header>
+      <div class="campaign-grid-container">
+      <div class="tiles-grid">
+        {% for tile in tiles %}
+          {{ render_campaign_tile(tile, archive=True) }}
+        {% else %}
+          <p class="muted">There are no past campaigns to display.</p>
+        {% endfor %}
+      </div>
+      </div>
+    """
+    return contact_form_page(body, "GetMyNumber Past Campaigns", tiles=list(campaign_tiles(charities)))
+
 
 @app.route("/terms")
 def terms():
@@ -2888,17 +2891,6 @@ def charity_page(slug):
     campaign_ended = charity.show_in_past or status == "inactive" or campaign_draw_ended(draw_deadline)
     is_blocked = status != "live" or campaign_ended
 
-    # Tickets remaining banner (only when live)
-    total = charity.max_number
-    remaining = len(available_numbers(charity))
-    taken = total - remaining
-    pct = int((taken / total) * 100) if total else 0
-
-    remaining_banner = None
-    if not is_blocked and remaining > 0:
-        if remaining <= 25:
-            remaining_banner = f"Only {remaining} ticket{'s' if remaining != 1 else ''} left"
-
     # --------------------
     # POST: start Stripe hold
     # --------------------
@@ -2959,6 +2951,7 @@ def charity_page(slug):
 
     taken = total - remaining
     pct = int((taken / total) * 100) if total else 0
+    progress_pct = 100 if status == "sold_out" else pct
     draw_iso = draw_deadline.isoformat() if draw_deadline else None
 
     step_current, step_total = flow_step_meta(charity, "details")
@@ -2984,6 +2977,10 @@ def charity_page(slug):
         <div class="banner banner-remaining">{{ remaining_banner }}</div>
       {% endif %}
 
+      {% if status == "sold_out" %}
+        <div class="campaign-soldout-status"><strong class="campaign-status-chip" role="status">Sold out</strong></div>
+      {% endif %}
+
       {{ campaign_identity }}
 
       {% if poster_data %}
@@ -3004,9 +3001,7 @@ def charity_page(slug):
         <div class="campaign-description muted">{{ description|safe }}</div>
       {% endif %}
 
-      {% if status == "sold_out" %}
-        <div class="campaign-soldout-status"><strong class="campaign-status-chip" role="status">Sold out</strong></div>
-      {% elif draw_iso or campaign_ended %}
+      {% if status != "sold_out" and (draw_iso or campaign_ended) %}
       <div class="countdown-card">
         {% if campaign_ended %}
           <strong role="status">This campaign has ended</strong>
@@ -3145,7 +3140,7 @@ def charity_page(slug):
         </div>
 
         <div class="progress" style="margin-top:10px">
-          <i style="width:{{ pct }}%"></i>
+          <i style="width:{{ progress_pct }}%"></i>
         </div>
       </div>
 
@@ -3212,6 +3207,7 @@ def charity_page(slug):
         remaining_banner=remaining_banner,
         taken=taken,
         pct=pct,
+        progress_pct=progress_pct,
         title=charity.name,
         step_current=step_current,
         step_total=step_total,
@@ -5363,6 +5359,8 @@ def admin_charities():
 
             if not slug or not name or not url:
                 msg = "All fields are required."
+            elif slug == "past-campaigns":
+                msg = "Choose a different campaign slug. Past Campaigns is a site page."
             else:
                 existing = Charity.query.filter_by(slug=slug).first()
                 if existing:
@@ -5878,11 +5876,17 @@ def edit_charity(slug):
     current_hold_gbp = int((int(getattr(charity, "hold_amount_pence", 0) or 0)) // 100)
 
     body = """
-    <h2>Edit Charity</h2>
-    {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
+    <header class="admin-edit-header">
+      <div><h1>Edit Charity</h1><p class="muted">{{ charity.name }}</p></div>
+      <a class="pill" href="{{ url_for('admin_charities') }}">Back to Manage Charities</a>
+    </header>
+    {% if msg %}<p class="badge warn" role="alert">{{ msg }}</p>{% endif %}
     <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
-    <form id="edit_charity_form" method="post" enctype="multipart/form-data" data-safe-submit>
+    <form id="edit_charity_form" class="admin-edit-form" method="post" enctype="multipart/form-data" data-safe-submit>
+      <div class="admin-edit-columns">
+      <section class="admin-edit-panel">
+      <h3>Campaign details</h3>
       <label>Name <input type="text" name="name" value="{{ charity.name }}" required></label>
       <label style="margin-top:12px">Homepage Sort Rank (lower shows first)</label>
       <input type="number" name="home_rank" value="{{ charity.home_rank or 0 }}" style="width:140px">
@@ -5893,14 +5897,13 @@ def edit_charity(slug):
         Donation URL <span class="muted">(optional)</span>
         <input name="donation_url" value="{{ charity.donation_url or '' }}">
       </label>
-      <label>Stripe Connected Account ID (acct_...)
-        <input type="text" name="stripe_account_id" value="{{ charity.stripe_account_id or '' }}" placeholder="acct_123...">
-        <small class="muted">This must match the connected charity account in Stripe Connect.</small>
-      </label>
       <label>Max number <input type="number" name="max_number" value="{{ charity.max_number }}" min="1"></label>
       <label>Draw date &amp; time (optional)
         <input type="datetime-local" name="draw_at" value="{{ draw_value }}">
       </label>
+      </section>
+      <section class="admin-edit-panel">
+      <h3>Campaign artwork</h3>
       <label>Tile image / logo (optional)
         <input type="file" name="logo_file" accept="image/*">
       </label>
@@ -5929,7 +5932,19 @@ def edit_charity(slug):
              style="width:140px;height:86px;object-fit:cover;border-radius:12px;border:1px solid var(--border);display:block;margin-top:8px;">
       {% endif %}
 
-            <style>
+      {% if charity.logo_data %}
+        <div style="margin-top:10px">
+          <div class="muted" style="font-size:12px;margin-bottom:6px">Current logo preview:</div>
+          <img src="{{ charity.logo_data }}" alt="Current logo"
+               style="max-width:180px;border-radius:12px;">
+        </div>
+      {% endif %}
+      </section>
+      </div>
+
+      <section class="admin-edit-panel">
+      <h3>Campaign copy and prizes</h3>
+      <style>
         .about-editor-wrap{
           margin-top:6px;
         }
@@ -6054,6 +6069,11 @@ def edit_charity(slug):
         <textarea name="prizes" rows="5" placeholder="Prize 1&#10;Prize 2&#10;Prize 3">{{ prizes_text or "" }}</textarea>
       </label>
 
+      </section>
+
+      <div class="admin-edit-columns">
+      <section class="admin-edit-panel">
+      <h3>Payments and ticket pricing</h3>
       <input type="hidden" name="auto_capture_setting" value="1">
       <label><input type="checkbox" name="auto_capture_enabled" {% if charity.auto_capture_enabled %}checked{% endif %}> Charge automatically when the ticket number is revealed</label>
       <p class="muted">For number-based entries only. Optional donation and £0 checkout must be off. Free postal entry is separate.</p>
@@ -6073,7 +6093,7 @@ def edit_charity(slug):
 
       <hr style="margin:18px 0; border:none; border-top:1px solid rgba(207,227,234,0.9);">
 
-      <h2 style="margin-top:0;">Fixed Price Tickets</h2>
+      <h4>Fixed price tickets</h4>
 
       {% if charity.fixed_price_enabled %}
         <div style="margin:12px 0; padding:12px 14px; border-radius:14px; border:1px solid rgba(255,190,120,0.7);
@@ -6108,16 +6128,31 @@ def edit_charity(slug):
                value="{{ charity.fixed_ticket_price_pence|pounds }}">
       </label>
 
-      <label style="display:flex;gap:10px;align-items:center;margin-top:6px">
-        <input type="checkbox" name="is_sold_out" {% if charity.is_sold_out %}checked{% endif %}>
-        Sold out (shows banner, disables form)
+      <h4 style="margin-top:16px">Stripe Connect</h4>
+
+      <label style="margin-top:10px;display:block">
+        Charity’s Stripe Connected Account ID
+        <input
+          type="text"
+          name="stripe_account_id"
+          value="{{ charity.stripe_account_id or '' }}"
+          placeholder="acct_1234..."
+        >
+        <div class="muted" style="font-size:12px;margin-top:6px;line-height:1.4">
+          This should be the charity’s Stripe Connect account ID (starts with <code>acct_</code>).
+          Your code will use this to route captured donations to the correct charity.
+        </div>
       </label>
 
-      <label style="display:flex;gap:10px;align-items:center;margin-top:6px">
-        <input type="checkbox" name="is_coming_soon" {% if charity.is_coming_soon %}checked{% endif %}>
-        Coming soon (shows banner, disables form)
-      </label>
+      {% if charity.stripe_account_id %}
+        <p class="muted" style="margin-top:8px">
+          Currently set to: <strong>{{ charity.stripe_account_id }}</strong>
+        </p>
+      {% endif %}
 
+      </section>
+      <section class="admin-edit-panel">
+      <h3>Entry and partner options</h3>
       <label style="display:flex;gap:10px;align-items:center;margin-top:6px">
         <input type="checkbox" name="show_in_past" {% if charity.show_in_past %}checked{% endif %}>
         Mark as a past campaign on the homepage
@@ -6166,29 +6201,11 @@ def edit_charity(slug):
       </div>
 
 
-      <h3 style="margin-top:18px;">Stripe Connect (where donations get paid)</h3>
+      </section>
+      </div>
 
-      <label style="margin-top:10px;display:block">
-        Charity’s Stripe Connected Account ID
-        <input
-          type="text"
-          name="stripe_account_id"
-          value="{{ charity.stripe_account_id or '' }}"
-          placeholder="acct_1234..."
-        >
-        <div class="muted" style="font-size:12px;margin-top:6px;line-height:1.4">
-          This should be the charity’s Stripe Connect account ID (starts with <code>acct_</code>).
-          Your code will use this to route captured donations to the correct charity.
-        </div>
-      </label>
-
-      {% if charity.stripe_account_id %}
-        <p class="muted" style="margin-top:8px">
-          Currently set to: <strong>{{ charity.stripe_account_id }}</strong>
-        </p>
-      {% endif %}
-
-      <h3 style="margin-top:18px;">Skill-Based Question</h3>
+      <section class="admin-edit-panel">
+      <h3>Skill-based questions</h3>
 
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px">
         <input type="checkbox" name="skill_enabled" {% if charity.skill_enabled %}checked{% endif %}>
@@ -6260,7 +6277,10 @@ def edit_charity(slug):
         })();
       </script>
 
-      <h3 style="margin-top:16px;">Campaign Status</h3>
+      </section>
+      <div class="admin-edit-columns">
+      <section class="admin-edit-panel">
+      <h3>Campaign status</h3>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn" type="submit"
@@ -6285,10 +6305,12 @@ def edit_charity(slug):
       </div>
 
       <p class="muted" style="margin-top:8px;">
-        Current: <strong>{{ charity.campaign_status or 'live' }}</strong>
+        Current: <strong>{{ (charity.campaign_status or 'live').replace('_', ' ')|title }}</strong>
       </p>
 
-      <h3 style="margin-top:18px;">Automatic status scheduling</h3>
+      </section>
+      <section class="admin-edit-panel">
+      <h3>Automatic status scheduling</h3>
 
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px">
         <input type="checkbox" name="auto_live_enabled" {% if charity.auto_live_enabled %}checked{% endif %}>
@@ -6316,14 +6338,9 @@ def edit_charity(slug):
         When Auto END triggers, the campaign will switch to <strong>inactive</strong> (no new entries).
       </div>
 
-      {% if charity.logo_data %}
-        <div style="margin-top:10px">
-          <div class="muted" style="font-size:12px;margin-bottom:6px">Current logo preview:</div>
-          <img src="{{ charity.logo_data }}" alt="Current logo"
-               style="max-width:180px;border-radius:12px;">
-        </div>
-      {% endif %}
-      <div style="margin-top:8px"><button class="btn">Save Changes</button></div>
+      </section>
+      </div>
+      <div class="admin-edit-actions"><button class="btn" type="submit">Save Changes</button></div>
     </form>
         <script>
       function focusEditor(editorId) {
@@ -6361,7 +6378,6 @@ def edit_charity(slug):
           document.getElementById('page_about_editor').innerHTML.trim();
       });
     </script>
-    <p><a class="btn small" href="{{ url_for('admin_charities') }}">← Back to Manage Charities</a></p>
     """
     skill_answers_text = ""
     try:
@@ -7890,6 +7906,10 @@ def charities():
 
 @app.route("/contact", methods=["GET", "POST"])
 def contact():
+    return contact_form_page("", "Contact Us")
+
+
+def contact_form_page(body, title, **context):
     token = session.setdefault("contact_token", uuid4().hex)
     values = {key: "" for key in ("first_name", "last_name", "email", "message")}
     error = None
@@ -7923,13 +7943,14 @@ def contact():
                 session["contact_sent_at"] = datetime.utcnow().timestamp()
                 session.pop("contact_token", None)
                 flash("Your message has been sent.")
-                return redirect(url_for("contact"))
+                return redirect(url_for(request.endpoint, _anchor="contact-us"))
 
-    return render("""
-    <h1 class="contact-title">Contact Us</h1>
+    return render(body + """
+    <section id="contact-us"{% if archive %} class="archive-contact"{% endif %}>
+    {% if archive %}<h2 class="contact-title">Contact Us</h2>{% else %}<h1 class="contact-title">Contact Us</h1>{% endif %}
     <p>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
     {% if error %}<p class="badge warn" role="alert">{{ error }}</p>{% endif %}
-    <form method="post" class="stack">
+    <form action="{{ url_for(request.endpoint, _anchor='contact-us') }}" method="post" class="stack">
       <input type="hidden" name="token" value="{{ token }}">
       <label class="contact-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <div class="contact-fields">
@@ -7942,7 +7963,9 @@ def contact():
       </div>
       <button class="btn" type="submit">Send message</button>
     </form>
-    """, title="Contact Us", token=token, values=values, error=error), status
+    </section>
+    """, title=title, token=token, values=values, error=error,
+                  archive=request.endpoint == "past_campaigns", **context), status
 
 
 def send_contact_message(values, token):
