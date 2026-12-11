@@ -132,11 +132,16 @@ class CampaignBrowserTest(unittest.TestCase):
                                 self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
                             page.set_viewport_size({"width": 1280, "height": 720})
                             page.goto(origin + "/")
+                            expect(page.locator(".nav-links > a")).to_have_text(
+                                ["Contact Us", "How It Works", "Admin", "Partner"]
+                            )
                             menu = page.locator(".nav-links .nav-menu")
                             expect(menu.locator("summary")).to_have_text("☰")
                             menu.locator("summary").click()
                             expect(menu.get_by_role("link", name="Past Campaigns")).to_have_attribute("href", "/past-campaigns")
                             expect(menu.get_by_role("link", name="Contact Us")).to_be_visible()
+                            expect(menu.get_by_role("link", name="Admin Log In")).to_have_attribute("href", "/admin/charities")
+                            expect(menu.get_by_role("link", name="Partner Log In")).to_have_attribute("href", "/partner/login")
                             menu.locator("div").click(position={"x": 3, "y": 3})
                             expect(menu).to_have_attribute("open", "")
                             page.locator(".nav").click(position={"x": 200, "y": 4})
@@ -159,6 +164,7 @@ class CampaignBrowserTest(unittest.TestCase):
 
                             page.set_viewport_size({"width": 390, "height": 844})
                             page.goto(origin + "/browser-ops")
+                            expect(page.locator(".nav-links")).to_be_hidden()
                             page.locator(".nav-menu-mobile summary").click()
                             expect(page.get_by_role("link", name="Contact Us", exact=True)).to_be_visible()
                             self.assertTrue(page.get_by_role("link", name="Contact Us", exact=True).evaluate(
