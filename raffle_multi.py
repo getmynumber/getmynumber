@@ -7893,7 +7893,7 @@ def contact_form_page(body, title, **context):
             abort(400)
         email = values["email"]
         limits = {"first_name": 100, "last_name": 100, "email": 254, "message": 4000}
-        if any(not value or len(value) > limits[key] for key, value in values.items()) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        if any(not values[key] or len(values[key]) > limit for key, limit in limits.items()) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
             error, status = "Check your name, email address and message.", 400
         elif len(values["phone"]) > 40 or (values["phone"] and not values["phone"].isprintable()):
             error, status = "Check your phone number or leave it blank.", 400
