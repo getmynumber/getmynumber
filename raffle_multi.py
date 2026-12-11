@@ -1666,11 +1666,27 @@ LAYOUT = """
   }
   .past-tiles > *{scroll-snap-align:start}
   .tiles-grid > .muted{grid-column:1 / -1}
+  .campaign-grid-container,.past-gallery{container-type:inline-size}
   @media(max-width:640px){
-    .tiles-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+    .tiles-grid,.past-tiles{
+      --phone-tile-height:calc((100cqw - 8px) * 377 / 640);
+      --phone-tile-rows:
+        calc(var(--phone-tile-height) * .15)
+        calc(var(--phone-tile-height) * .115)
+        calc(var(--phone-tile-height) * .29)
+        calc(var(--phone-tile-height) * .145)
+        0px
+        calc(var(--phone-tile-height) * .12)
+        calc(var(--phone-tile-height) * .18 + 8px);
+    }
+    .tiles-grid{
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      grid-auto-rows:var(--phone-tile-rows);
+      column-gap:8px;
+    }
     .past-tiles{
       --gallery-gap:8px;
-      grid-template-rows:repeat(7,auto);
+      grid-template-rows:var(--phone-tile-rows);
       grid-auto-columns:calc((100% - var(--gallery-gap)) / 2);
       padding-inline:0;
       scroll-padding-inline:0;
@@ -1682,16 +1698,19 @@ LAYOUT = """
       margin-bottom:8px;
       border-radius:10px;
     }
+    .cause-tile::before{content:none}
     .cause-img{width:28px;height:28px;border-radius:7px}
-    .cause-name{font-size:11px}
-    .cause-prizes{min-height:15px;padding-top:3px;font-size:10px;line-height:1.2}
-    .cause-poster{margin-top:6px;border-radius:7px}
-    .cause-poster img{height:58px}
-    .cause-about{margin-top:5px;font-size:9px;line-height:1.3}
+    .cause-name,.cause-prizes,.cause-about{min-height:0;overflow:auto;scrollbar-width:thin}
+    .cause-name{align-self:stretch;font-size:11px}
+    .cause-prizes{padding-top:2px;font-size:10px;line-height:1.2}
+    .cause-poster{margin-top:4px;border-radius:7px}
+    .cause-poster img{height:100%}
+    .cause-about{margin-top:4px;font-size:9px;line-height:1.3}
     .tile-progress,.cause-tile .tile-cta{margin-top:6px}
     .tile-progress .muted{font-size:9px;margin-bottom:3px}
     .tile-progress .progress-track{height:5px}
-    .cause-tile .tile-cta .btn{padding:5px 3px;font-size:10px}
+    .cause-tile .tile-cta .btn{padding:4px 3px;font-size:10px}
+    .tiles-grid > .muted{grid-row:1 / span 2}
   }
   .past-tiles:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:10px}
   .cause-about{overflow-wrap:anywhere}
@@ -2483,6 +2502,7 @@ def home():
     </div>
 
     <h2 class="section-title">Current Campaigns</h2>
+    <div class="campaign-grid-container">
     <div class="tiles-grid">
       {% for t in tiles_current %}
         {{ render_campaign_tile(t) }}
@@ -2491,6 +2511,8 @@ def home():
           There are no current campaigns.
         </p>
       {% endfor %}
+    </div>
+
     </div>
 
     {% if tiles_past and (tiles_past|length) > 0 %}
@@ -2566,12 +2588,14 @@ def past_campaigns():
           <a href="#contact-us">contact us</a> and the GetMyNumber team will be happy to help.
         </p>
       </header>
+      <div class="campaign-grid-container">
       <div class="tiles-grid">
         {% for tile in tiles %}
           {{ render_campaign_tile(tile, archive=True) }}
         {% else %}
           <p class="muted">There are no past campaigns to display.</p>
         {% endfor %}
+      </div>
       </div>
     """
     return contact_form_page(body, "GetMyNumber Past Campaigns", tiles=list(campaign_tiles(charities)))
