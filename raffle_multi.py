@@ -1739,13 +1739,20 @@ LAYOUT = """
   @media(max-width:600px){.contact-fields{grid-template-columns:minmax(0,1fr)}}
 
   .entry-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .mobile-select-all{display:none}
+  .entry-filter{display:flex;justify-content:flex-start;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:10px 0 14px}
+  .entry-filter label{max-width:260px;text-align:left}
+  .entry-table-scroll{max-width:100%;overflow-x:auto}
+  .entry-table-scroll:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:var(--radius-sm)}
+  .entry-table-hint{display:none}
+  .entry-records-table th,.entry-records-table td{white-space:nowrap;vertical-align:middle}
+  .entry-records-table .record-selection input{width:auto;accent-color:var(--brand)}
+  .entry-records-table .record-actions{white-space:nowrap}
   @media(max-width:700px){
     .entry-import label,.entry-filter label{min-width:0;width:100%}
     .entry-import input[type="file"],.entry-filter select{width:100%;max-width:100%;min-width:0}
-    .records-table{display:block;background:transparent;border:0;overflow:visible}
-    .records-table tbody{display:grid;gap:10px}
-    .records-table tbody tr{
+    .records-table:not(.entry-records-table){display:block;background:transparent;border:0;overflow:visible}
+    .records-table:not(.entry-records-table) tbody{display:grid;gap:10px}
+    .records-table:not(.entry-records-table) tbody tr{
       display:grid;
       gap:7px;
       padding:12px;
@@ -1753,19 +1760,19 @@ LAYOUT = """
       border-radius:var(--radius-sm);
       background:var(--card);
     }
-    .records-table tbody tr td{padding:0;border:0;background:transparent;overflow-wrap:anywhere}
-    .records-table td[data-label]{
+    .records-table:not(.entry-records-table) tbody tr td{padding:0;border:0;background:transparent;overflow-wrap:anywhere}
+    .records-table:not(.entry-records-table) td[data-label]{
       display:grid;
       grid-template-columns:minmax(65px, 30%) minmax(0, 1fr);
       gap:8px;
       align-items:baseline;
     }
-    .records-table td[data-label]::before{
+    .records-table:not(.entry-records-table) td[data-label]::before{
       content:attr(data-label);
       color:var(--muted);
       font-weight:650;
     }
-    .records-table .record-actions{
+    .records-table:not(.entry-records-table) .record-actions{
       display:flex;
       flex-wrap:wrap;
       align-items:center;
@@ -1773,8 +1780,8 @@ LAYOUT = """
       padding-top:8px;
       border-top:1px solid var(--border);
     }
-    .records-table .record-actions .pill,.records-table .record-actions button{max-width:100%}
-    .records-table thead th:not(.record-selection){
+    .records-table:not(.entry-records-table) .record-actions .pill,.records-table:not(.entry-records-table) .record-actions button{max-width:100%}
+    .records-table:not(.entry-records-table) thead th:not(.record-selection){
       position:absolute;
       width:1px;
       height:1px;
@@ -1784,10 +1791,13 @@ LAYOUT = """
       overflow:hidden;
       white-space:nowrap;
     }
-    .records-table thead .record-selection{padding:0 0 9px;background:transparent;border:0}
-    .records-table .record-selection label{display:flex;align-items:center;gap:8px}
-    .records-table .record-selection input{width:auto;accent-color:var(--brand)}
-    .mobile-select-all{display:inline}
+    .records-table:not(.entry-records-table) thead .record-selection{padding:0 0 9px;background:transparent;border:0}
+    .records-table:not(.entry-records-table) .record-selection label{display:flex;align-items:center;gap:8px}
+    .records-table:not(.entry-records-table) .record-selection input{width:auto;accent-color:var(--brand)}
+    .entry-table-hint{display:block;margin:6px 0 0;font-size:12px}
+    .entry-records-table{font-size:13px;margin-top:6px}
+    .entry-records-table th,.entry-records-table td{padding:4px 8px}
+    .entry-records-table .record-actions .pill,.entry-records-table .record-actions button{min-height:32px;padding:5px 8px;font-size:12px}
   }
  </style>
    <script>
@@ -6584,12 +6594,25 @@ def live_dashboard(area, slug):
 
 # ====== ADMIN: ENTRIES / CSV / BULK ==========================================
 
+def campaign_earmark_values(charity):
+    recorded = db.session.query(Entry.earmark_arm).filter(
+        Entry.charity_id == charity.id,
+        Entry.earmark_arm.isnot(None),
+        Entry.earmark_arm != "",
+    ).distinct().all()
+    configured = safe_loads_json(charity.earmark_options_json) if charity.earmark_enabled else []
+    options = configured if isinstance(configured, list) else []
+    return sorted({value.strip() for value in [*options, *(value for (value,) in recorded)]
+                   if isinstance(value, str) and value.strip()}, key=str.casefold)
+
+
 @app.route("/admin/charity/<slug>/entries")
 def admin_charity_entries(slug):
     if not session.get("admin_ok"): return redirect(url_for("admin_charities"))
     charity = Charity.query.filter_by(slug=slug).first_or_404()
     flt = request.args.get("filter")
-    earmark = (request.args.get("earmark") or "").strip()
+    earmark_values = campaign_earmark_values(charity)
+    earmark = (request.args.get("earmark") or "").strip() if earmark_values else ""
 
     q = Entry.query.filter_by(charity_id=charity.id)
 
@@ -6608,16 +6631,6 @@ def admin_charity_entries(slug):
 
     entries = q.order_by(Entry.id.desc()).all()
 
-    # Build dropdown options from existing entries (only non-empty earmarks)
-    earmark_values = [
-        v for (v,) in db.session.query(Entry.earmark_arm)
-            .filter(Entry.charity_id == charity.id)
-            .filter(Entry.earmark_arm.isnot(None))
-            .filter(Entry.earmark_arm != "")
-            .distinct()
-            .order_by(Entry.earmark_arm.asc())
-            .all()
-    ]
 
     body = """
     <div class="row" style="justify-content:space-between">
@@ -6629,16 +6642,16 @@ def admin_charity_entries(slug):
     <p class="muted">Total: {{ entries|length }}</p>
 
     <p class="entry-toolbar">
-      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=request.args.get('earmark','')) }}">All</a>
-      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=request.args.get('earmark','')) }}">Unpaid</a>
-      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=request.args.get('earmark','')) }}">Paid</a>
+      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=earmark) }}">All</a>
+      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>
+      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a>
       {% if not charity.show_in_past %}<a class="btn" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}
 
       <a class="btn small"
          href="{{ url_for('admin_charity_entries_csv',
                           slug=charity.slug,
                           filter=request.args.get('filter',''),
-                          earmark=request.args.get('earmark','')) }}">
+                          earmark=earmark) }}">
         Download Entries
       </a>
 
@@ -6664,23 +6677,25 @@ def admin_charity_entries(slug):
       </p>
     </form>
 
-    <form method="get" class="entry-filter" action="{{ url_for('admin_charity_entries', slug=charity.slug) }}" style="margin:10px 0;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+    {% if earmark_values %}
+    <form method="get" class="entry-filter" action="{{ url_for('admin_charity_entries', slug=charity.slug) }}">
       <input type="hidden" name="filter" value="{{ request.args.get('filter','') }}">
       <label style="max-width:260px;">
         Earmark filter
         <select name="earmark">
-          <option value="" {% if not request.args.get('earmark') %}selected{% endif %}>All earmarks</option>
-          <option value="__none__" {% if request.args.get('earmark')=='__none__' %}selected{% endif %}>No earmark</option>
+          <option value="" {% if not earmark %}selected{% endif %}>All earmarks</option>
+          <option value="__none__" {% if earmark=='__none__' %}selected{% endif %}>No earmark</option>
           {% for opt in earmark_values %}
-            <option value="{{ opt }}" {% if request.args.get('earmark')==opt %}selected{% endif %}>{{ opt }}</option>
+            <option value="{{ opt }}" {% if earmark==opt %}selected{% endif %}>{{ opt }}</option>
           {% endfor %}
         </select>
       </label>
       <button class="pill" type="submit">Apply</button>
-      {% if request.args.get('earmark') %}
+      {% if earmark %}
         <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter=request.args.get('filter','')) }}">Clear</a>
       {% endif %}
     </form>
+    {% endif %}
 
     """ + ENTRY_OVERVIEW + """
     <form method="post" action="{{ url_for('admin_bulk_entries', slug=charity.slug, next=request.full_path) }}">
@@ -6691,11 +6706,13 @@ def admin_charity_entries(slug):
                 onclick="return confirm('Delete selected entries?')">Delete</button>
       </div>
 
-      <table class="records-table" role="table">
+      <p id="entry-table-hint" class="muted entry-table-hint">Swipe across the table to see all columns and actions.</p>
+      <div class="entry-table-scroll" tabindex="0" role="region" aria-label="Campaign entries" aria-describedby="entry-table-hint">
+      <table class="records-table entry-records-table" role="table">
         <thead role="rowgroup">
           <tr role="row">
-            <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"><span class="mobile-select-all">Select all entries</span></label></th>
-            <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Phone</th><th scope="col" role="columnheader">Earmark</th>
+            <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"></label></th>
+            <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Phone</th>{% if earmark_values %}<th scope="col" role="columnheader">Earmark</th>{% endif %}
 	    <th scope="col" role="columnheader">Number</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Paid</th><th scope="col" role="columnheader">Actions</th>
           </tr>
         </thead>
@@ -6707,7 +6724,7 @@ def admin_charity_entries(slug):
               <td role="cell" data-label="Name">{{ e.name }}</td>
               <td role="cell" data-label="Email">{{ e.email }}</td>
               <td role="cell" data-label="Phone">{{ e.phone }}</td>
-              <td class="muted" role="cell" data-label="Earmark">{{ e.earmark_arm or "" }}</td>
+              {% if earmark_values %}<td class="muted" role="cell" data-label="Earmark">{{ e.earmark_arm or "" }}</td>{% endif %}
               <td role="cell" data-label="Number"><strong>#{{ e.number }}</strong></td>           
               <td role="cell" data-label="Created">{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
               <td role="cell" data-label="Paid">
@@ -6735,6 +6752,7 @@ def admin_charity_entries(slug):
           {% endfor %}
         </tbody>
       </table>
+      </div>
     </form>
     """
     return render(
@@ -6744,6 +6762,7 @@ def admin_charity_entries(slug):
         area="admin",
         inventory=ticket_inventory(charity),
         earmark_values=earmark_values,
+        earmark=earmark,
         title=f"{charity.name} – Entries"
     )
 
@@ -7325,7 +7344,8 @@ def partner_entries(slug):
     status = (getattr(charity, "campaign_status", "live") or "live").strip()
 
     flt = request.args.get("filter")
-    earmark = (request.args.get("earmark") or "").strip()
+    earmark_values = campaign_earmark_values(charity)
+    earmark = (request.args.get("earmark") or "").strip() if earmark_values else ""
 
     q = Entry.query.filter_by(charity_id=charity.id)
 
@@ -7345,16 +7365,6 @@ def partner_entries(slug):
     entries = q.order_by(Entry.id.desc()).all()
     total_entries = Entry.query.filter_by(charity_id=charity.id).count()
 
-    # Build dropdown options from existing entries (only non-empty earmarks)
-    earmark_values = [
-        v for (v,) in db.session.query(Entry.earmark_arm)
-            .filter(Entry.charity_id == charity.id)
-            .filter(Entry.earmark_arm.isnot(None))
-            .filter(Entry.earmark_arm != "")
-            .distinct()
-            .order_by(Entry.earmark_arm.asc())
-            .all()
-    ]
     body = """
     <div class="row" style="justify-content:space-between">
       <h2>Entries — {{ charity.name }}</h2>
@@ -7378,31 +7388,33 @@ def partner_entries(slug):
     <p class="muted">Total: {{ entries|length }}</p>
     <p class="entry-toolbar">
       {% if not charity.show_in_past %}<a class="pill" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}
-      <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=request.args.get('earmark','')) }}">Download Entries</a>
+      <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=earmark) }}">Download Entries</a>
       <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a>
-      <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=request.args.get('earmark','')) }}">Unpaid</a>
-      <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=request.args.get('earmark','')) }}">Paid</a>
+      <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>
+      <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a>
 
       <a class="btn toolbar-logout" href="{{ url_for('partner_logout') }}">Log out</a>
     </p>
 
-    <form method="get" class="row entry-filter" style="gap:10px;align-items:flex-end;margin:10px 0 14px 0;">
+    {% if earmark_values %}
+    <form method="get" class="entry-filter" action="{{ url_for('partner_entries', slug=charity.slug) }}">
       <input type="hidden" name="filter" value="{{ request.args.get('filter','') }}">
       <label style="max-width:260px;">
         Earmark filter
         <select name="earmark">
-          <option value="" {% if not request.args.get('earmark') %}selected{% endif %}>All earmarks</option>
-          <option value="__none__" {% if request.args.get('earmark')=='__none__' %}selected{% endif %}>No earmark</option>
+          <option value="" {% if not earmark %}selected{% endif %}>All earmarks</option>
+          <option value="__none__" {% if earmark=='__none__' %}selected{% endif %}>No earmark</option>
           {% for opt in earmark_values %}
-            <option value="{{ opt }}" {% if request.args.get('earmark')==opt %}selected{% endif %}>{{ opt }}</option>
+            <option value="{{ opt }}" {% if earmark==opt %}selected{% endif %}>{{ opt }}</option>
           {% endfor %}
         </select>
       </label>
       <button class="pill" type="submit">Apply</button>
-      {% if request.args.get('earmark') %}
+      {% if earmark %}
         <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter=request.args.get('filter','')) }}">Clear</a>
       {% endif %}
     </form>
+    {% endif %}
 
     """ + ENTRY_OVERVIEW + """
     <form method="post" action="{{ url_for('partner_bulk_entries', slug=charity.slug, next=request.full_path) }}">
@@ -7413,10 +7425,12 @@ def partner_entries(slug):
                 onclick="return confirm('Delete selected entries?')">Delete</button>
       </div>
 
-      <table class="records-table" role="table">
+      <p id="entry-table-hint" class="muted entry-table-hint">Swipe across the table to see all columns and actions.</p>
+      <div class="entry-table-scroll" tabindex="0" role="region" aria-label="Campaign entries" aria-describedby="entry-table-hint">
+      <table class="records-table entry-records-table" role="table">
         <thead role="rowgroup"><tr role="row">
-          <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"><span class="mobile-select-all">Select all entries</span></label></th>
-          <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Phone</th><th scope="col" role="columnheader">Earmark</th>
+          <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"></label></th>
+          <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Phone</th>{% if earmark_values %}<th scope="col" role="columnheader">Earmark</th>{% endif %}
           <th scope="col" role="columnheader">No.</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Paid</th><th scope="col" role="columnheader">Actions</th>
         </tr></thead>
         <tbody role="rowgroup">
@@ -7427,7 +7441,7 @@ def partner_entries(slug):
             <td role="cell" data-label="Name">{{ e.name }}</td>
             <td role="cell" data-label="Email">{{ e.email }}</td>
             <td role="cell" data-label="Phone">{{ e.phone }}</td>
-            <td class="muted" role="cell" data-label="Earmark">{{ e.earmark_arm or "" }}</td>
+            {% if earmark_values %}<td class="muted" role="cell" data-label="Earmark">{{ e.earmark_arm or "" }}</td>{% endif %}
             <td role="cell" data-label="Number"><strong>#{{ e.number }}</strong></td>
             <td role="cell" data-label="Created">{{ e.created_at.strftime("%Y-%m-%d %H:%M") if e.created_at else "" }}</td>
             <td role="cell" data-label="Paid">{{ "Yes" if e.entries_paid else "No" }}</td>
@@ -7459,6 +7473,7 @@ def partner_entries(slug):
         {% endfor %}
         </tbody>
       </table>
+      </div>
     </form>
     """
     return render(
@@ -7471,6 +7486,7 @@ def partner_entries(slug):
         status=status,
         total_entries=total_entries,
         earmark_values=earmark_values,
+        earmark=earmark,
         title=f"{charity.name} – Entries"
     )
 
@@ -7866,7 +7882,7 @@ def contact():
 
 def contact_form_page(body, title, **context):
     token = session.setdefault("contact_token", uuid4().hex)
-    values = {key: "" for key in ("first_name", "last_name", "email", "message")}
+    values = {key: "" for key in ("first_name", "last_name", "email", "phone", "message")}
     error = None
     status = 200
     if request.method == "POST":
@@ -7877,8 +7893,10 @@ def contact_form_page(body, title, **context):
             abort(400)
         email = values["email"]
         limits = {"first_name": 100, "last_name": 100, "email": 254, "message": 4000}
-        if any(not value or len(value) > limits[key] for key, value in values.items()) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        if any(not values[key] or len(values[key]) > limit for key, limit in limits.items()) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
             error, status = "Check your name, email address and message.", 400
+        elif len(values["phone"]) > 40 or (values["phone"] and not values["phone"].isprintable()):
+            error, status = "Check your phone number or leave it blank.", 400
         elif datetime.utcnow().timestamp() - session.get("contact_sent_at", 0) < 60:
             error, status = "Please wait a minute before sending another message.", 429
         else:
@@ -7913,6 +7931,7 @@ def contact_form_page(body, title, **context):
       <label>First name<input name="first_name" value="{{ values.first_name }}" maxlength="100" autocomplete="given-name" required></label>
       <label>Last name<input name="last_name" value="{{ values.last_name }}" maxlength="100" autocomplete="family-name" required></label>
       <label>Email address<input type="email" name="email" value="{{ values.email }}" maxlength="254" autocomplete="email" required></label>
+      <label>Phone number (optional)<input type="tel" name="phone" value="{{ values.phone }}" maxlength="40" autocomplete="tel"></label>
         </div>
       <label>Message<textarea name="message" rows="8" maxlength="4000" required>{{ values.message }}</textarea></label>
       </div>
@@ -7929,12 +7948,13 @@ def send_contact_message(values, token):
     if not api_key or not sender:
         app.logger.warning("Contact email settings missing (API key present: %s, sender present: %s)", bool(api_key), bool(sender))
         raise ValueError("Contact email delivery is not configured")
+    phone_line = f"Phone: {values['phone']}\n" if values.get("phone") else ""
     payload = {
         "from": sender,
         "to": [CONTACT_EMAIL],
         "reply_to": values["email"],
         "subject": "Get My Number website enquiry",
-        "text": f"From: {values['first_name']} {values['last_name']} <{values['email']}>\n\n{values['message']}",
+        "text": f"From: {values['first_name']} {values['last_name']} <{values['email']}>\n{phone_line}\n{values['message']}",
     }
     mail_request = Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
                            headers={"Authorization": f"Bearer {api_key}",
