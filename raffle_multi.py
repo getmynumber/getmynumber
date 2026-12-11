@@ -659,7 +659,7 @@ LAYOUT = """
     pointer-events:none;
   }
   .cause-img{
-    grid-area:1 / 1;
+    grid-area:1 / 1 / 3 / 2;
     align-self:center;
     width:42px;height:42px;
     border-radius:14px;
@@ -670,8 +670,8 @@ LAYOUT = """
   }
   .cause-img img{width:100%;height:100%;object-fit:cover;display:block}
   .cause-name,.cause-prizes{grid-column:2;overflow-wrap:anywhere}
-  .cause-name{grid-row:1;align-self:center;font-weight:900;font-size:15px;line-height:1.2}
-  .cause-prizes{grid-row:2;font-size:13px;line-height:1.3;padding-top:1px}
+  .cause-name{grid-row:1;align-self:end;font-weight:900;font-size:15px;line-height:1.2}
+  .cause-prizes{grid-row:2;align-self:start;font-size:13px;line-height:1.3;padding-top:3px}
   .cause-poster,.cause-about,.tile-progress,.tile-cta{grid-column:1 / -1;min-width:0}
   .cause-poster{grid-row:3;margin-top:12px;border-radius:12px;overflow:hidden}
   .cause-poster img{width:100%;height:110px;object-fit:contain;display:block;background:#fff}
