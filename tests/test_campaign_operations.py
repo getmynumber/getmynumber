@@ -320,6 +320,46 @@ class CampaignOperationsTest(unittest.TestCase):
             db.session.commit()
         self.assertIn(b'<strong class="campaign-status-chip" role="status">Sold out</strong>', self.client.get(path).data)
 
+    def test_manual_sold_out_fills_progress_without_altering_inventory(self):
+        with self.client.session_transaction() as session:
+            session["admin_ok"] = True
+        path = "/operations-test"
+        response = self.client.post("/admin/charity/operations-test/status", data={"status": "sold_out"})
+        self.assertEqual(response.status_code, 302)
+        homepage = self.client.get("/").data
+        self.assertIn(b'<button class="btn" type="button" disabled>Sold Out</button>', homepage)
+        self.assertIn(b'class="progress-fill" style="width: 100%;"', homepage)
+        self.assertNotIn(b'href="/operations-test">View campaign</a>', homepage)
+
+        campaign = self.client.get(path).data
+        self.assertIn(b'<i style="width:100%"></i>', campaign)
+        self.assertIn(b'1 / 10 (10%)', campaign)
+        self.assertLess(campaign.index(b'class="campaign-soldout-status"'), campaign.index(b'class="campaign-name"'))
+
+    def test_archive_lists_only_past_campaigns_and_reuses_contact_form(self):
+        with app.app_context():
+            campaign = db.session.get(Charity, self.campaign_id)
+            campaign.show_in_past = True
+            campaign.tile_about = "Saved archive description"
+            db.session.commit()
+        page = self.client.get("/past-campaigns")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"GetMyNumber Past Campaigns", page.data)
+        self.assertIn(b"Saved archive description", page.data)
+        self.assertIn(b'href="/operations-test">View Past Campaign</a>', page.data)
+        self.assertNotIn(b'href="/operations-other">View Past Campaign</a>', page.data)
+        self.assertIn(b'href="#contact-us">contact us</a>', page.data)
+        self.assertIn(b'id="contact-us"', page.data)
+        with self.client.session_transaction() as session:
+            token = session["contact_token"]
+        form = dict(token=token, first_name="Test", last_name="User",
+                    email="test@example.com", message="Campaign enquiry")
+        with patch("raffle_multi.send_contact_message") as send:
+            response = self.client.post("/past-campaigns", data=form)
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response.location.endswith("/past-campaigns#contact-us"))
+            send.assert_called_once()
+
     def test_contact_validates_and_calls_mail_provider_once(self):
         self.assertIn(b"Contact Us", self.client.get("/contact").data)
         with self.client.session_transaction() as session:
@@ -364,6 +404,8 @@ class CampaignOperationsTest(unittest.TestCase):
         homepage = self.client.get("/").data
         self.assertIn(b"Past Campaigns", homepage)
         self.assertIn(b'id="past-tiles"', homepage)
+        self.assertIn(b'href="/past-campaigns">View Past Campaigns</a>', homepage)
+        self.assertIn(b'<button class="btn" type="button" disabled>Ended</button>', homepage)
         self.assertIn(b"Original homepage description", homepage)
         self.assertNotIn(b"Existing campaign description", homepage)
         with app.app_context():
