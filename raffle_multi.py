@@ -102,6 +102,8 @@ def _same_site_referer_ok() -> bool:
 @app.before_request
 def block_hotlinking():
     path = (request.path or "").lower()
+    if path in ("/gmn-icon.png", "/favicon.ico", "/site-logo.png"):
+        return  # Public brand assets are also fetched by search and link previews.
 
     # Only apply to likely "asset" paths
     is_asset = (
@@ -371,13 +373,21 @@ LAYOUT = """
 <title>{{ title or "Get My Number" }}</title>
 <link rel="icon" type="image/png" sizes="128x128" href="{{ url_for('favicon_png') }}">
 <link rel="apple-touch-icon" sizes="128x128" href="{{ url_for('favicon_png') }}">
-{% if SITE_LOGO_DATA_URI %}
-  <meta property="og:image" content="{{ url_for('site_logo_png', _external=True) }}">
-  <meta name="twitter:image" content="{{ url_for('site_logo_png', _external=True) }}">
-  <link rel="manifest" href="/site.webmanifest">
-
-  <meta property="og:type" content="website">
-  <meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="{{ url_for('favicon_png', _external=True) }}">
+<meta name="twitter:image" content="{{ url_for('favicon_png', _external=True) }}">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+{% if request.endpoint == "home" and request.host in ("getmynumber.co.uk", "www.getmynumber.co.uk") %}
+  <link rel="canonical" href="https://getmynumber.co.uk/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "GetMyNumber",
+    "url": "https://getmynumber.co.uk/",
+    "logo": "https://getmynumber.co.uk/gmn-icon.png"
+  }
+  </script>
 {% endif %}
 <meta name="color-scheme" content="light dark">
 <style>
@@ -1836,6 +1846,8 @@ LAYOUT = """
            <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
          <div class="nav-links">
+           <a href="{{ url_for('contact') }}">Contact Us</a>
+           <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
            <a href="{{ url_for('admin_charities') }}">Admin</a>
            <a href="{{ url_for('partner_login') }}">Partner</a>
            <details class="nav-menu">
@@ -1843,6 +1855,8 @@ LAYOUT = """
              <div>
                <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
                <a href="{{ url_for('contact') }}">Contact Us</a>
+               <a href="{{ url_for('admin_charities') }}">Admin Log In</a>
+               <a href="{{ url_for('partner_login') }}">Partner Log In</a>
              </div>
            </details>
          </div>
@@ -2768,10 +2782,7 @@ def privacy():
 
 @app.route("/site-logo.png")
 def site_logo_png():
-    path = os.path.join(BASE_DIR, "site-logo.png")
-    if not os.path.exists(path):
-        return "", 404
-    return send_file(path, mimetype="image/png")
+    return redirect(url_for("favicon_png"), code=301)
 
 @app.route("/gmn-icon.png")
 def favicon_png():

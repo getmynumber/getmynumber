@@ -391,11 +391,17 @@ class CampaignOperationsTest(unittest.TestCase):
 
     def test_homepage_uses_the_gmn_favicon(self):
         self.assertIn(b'rel="icon" type="image/png" sizes="128x128" href="/gmn-icon.png"', self.client.get("/").data)
-        with self.client.get("/gmn-icon.png") as icon:
+        live_homepage = self.client.get("/", base_url="https://getmynumber.co.uk").data
+        self.assertIn(b'"logo": "https://getmynumber.co.uk/gmn-icon.png"', live_homepage)
+        self.assertIn(b'property="og:image" content="https://getmynumber.co.uk/gmn-icon.png"', live_homepage)
+        with self.client.get("/gmn-icon.png", headers={"Referer": "https://www.google.com/"}) as icon:
             self.assertEqual(icon.status_code, 200)
             self.assertEqual(icon.mimetype, "image/png")
             self.assertTrue(icon.data.startswith(bytes.fromhex("89504e470d0a1a0a")))
         self.assertEqual(self.client.get("/favicon.ico").location, "/gmn-icon.png")
+        legacy = self.client.get("/site-logo.png")
+        self.assertEqual(legacy.status_code, 301)
+        self.assertEqual(legacy.location, "/gmn-icon.png")
 
     def test_contact_validates_and_calls_mail_provider_once(self):
         page = self.client.get("/contact").data
@@ -426,7 +432,7 @@ class CampaignOperationsTest(unittest.TestCase):
         self.assertIn(b'id="how-it-works"', homepage)
         self.assertIn(b'href="/#how-it-works">How It Works</a>', homepage)
         campaign = self.client.get("/operations-test").data
-        self.assertEqual(campaign.count(b'href="/#how-it-works">How It Works</a>'), 2)
+        self.assertEqual(campaign.count(b'href="/#how-it-works">How It Works</a>'), 3)
 
     def test_campaign_terms_and_past_section(self):
         with app.app_context():
