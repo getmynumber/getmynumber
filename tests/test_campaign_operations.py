@@ -360,6 +360,14 @@ class CampaignOperationsTest(unittest.TestCase):
             self.assertTrue(response.location.endswith("/past-campaigns#contact-us"))
             send.assert_called_once()
 
+    def test_homepage_uses_the_gmn_favicon(self):
+        self.assertIn(b'rel="icon" type="image/png" sizes="128x128" href="/gmn-icon.png"', self.client.get("/").data)
+        with self.client.get("/gmn-icon.png") as icon:
+            self.assertEqual(icon.status_code, 200)
+            self.assertEqual(icon.mimetype, "image/png")
+            self.assertTrue(icon.data.startswith(bytes.fromhex("89504e470d0a1a0a")))
+        self.assertEqual(self.client.get("/favicon.ico").location, "/gmn-icon.png")
+
     def test_contact_validates_and_calls_mail_provider_once(self):
         self.assertIn(b"Contact Us", self.client.get("/contact").data)
         with self.client.session_transaction() as session:
@@ -405,6 +413,8 @@ class CampaignOperationsTest(unittest.TestCase):
         self.assertIn(b"Past Campaigns", homepage)
         self.assertIn(b'id="past-tiles"', homepage)
         self.assertIn(b'href="/past-campaigns">View Past Campaigns</a>', homepage)
+        self.assertIn(b'class="tiles-grid" id="past-tiles"', homepage)
+        self.assertNotIn(b'id="past-previous"', homepage)
         self.assertIn(b'<button class="btn" type="button" disabled>Ended</button>', homepage)
         self.assertIn(b"Original homepage description", homepage)
         self.assertNotIn(b"Existing campaign description", homepage)
