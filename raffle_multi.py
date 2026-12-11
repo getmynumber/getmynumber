@@ -1791,6 +1791,12 @@ LAYOUT = """
   }
  </style>
    <script>
+     document.addEventListener("click", event => {
+       if (event.target instanceof Element && event.target.closest(".nav")) return;
+       document.querySelectorAll(".nav .nav-menu[open]").forEach(menu => {
+         menu.open = false;
+       });
+     }, true);
      document.addEventListener("submit", function(event) {
        const form = event.target;
        if (event.defaultPrevented || form.target === "_blank" || form.method !== "post") return;
