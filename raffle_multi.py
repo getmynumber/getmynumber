@@ -1188,19 +1188,12 @@ LAYOUT = """
     margin-top:18px;
     display:grid;
     gap:14px;
-  }
-
-  @media (min-width:720px){
-  .steps-grid{
     grid-template-columns:repeat(2,minmax(0,1fr));
   }
-  }
 
- @media (min-width:1040px){
-  .steps-grid{
-    grid-template-columns:repeat(4,minmax(0,1fr));
+  @media (min-width:1040px){
+    .steps-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
- }
 
  .step-card{
    background:var(--card);
@@ -1241,7 +1234,7 @@ LAYOUT = """
  }
 
  .step-title{
-   font-size:14px;
+   font-size:15px;
    font-weight:600;
    color:var(--text);
  }
@@ -1251,6 +1244,16 @@ LAYOUT = """
    color:var(--muted);
    line-height:1.5;
    text-align:left;
+ }
+
+ @media (max-width:640px){
+   .steps-grid{gap:8px}
+   .step-card{padding:8px;overflow-wrap:anywhere}
+   .step-header{gap:5px}
+   .step-icon{width:28px;height:28px;font-size:16px}
+   .step-label{font-size:9px}
+   .step-title{font-size:11px}
+   .step-body{font-size:9px}
  }
 
  .step-header strong,
@@ -7326,7 +7329,7 @@ def partner_login():
     <h2>Partner Login</h2>
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit>
-      <label>Campaign name <input type="text" name="slug" placeholder="thekehilla" required></label>
+      <label>Campaign name <input type="text" name="slug" required></label>
       <label>Username <input type="text" name="username" required></label>
       <label>Password <input type="password" name="password" required></label>
       <div style="margin-top:8px"><button class="btn">Log in</button></div>
