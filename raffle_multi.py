@@ -791,14 +791,23 @@ LAYOUT = """
     font-size:12px;
   }
 
-  .ribbon{
-    padding:6px 10px;
-    font-size:12px;
-    font-weight:800;
-    border-radius:999px;
-    background:rgba(18,49,61,0.92);
-    color:#fff;
-    border:1px solid rgba(255,255,255,0.15);
+  .fixed-ticket-price{
+    color:#0c615a;
+    font-size:13px;
+    font-weight:600;
+    line-height:1.35;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+  .fixed-ticket-price strong{font-weight:800}
+  .tile-cta .fixed-ticket-price{margin:0 0 6px}
+  .fixed-ticket-price--hero{
+    margin:8px auto 0;
+    font-size:clamp(16px,2.5vw,20px);
+  }
+  .fixed-ticket-price--entry{margin:14px 0 0}
+  @media(max-width:640px){
+    .tile-cta .fixed-ticket-price{font-size:11px}
   }
 
 @media (max-width:600px){
@@ -2426,6 +2435,12 @@ def campaign_description(charity, *, homepage=False):
     return ""
 
 
+def fixed_ticket_price_label(charity):
+    if not charity.fixed_price_enabled or (charity.fixed_ticket_price_pence or 0) < 100:
+        return None
+    return "£" + format_pounds(charity.fixed_ticket_price_pence).removesuffix(".00")
+
+
 def campaign_tiles(charities):
     for charity in charities:
         total = int(charity.max_number or 0)
@@ -2445,6 +2460,7 @@ def campaign_tiles(charities):
             "poster": charity.poster_data,
             "about": campaign_description(charity, homepage=True),
             "prizes": _parse_prizes(charity.prizes_json or ""),
+            "fixed_ticket_price": fixed_ticket_price_label(charity),
             "pct": 100 if status == "sold_out" else round((total - remaining) * 100 / total) if total > 0 else 0,
             "status": status,
         }
@@ -2485,6 +2501,9 @@ CAMPAIGN_TILE = """
         </div>
 
         <div class="tile-cta">
+          {% if t.fixed_ticket_price %}
+            <p class="fixed-ticket-price"><strong>{{ t.fixed_ticket_price }}</strong> per ticket · Fixed price</p>
+          {% endif %}
           {% if archive %}
             <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">View Past Campaign</a>
           {% elif t.status == "live" %}
@@ -2939,11 +2958,6 @@ def charity_page(slug):
 
     <div class="hero" style="text-align:center; position:relative;">
       <div class="campaign-hero-actions">
-        {% if charity.fixed_price_enabled %}
-          <div class="ribbon">
-            FIXED PRICE · £{{ charity.fixed_ticket_price_pence|pounds }}
-          </div>
-        {% endif %}
         <a class="pill campaign-help-link" href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
       </div>
       {% if status == "coming_soon" %}
@@ -2961,6 +2975,10 @@ def charity_page(slug):
       {% endif %}
 
       {{ campaign_identity }}
+
+      {% if fixed_ticket_price %}
+        <p class="fixed-ticket-price fixed-ticket-price--hero"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
+      {% endif %}
 
       {% if poster_data %}
         <img src="{{ poster_data }}" alt="{{ charity.name }} campaign poster"
@@ -3059,6 +3077,9 @@ def charity_page(slug):
             <a href="{{ url_for('privacy') }}" target="_blank">Privacy Policy</a>.
           </div> 
 
+          {% if fixed_ticket_price %}
+            <p class="fixed-ticket-price fixed-ticket-price--entry"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
+          {% endif %}
           <button class="btn big" type="submit"
                   style="margin-top:14px; width:100%; max-width:420px; display:block; margin-left:auto; margin-right:auto;"
                   {% if is_blocked %}disabled{% endif %}>
@@ -3184,6 +3205,7 @@ def charity_page(slug):
         total=total,
         remaining=remaining,
         remaining_banner=remaining_banner,
+        fixed_ticket_price=fixed_ticket_price_label(charity),
         taken=taken,
         pct=pct,
         progress_pct=progress_pct,
