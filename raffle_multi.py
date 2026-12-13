@@ -791,7 +791,8 @@ LAYOUT = """
     font-size:12px;
   }
 
-  .fixed-ticket-price{
+  .fixed-ticket-price,
+  .hero .fixed-ticket-price{
     color:#0c615a;
     font-size:13px;
     font-weight:600;
@@ -801,11 +802,11 @@ LAYOUT = """
   }
   .fixed-ticket-price strong{font-weight:800}
   .tile-cta .fixed-ticket-price{margin:0 0 6px}
-  .fixed-ticket-price--hero{
+  .hero .fixed-ticket-price--hero{
     margin:8px auto 0;
     font-size:clamp(16px,2.5vw,20px);
   }
-  .fixed-ticket-price--entry{margin:14px 0 0}
+  .hero .fixed-ticket-price--entry{margin:14px 0 0}
   @media(max-width:640px){
     .tile-cta .fixed-ticket-price{font-size:11px}
   }
