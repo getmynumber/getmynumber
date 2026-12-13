@@ -2365,7 +2365,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          We’ll show you the fixed ticket price or the temporary hold we’ll place on your card for the maximum ticket value. If the campaign offers free postal entry, you’ll also see how to enter by post.
+          We’ll show you the fixed ticket price or the temporary hold we’ll place on your card for the maximum ticket value. Some campaigns offer free postal entries. This is explained further at this stage.
         </div>
       </div>
 
@@ -2378,8 +2378,8 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          <strong>Fixed price:</strong> Stripe charges the ticket price you saw, then takes you back to your confirmation.<br>
-          <strong>Card hold:</strong> Stripe temporarily reserves the amount shown. It may appear as pending in your banking app.
+          In a <strong>variable-price campaign</strong>, Stripe temporarily holds the amount shown, which is equivalent to the maximum ticket number you could receive.<br>
+          In a <strong>fixed-price campaign</strong>, Stripe charges you the fixed price set by the campaign.
         </div>
       </div>
 
@@ -2392,7 +2392,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Press <strong>Get My Number</strong> to reveal your randomly assigned number. In a match-your-number campaign, number 27 means a £27 donation. Check the instructions.
+          Press <strong>Get My Number</strong> to reveal your randomly assigned number. In a match-your-number campaign, number 27 means a £27 donation.
         </div>
       </div>
 
