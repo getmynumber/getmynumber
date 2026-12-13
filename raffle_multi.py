@@ -2325,7 +2325,7 @@ HOW_IT_WORKS = """
     <div class="hero" style="text-align:center;align-items:center;">
       <{{ heading_tag }} class="section-title" id="how-it-works" tabindex="-1">How Get My Number Works</{{ heading_tag }}>
       <p class="muted section-subtitle">
-        Some campaigns have a fixed ticket price. Others place a temporary hold on your card before revealing your ticket number.
+        Choose a charity campaign and follow the steps below. Each campaign tells you upfront whether you’ll pay a fixed ticket price or use a temporary card hold to get a number.
       </p>
     </div>
 
@@ -2339,7 +2339,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Choose your charity and enter your name, email and phone number.
+          Open the campaign you want to support and enter your name, email address and phone number.
         </div>
       </div>
 
@@ -2352,8 +2352,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Some campaigns include a multiple-choice question before you proceed.
-          When enabled, you will be required to answer the question correctly before continuing.
+          Some campaigns ask one or more multiple-choice questions. If you’re asked, answer them correctly to continue.
         </div>
       </div>
 
@@ -2366,7 +2365,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Check the payment details for your campaign. If this campaign offers free postal entry, you’ll find the instructions before checkout.
+          Before you go to Stripe, we’ll show the fixed ticket price or the amount that will be held on your card. If the campaign offers free postal entry, you’ll also see how to enter by post.
         </div>
       </div>
 
@@ -2379,7 +2378,8 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          For a fixed-price campaign, pay the stated ticket price. For a card-hold campaign, Stripe temporarily reserves an amount on your card.
+          <strong>Fixed price:</strong> Stripe charges the ticket price you saw, then takes you back to your confirmation.<br>
+          <strong>Card hold:</strong> Stripe temporarily reserves the amount shown. It may appear as pending in your banking app.
         </div>
       </div>
 
@@ -2388,11 +2388,11 @@ HOW_IT_WORKS = """
           <div class="step-icon">✅</div>
           <div>
             <div class="step-label">Step 5</div>
-            <div class="step-title">Reveal your number and confirm</div>
+            <div class="step-title">Get your number if you used a card hold</div>
           </div>
         </div>
         <div class="step-body">
-          If your campaign uses a card hold, return to reveal your ticket number and follow the campaign’s instructions to confirm your donation.
+          Back on Get My Number, press <strong>Get My Number</strong> to reveal your randomly assigned number. In a match-your-number campaign, number 27 means a £27 donation. Check the instructions: you may need to confirm the donation, or it may be charged when you reveal your number. Some campaigns let you choose how much to donate.
         </div>
       </div>
 
@@ -2405,7 +2405,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          After you complete your entry, you’ll see a confirmation. If a card hold was used, your bank releases any unused amount.
+          You’ll see a confirmation when your entry is complete. If £100 was held and your donation was £27, the remaining £73 is released. Your bank may take time to update the pending amount.
         </div>
       </div>
     </div>
