@@ -2365,7 +2365,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Before you go to Stripe, we’ll show the fixed ticket price or the amount that will be held on your card. If the campaign offers free postal entry, you’ll also see how to enter by post.
+          We’ll show you the fixed ticket price or the temporary hold we’ll place on your card for the maximum ticket value. If the campaign offers free postal entry, you’ll also see how to enter by post.
         </div>
       </div>
 
@@ -2392,7 +2392,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Back on Get My Number, press <strong>Get My Number</strong> to reveal your randomly assigned number. In a match-your-number campaign, number 27 means a £27 donation. Check the instructions: you may need to confirm the donation, or it may be charged when you reveal your number. Some campaigns let you choose how much to donate.
+          Press <strong>Get My Number</strong> to reveal your randomly assigned number. In a match-your-number campaign, number 27 means a £27 donation. Check the instructions.
         </div>
       </div>
 
