@@ -317,6 +317,7 @@ class Entry(db.Model):
     hold_amount_pence = db.Column(db.Integer, nullable=True)  # authorised hold amount for this entry
     payment_ref = db.Column(db.Integer, nullable=True)
     ticket_order_token = db.Column(db.String(32), db.ForeignKey("ticket_order.token"), index=True)
+    number_display_pending = db.Column(db.Boolean, nullable=False, default=False)
     donation_amount_pence = db.Column(db.Integer)
     auto_capture_intent = db.Column(db.String(255))
     receipt_url = db.Column(db.String(500), nullable=True)
@@ -3973,6 +3974,7 @@ def reserve_fixed_checkout(charity, pending, token, account, amount):
             name=pending["name"], email=pending["email"], phone=pending.get("phone"),
             earmark_arm=pending.get("earmark_arm"), stripe_account_id=account,
             payment_intent_id=f"pending:{token}",
+            number_display_pending=True,
         )
         reservation = FixedCheckout(token=token, entry=entry, amount_pence=amount,
                                     stripe_account_id=account)
@@ -4132,6 +4134,7 @@ def reserve_ticket_order(charity, pending, account):
             for offset, number in enumerate(numbers):
                 db.session.add(Entry(
                     charity_id=charity.id, ticket_order_token=token, number=number,
+                    number_display_pending=True,
                     payment_ref=first_ref + offset, name=pending["name"],
                     email=pending["email"], phone=pending.get("phone"),
                     earmark_arm=pending.get("earmark_arm"), stripe_account_id=account,
@@ -4334,6 +4337,19 @@ def ticket_order_reveal(slug):
     if order.state not in ("authorised", "paid"):
         return jsonify(error="These tickets are no longer reserved."), 409
     numbers = json.loads(order.numbers_json)
+    if "shown" in request.form:
+        number = request.form.get("shown", type=int)
+        if flow.get("multi_reveal_started") != order.token or number not in numbers:
+            abort(403)
+        pending_entries = Entry.query.filter_by(ticket_order_token=order.token, number_display_pending=True)
+        pending_entries.filter_by(number=number).update(
+            {"number_display_pending": False}, synchronize_session=False,
+        )
+        if pending_entries.first() is None:
+            flow["multi_numbers_revealed"] = order.token
+        db.session.commit()
+        return ("", 204)
+
     amount = sum(numbers) * 100
     if order.mode == "auto" and order.state != "paid":
         try:
@@ -4342,7 +4358,7 @@ def ticket_order_reveal(slug):
             complete = False
         if not complete:
             return jsonify(error="We couldn’t verify your payment yet. Please retry."), 503
-    flow["multi_numbers_revealed"] = order.token
+    flow["multi_reveal_started"] = order.token
     return jsonify(numbers=numbers, total=amount // 100)
 
 
@@ -4426,22 +4442,31 @@ def ticket_order_finish(slug):
       const button = document.getElementById('multi-reveal');
       const status = document.getElementById('multi-reveal-status');
       const numbers = document.getElementById('multi-numbers');
+      const endpoint = {{ checkout_url('ticket_order_reveal', slug=slug)|tojson }};
+      const headers = {'X-Reveal-Token': {{ token|tojson }}};
+      let acknowledged = 0;
       button.addEventListener('click', async () => {
         button.disabled = true;
         status.textContent = 'Getting your numbers…';
         try {
-          const response = await fetch({{ checkout_url('ticket_order_reveal', slug=slug)|tojson }}, {
-            method: 'POST', headers: {'X-Reveal-Token': {{ token|tojson }}}
-          });
+          const response = await fetch(endpoint, {method: 'POST', headers});
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || 'Couldn’t reveal your numbers.');
-          for (const [index, number] of result.numbers.entries()) {
-            if (index) await new Promise(resolve => setTimeout(resolve, 3000));
-            const chip = document.createElement('li');
-            chip.className = 'pill';
-            chip.textContent = number;
-            numbers.appendChild(chip);
-            status.textContent = 'Ticket ' + (index + 1) + ' of ' + result.numbers.length + ': ' + number;
+          for (let index = acknowledged; index < result.numbers.length; index++) {
+            const number = result.numbers[index];
+            if (numbers.children.length === index) {
+              if (index) await new Promise(resolve => setTimeout(resolve, 3000));
+              const chip = document.createElement('li');
+              chip.className = 'pill';
+              chip.textContent = number;
+              numbers.appendChild(chip);
+              status.textContent = 'Ticket ' + (index + 1) + ' of ' + result.numbers.length + ': ' + number;
+            }
+            const acknowledgement = await fetch(endpoint, {
+              method: 'POST', headers, body: new URLSearchParams({shown: number}), keepalive: true
+            });
+            if (!acknowledgement.ok) throw new Error('Your number is shown. Press Get My Numbers to retry the update.');
+            acknowledged++;
           }
           const total = document.getElementById('multi-total');
           const amount = document.getElementById('multi-amount');
@@ -4674,9 +4699,9 @@ def hold_success(slug):
                     or pending.get("slug") != charity.slug):
                 abort(403)
             flow["reveal_entry_id"] = existing.id
-        if existing.paid and existing.auto_capture_intent:
+        if existing.paid and existing.auto_capture_intent and not existing.number_display_pending:
             return redirect(checkout_url("automatic_confirmation", entry_id=existing.id))
-        if existing.paid:
+        if existing.paid and not existing.auto_capture_intent:
             flash("This entry has already been confirmed.")
             return redirect(url_for("charity_page", slug=charity.slug))
         entry = existing
@@ -4722,6 +4747,7 @@ def hold_success(slug):
                 earmark_arm=(pending.get("earmark_arm") or None),
                 payment_intent_id=payment_intent["id"],
                 auto_capture_intent=payment_intent["id"] if pending.get("hold_auto_capture") else None,
+                number_display_pending=True,
                 hold_amount_pence=int(payment_intent["amount"] or 0),
                 stripe_account_id=acct,
             )
@@ -5040,6 +5066,18 @@ def hold_success(slug):
        return;
      }
 
+     async function acknowledgeShownNumber() {
+       const endpoint = {{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }};
+       const options = {method: "POST", keepalive: true, headers: {"X-Reveal-Token": {{ reveal_token|tojson }}}};
+       for (let attempt = 0; attempt < 3; attempt++) {
+         try {
+           const response = await fetch(endpoint, options);
+           if (response.ok || response.status === 403 || response.status === 404) return;
+         } catch {}
+         await new Promise(resolve => setTimeout(resolve, 1000));
+       }
+     }
+
      let revealLocked = false;
 
      btn.addEventListener("click", async () => {
@@ -5137,6 +5175,7 @@ def hold_success(slug):
            }
 
            if (result) result.style.display = "block";
+           acknowledgeShownNumber();
 
            const confirmCard = document.getElementById("confirm-card");
            if (confirmCard) confirmCard.style.display = "block";
@@ -5157,7 +5196,7 @@ def hold_success(slug):
         body,
         charity=charity,
         entry=entry,
-        reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex) if entry.auto_capture_intent else None,
+        reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex),
         name=name,
         ticks_block=ticks_block,
         step_current=step_current,
@@ -5197,6 +5236,7 @@ def success(slug):
         flash("Payment is not yet confirmed.", "confirmation_help")
         return redirect(url_for("charity_page", slug=charity.slug))
     flow["confirmed_fixed_checkout"] = token
+    flow["single_reveal_started"] = entry.id
 
     receipt_url = payment_receipt_url(payment_intent, acct)
 
@@ -5225,6 +5265,16 @@ def success(slug):
       <p class="muted" style="margin-top:10px;line-height:1.5;">
         Your payment has been received and your entry is confirmed.
       </p>
+      <p>Your ticket number: <strong>{{ entry.number }}</strong></p>
+      {% if entry.number_display_pending %}
+      <script>
+      window.addEventListener("DOMContentLoaded", () => {
+        fetch({{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }}, {
+          method:"POST", keepalive:true, headers:{"X-Reveal-Token":{{ reveal_token|tojson }}}
+        }).catch(() => {});
+      });
+      </script>
+      {% endif %}
 
       <div class="card secondary" style="margin-top:14px;">
         <div style="font-size:14px;">
@@ -5253,6 +5303,7 @@ def success(slug):
         entry=entry,
         receipt_url=receipt_url,
         paid_gbp=paid_gbp,
+        reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex),
         ticks_block_final=ticks_block_final,
         step_current=step_current,
         step_total=step_total,
@@ -5286,12 +5337,30 @@ def api_reveal_number(entry_id):
             )
             return jsonify(ok=False, error="The charge could not be verified. Try again or contact us."), 503
 
+    flow["single_reveal_started"] = entry_id
     return jsonify({
         "ok": True,
         "ticket_number": int(e.number),
         "ticket_value": int(e.number),
         "hold_amount": int((e.hold_amount_pence or HOLD_AMOUNT_PENCE) // 100),
     })
+
+@app.post("/api/reveal-number/<int:entry_id>/shown")
+def acknowledge_revealed_number(entry_id):
+    flow = checkout_state()
+    token = flow.get(f"auto_reveal_{entry_id}", "")
+    supplied = request.headers.get("X-Reveal-Token", "")
+    if (flow.get("single_reveal_started") != entry_id or not token
+            or not compare_digest(supplied.encode(), token.encode())):
+        abort(403)
+    entry = db.session.get(Entry, entry_id)
+    if not entry:
+        abort(404)
+    if entry.number_display_pending:
+        entry.number_display_pending = False
+        db.session.commit()
+    return ("", 204)
+
 
 def record_automatic_capture(entry, payment):
     amount = entry.number * 100
@@ -7034,10 +7103,15 @@ ENTRY_OVERVIEW = """
 """
 
 
-def ticket_inventory(charity):
-    rows = db.session.query(Entry.number, Entry.paid).filter(
-        Entry.charity_id == charity.id
-    ).all()
+def ticket_inventory(charity, *, show_only_revealed=False):
+    query = db.session.query(Entry.number, Entry.paid).filter(Entry.charity_id == charity.id)
+    if show_only_revealed:
+        query = query.filter(
+            Entry.number_display_pending.is_(False),
+            db.or_(Entry.ticket_order_token.is_not(None), Entry.payment_intent_id.is_(None),
+                   ~Entry.payment_intent_id.startswith("pending:")),
+        )
+    rows = query.all()
     taken = {row.number for row in rows if 1 <= row.number <= charity.max_number}
     return dict(taken=sorted(taken), sold=sum(bool(row.paid) for row in rows), total=charity.max_number,
                 available=[n for n in range(1, charity.max_number + 1) if n not in taken])
@@ -7068,7 +7142,7 @@ def inventory_csv(area, slug):
 def dashboard_status(area, slug):
     charity = entries_campaign(area, slug, dashboard=True)
     deadline = campaign_draw_deadline(charity)
-    inventory = ticket_inventory(charity)
+    inventory = ticket_inventory(charity, show_only_revealed=True)
     return jsonify(taken=inventory["taken"], available=inventory["available"],
                    sold=inventory["sold"], total=inventory["total"], left=len(inventory["available"]),
                    draw=deadline.isoformat() if deadline else None
@@ -8411,6 +8485,7 @@ def migrate_campaign_features():
             "donation_amount_pence": "INTEGER",
             "auto_capture_intent": "VARCHAR(255)",
             "ticket_order_token": "VARCHAR(32) REFERENCES ticket_order(token)",
+            "number_display_pending": "BOOLEAN NOT NULL DEFAULT FALSE",
             "entries_paid_override": "BOOLEAN",
             "entries_paid_override_at": "TIMESTAMP",
         },
@@ -8426,6 +8501,12 @@ def migrate_campaign_features():
             for name, definition in additions.items():
                 if name not in existing:
                     conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+            if table == "entry" and "number_display_pending" not in existing:
+                conn.exec_driver_sql(
+                    "UPDATE entry SET number_display_pending = TRUE WHERE ticket_order_token IN "
+                    "(SELECT token FROM ticket_order WHERE state = 'reserved') "
+                    "OR (ticket_order_token IS NULL AND payment_intent_id LIKE 'pending:%')"
+                )
         conn.exec_driver_sql(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_entry_auto_capture ON entry (auto_capture_intent)"
         )
