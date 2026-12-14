@@ -2360,7 +2360,6 @@ def build_tickbox(title: str, lines_html: list[str]) -> Markup:
     """
     return Markup(html)
 
-MAX_TICKETS_PER_ORDER = 20
 MAX_STRIPE_AMOUNT_PENCE = 99_999_999
 
 
@@ -2879,6 +2878,12 @@ def favicon():
 
 
 CHECKOUT_COOKIE_LIFETIME = 30 * 60
+MULTI_CHECKOUT_COOKIE_LIFETIME = 2 * 60 * 60
+
+
+def is_multi_checkout(state):
+    pending = state.get("pending_entry") or {}
+    return pending.get("quantity", 1) > 1 or bool(state.get("multi_order_token"))
 
 
 def checkout_cookie(attempt_id):
@@ -2904,7 +2909,12 @@ def checkout_state():
         try:
             data = checkout_serializer(attempt_id).loads(cookie, max_age=CHECKOUT_COOKIE_LIFETIME)
         except BadData:
-            pass
+            try:
+                recent = checkout_serializer(attempt_id).loads(cookie, max_age=MULTI_CHECKOUT_COOKIE_LIFETIME)
+                if is_multi_checkout(recent):
+                    data = recent
+            except BadData:
+                pass
     g.checkout_attempt = attempt_id
     g.checkout_state = SecureCookieSession(data)
     return g.checkout_state
@@ -2930,10 +2940,11 @@ def save_checkout_state(response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "same-origin"
     if g.checkout_state.modified:
+        lifetime = MULTI_CHECKOUT_COOKIE_LIFETIME if is_multi_checkout(g.checkout_state) else CHECKOUT_COOKIE_LIFETIME
         response.set_cookie(
             checkout_cookie(g.checkout_attempt),
             checkout_serializer(g.checkout_attempt).dumps(dict(g.checkout_state)),
-            max_age=CHECKOUT_COOKIE_LIFETIME, secure=True, httponly=True, samesite="Lax",
+            max_age=lifetime, secure=True, httponly=True, samesite="Lax",
         )
     return response
 
@@ -2964,7 +2975,7 @@ def charity_page(slug):
         email = request.form.get("email", "").strip()
         phone = request.form.get("phone", "").strip()
         quantity = request.form.get("ticket_quantity", "1")
-        if not re.fullmatch(r"[0-9]{1,2}", quantity) or not 1 <= int(quantity) <= max(1, quantity_limit):
+        if not re.fullmatch(r"[0-9]{1,8}", quantity) or not 1 <= int(quantity) <= max(1, quantity_limit):
             flash("Choose a ticket quantity that is still available.")
             return redirect(url_for("charity_page", slug=charity.slug))
 
@@ -4318,7 +4329,7 @@ def ticket_order_reveal(slug):
     if flow.get("multi_order_token") != order.token:
         abort(403)
     reveal_token = flow.get("multi_reveal_token", "")
-    if not reveal_token or not compare_digest(request.headers.get("X-Reveal-Token", ""), reveal_token):
+    if not reveal_token or not compare_digest(request.headers.get("X-Reveal-Token", "").encode(), reveal_token.encode()):
         abort(403)
     if order.state not in ("authorised", "paid"):
         return jsonify(error="These tickets are no longer reserved."), 409
@@ -6411,8 +6422,8 @@ def edit_charity(slug):
         if "max_tickets_per_order" in request.form:
             enabled = bool(request.form.get("multiple_tickets_enabled"))
             quantity = request.form.get("max_tickets_per_order", type=int)
-            if enabled and (quantity is None or not 2 <= quantity <= MAX_TICKETS_PER_ORDER):
-                msg = f"Choose a maximum of 2 to {MAX_TICKETS_PER_ORDER} tickets per purchase."
+            if enabled and (quantity is None or not 2 <= quantity <= charity.max_number):
+                msg = "Choose a maximum between 2 and the campaign’s total ticket count."
             else:
                 charity.max_tickets_per_order = quantity if enabled else 1
 
@@ -6707,7 +6718,8 @@ def edit_charity(slug):
         <span>Allow multiple tickets in one purchase</span>
       </label>
       <label>Maximum tickets per purchase
-        <input type="number" name="max_tickets_per_order" min="2" max="20" value="{{ [2, charity.max_tickets_per_order]|max }}">
+        <input type="number" name="max_tickets_per_order" min="2" value="{{ [2, charity.max_tickets_per_order]|max }}">
+        <span class="muted">Checkout also limits the quantity to remaining stock and the card payment limit.</span>
       </label>
 
       <h4 style="margin-top:16px">Winner and receipt copies</h4>
