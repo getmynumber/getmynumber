@@ -4178,7 +4178,7 @@ def start_ticket_order(charity, pending):
         intent_data["capture_method"] = "manual"
     try:
         checkout = stripe.checkout.Session.create(
-            mode="payment", payment_method_types=["card"], customer_email=pending["email"],
+            mode="payment", customer_email=pending["email"],
             metadata=metadata, idempotency_key=f"multi-checkout-{order.token}",
             expires_at=order.checkout_expires_at,
             line_items=[{
