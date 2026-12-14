@@ -15,6 +15,7 @@ from flask import (
 from flask.sessions import SecureCookieSession
 from itsdangerous import BadData, URLSafeTimedSerializer
 import os, random, csv, io, json
+import logging
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -4149,6 +4150,22 @@ def release_ticket_order(order, *, reserved_only=False):
     db.session.commit()
 
 
+def staging_checkout_qa_enabled():
+    return (
+        os.getenv("RENDER_SERVICE_ID") == "srv-dbvk8jg8v5cc73au2ju0"
+        and STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_"))
+    )
+
+
+def log_staging_checkout_qa(order, step):
+    if staging_checkout_qa_enabled() and order.charity.slug == "checkout-qa":
+        paid_entries = Entry.query.filter_by(ticket_order_token=order.token, paid=True).count()
+        logging.getLogger("gunicorn.error").info(
+            "Staging Checkout QA %s: mode=%s quantity=%s paid_entries=%s paid_pence=%s",
+            step, order.mode, order.quantity, paid_entries, order.capture_pence,
+        )
+
+
 def start_ticket_order(charity, pending):
     account = (charity.stripe_account_id or "").strip()
     if not account.startswith("acct_"):
@@ -4449,6 +4466,7 @@ def ticket_order_finish(slug):
 
     paid = order.state == "paid"
     if paid and flow.get("multi_numbers_revealed") == order.token:
+        log_staging_checkout_qa(order, "confirmed after reveal")
         if order.mode != "fixed":
             return render_donation_confirmation(None, order.charity, order.receipt_url,
                                                 ticket_order=order, ticket_numbers=numbers)
@@ -4644,6 +4662,7 @@ def handle_ticket_order_event(kind, account, obj, token):
     if not complete_ticket_order(order, obj):
         raise ValueError("Could not reconcile the ticket order")
     if kind == "payment_intent.succeeded":
+        log_staging_checkout_qa(order, "reconciled payment_intent.succeeded")
         send_charity_receipt(order.charity, json.loads(order.numbers_json), account, obj)
 
 
@@ -8639,69 +8658,40 @@ def migrate_campaign_features():
 # ====== DB INIT / SEED ========================================================
 
 def seed_staging_checkout_qa():
-    if os.getenv("RENDER_SERVICE_ID") != "srv-dbvk8jg8v5cc73au2ju0":
-        return
-    if not STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_")):
+    if not staging_checkout_qa_enabled():
         return
 
-    slug = "checkout-qa"
-    if Charity.query.filter_by(slug=slug).first() is not None:
-        return
-
-    client = stripe.StripeClient(
-        STRIPE_SECRET_KEY, http_client=stripe.RequestsClient(timeout=5), max_network_retries=0
-    )
-    accounts = []
-    enabled_accounts = []
-    try:
-        page = client.v1.accounts.list({"limit": 100})
-        if not page.has_more:
-            enabled_accounts = [account for account in page.data if account.charges_enabled]
-            accounts = [
-                account for account in enabled_accounts
-                if (
-                    getattr(getattr(account, "metadata", None), "charity_slug", None) == slug
-                    or getattr(getattr(account, "business_profile", None), "name", None) == "Checkout QA"
-                )
-            ]
-    except stripe.StripeError as exc:
-        app.logger.warning("Staging Checkout QA sandbox lookup failed (%s)", type(exc).__name__)
-
-    if not accounts:
+    account_id = os.getenv("STAGING_CHECKOUT_QA_STRIPE_ACCOUNT_ID", "").strip()
+    connected_id = None
+    if account_id.startswith("acct_"):
         try:
-            page = client.v2.core.accounts.list({"limit": 20, "applied_configurations": ["merchant"]})
-            if not page.next_page_url:
-                accounts = [
-                    connected for account in page.data
-                    if account.livemode is False
-                    and (
-                        getattr(getattr(account, "metadata", None), "charity_slug", None) == slug
-                        or getattr(account, "display_name", None) == "Checkout QA"
-                    )
-                    and (connected := client.v1.accounts.retrieve(account.id)).charges_enabled
-                ]
+            client = stripe.StripeClient(
+                STRIPE_SECRET_KEY, http_client=stripe.RequestsClient(timeout=5), max_network_retries=0
+            )
+            account = client.v1.accounts.retrieve(account_id)
+            if account.charges_enabled:
+                connected_id = account.id
         except stripe.StripeError as exc:
-            app.logger.warning("Staging Checkout QA v2 sandbox lookup failed (%s)", type(exc).__name__)
+            app.logger.warning("Staging Checkout QA sandbox lookup failed (%s)", type(exc).__name__)
 
-    if not accounts and len(enabled_accounts) == 1:
-        accounts = enabled_accounts
-
-    db.session.add(Charity(
-        slug=slug,
-        name="Checkout QA",
-        page_about="Staging checkout testing. Stripe sandbox payments only.",
-        max_number=30,
-        max_tickets_per_order=3,
-        fixed_price_enabled=True,
-        fixed_ticket_price_pence=500,
-        stripe_account_id=accounts[0].id if len(accounts) == 1 else None,
-    ))
-    db.session.commit()
-    if len(accounts) != 1:
-        app.logger.warning(
-            "Staging Checkout QA was restored without a unique sandbox account (%s enabled accounts found)",
-            len(enabled_accounts),
+    campaign = Charity.query.filter_by(slug="checkout-qa").first()
+    if campaign is None:
+        campaign = Charity(
+            slug="checkout-qa",
+            name="Checkout QA",
+            page_about="Staging checkout testing. Stripe sandbox payments only.",
+            max_number=30,
+            max_tickets_per_order=3,
+            fixed_price_enabled=True,
+            fixed_ticket_price_pence=500,
         )
+        db.session.add(campaign)
+    campaign.stripe_account_id = connected_id
+    db.session.commit()
+    if connected_id:
+        logging.getLogger("gunicorn.error").info("Staging Checkout QA verified its configured sandbox account")
+    else:
+        app.logger.warning("Staging Checkout QA could not verify its configured sandbox account")
 
 
 with app.app_context():
