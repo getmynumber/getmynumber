@@ -8648,11 +8648,11 @@ def seed_staging_checkout_qa():
     if Charity.query.filter_by(slug=slug).first() is not None:
         return
 
+    client = stripe.StripeClient(
+        STRIPE_SECRET_KEY, http_client=stripe.RequestsClient(timeout=5), max_network_retries=0
+    )
     accounts = []
     try:
-        client = stripe.StripeClient(
-            STRIPE_SECRET_KEY, http_client=stripe.RequestsClient(timeout=5), max_network_retries=0
-        )
         page = client.v1.accounts.list({"limit": 100})
         if not page.has_more:
             accounts = [
@@ -8666,6 +8666,22 @@ def seed_staging_checkout_qa():
     except stripe.StripeError as exc:
         app.logger.warning("Staging Checkout QA sandbox lookup failed (%s)", type(exc).__name__)
 
+    if not accounts:
+        try:
+            page = client.v2.core.accounts.list({"limit": 20, "applied_configurations": ["merchant"]})
+            if not page.next_page_url:
+                accounts = [
+                    connected for account in page.data
+                    if account.livemode is False
+                    and (
+                        getattr(getattr(account, "metadata", None), "charity_slug", None) == slug
+                        or getattr(account, "display_name", None) == "Checkout QA"
+                    )
+                    and (connected := client.v1.accounts.retrieve(account.id)).charges_enabled
+                ]
+        except stripe.StripeError as exc:
+            app.logger.warning("Staging Checkout QA v2 sandbox lookup failed (%s)", type(exc).__name__)
+
     db.session.add(Charity(
         slug=slug,
         name="Checkout QA",
@@ -8677,7 +8693,8 @@ def seed_staging_checkout_qa():
         stripe_account_id=accounts[0].id if len(accounts) == 1 else None,
     ))
     db.session.commit()
-    app.logger.info("Seeded staging Checkout QA (sandbox account connected: %s)", len(accounts) == 1)
+    if len(accounts) != 1:
+        app.logger.warning("Staging Checkout QA was restored without a unique charge-enabled sandbox account")
 
 
 with app.app_context():
