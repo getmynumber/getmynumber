@@ -8638,6 +8638,48 @@ def migrate_campaign_features():
 
 # ====== DB INIT / SEED ========================================================
 
+def seed_staging_checkout_qa():
+    if os.getenv("RENDER_SERVICE_ID") != "srv-dbvk8jg8v5cc73au2ju0":
+        return
+    if not STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_")):
+        return
+
+    slug = "checkout-qa"
+    if Charity.query.filter_by(slug=slug).first() is not None:
+        return
+
+    accounts = []
+    try:
+        client = stripe.StripeClient(
+            STRIPE_SECRET_KEY, http_client=stripe.RequestsClient(timeout=5), max_network_retries=0
+        )
+        page = client.v1.accounts.list({"limit": 100})
+        if not page.has_more:
+            accounts = [
+                account for account in page.data
+                if account.charges_enabled
+                and (
+                    getattr(getattr(account, "metadata", None), "charity_slug", None) == slug
+                    or getattr(getattr(account, "business_profile", None), "name", None) == "Checkout QA"
+                )
+            ]
+    except stripe.StripeError as exc:
+        app.logger.warning("Staging Checkout QA sandbox lookup failed (%s)", type(exc).__name__)
+
+    db.session.add(Charity(
+        slug=slug,
+        name="Checkout QA",
+        page_about="Staging checkout testing. Stripe sandbox payments only.",
+        max_number=30,
+        max_tickets_per_order=3,
+        fixed_price_enabled=True,
+        fixed_ticket_price_pence=500,
+        stripe_account_id=accounts[0].id if len(accounts) == 1 else None,
+    ))
+    db.session.commit()
+    app.logger.info("Seeded staging Checkout QA (sandbox account connected: %s)", len(accounts) == 1)
+
+
 with app.app_context():
     db.create_all()
     try:
@@ -8692,6 +8734,8 @@ with app.app_context():
         ))
         db.session.commit()
         print("Seeded default charity: /thekehilla")
+
+    seed_staging_checkout_qa()
 
 # ====================== PUBLIC PAGES ADDED LATER ======================
 @app.route("/charities", methods=["GET"])
