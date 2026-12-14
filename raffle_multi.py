@@ -4194,7 +4194,13 @@ def start_ticket_order(charity, pending):
             cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
             stripe_account=order.stripe_account_id,
         )
-    except stripe.InvalidRequestError:
+    except stripe.InvalidRequestError as error:
+        app.logger.warning(
+            "Multi-ticket checkout rejected: code=%s parameter=%s request=%s detail=%s",
+            error.code, error.param, error.request_id,
+            "checkout_expiry" if "expires_at" in str(error) else
+            "payment_method" if "payment method" in str(error).lower() else "other",
+        )
         release_ticket_order(order, reserved_only=True)
         flash("We couldn’t start Stripe Checkout. No payment was taken.")
     except stripe.StripeError:
