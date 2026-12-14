@@ -16,7 +16,7 @@ from flask.sessions import SecureCookieSession
 from itsdangerous import BadData, URLSafeTimedSerializer
 import os, random, csv, io, json
 from uuid import uuid4
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 from flask_sqlalchemy import SQLAlchemy
@@ -278,6 +278,10 @@ class Charity(db.Model):
     extra_skill_questions_json = db.Column(db.Text)
     auto_capture_enabled = db.Column(db.Boolean, nullable=False, default=False)
     show_in_past = db.Column(db.Boolean, nullable=False, default=False)
+    winner_name = db.Column(db.String(160))
+    max_tickets_per_order = db.Column(db.Integer, nullable=False, default=1)
+    charity_receipt_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    charity_receipt_email = db.Column(db.String(254))
     free_entry_enabled = db.Column(db.Boolean, nullable=False, default=False)
     postal_entry_enabled = db.Column(db.Boolean, nullable=False, default=False)
     optional_donation_enabled = db.Column(db.Boolean, nullable=False, default=False)
@@ -312,6 +316,8 @@ class Entry(db.Model):
     stripe_account_id = db.Column(db.String(64), nullable=True)  # snapshot of charity acct at time of hold
     hold_amount_pence = db.Column(db.Integer, nullable=True)  # authorised hold amount for this entry
     payment_ref = db.Column(db.Integer, nullable=True)
+    ticket_order_token = db.Column(db.String(32), db.ForeignKey("ticket_order.token"), index=True)
+    number_display_pending = db.Column(db.Boolean, nullable=False, default=False)
     donation_amount_pence = db.Column(db.Integer)
     auto_capture_intent = db.Column(db.String(255))
     receipt_url = db.Column(db.String(500), nullable=True)
@@ -352,6 +358,34 @@ class FixedCheckout(db.Model):
     stripe_account_id = db.Column(db.String(64), nullable=False)
 
     entry = db.relationship("Entry")
+
+
+class TicketOrder(db.Model):
+    token = db.Column(db.String(32), primary_key=True)
+    charity_id = db.Column(db.Integer, db.ForeignKey("charity.id"), nullable=False)
+    stripe_account_id = db.Column(db.String(64), nullable=False)
+    mode = db.Column(db.String(12), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False)
+    unit_pence = db.Column(db.Integer, nullable=False)
+    checkout_expires_at = db.Column(db.Integer, nullable=False)
+    numbers_json = db.Column(db.Text, nullable=False)
+    payment_intent_id = db.Column(db.String(255), unique=True)
+    capture_pence = db.Column(db.Integer)
+    state = db.Column(db.String(12), nullable=False, default="reserved")
+    receipt_url = db.Column(db.String(500))
+    optional_donation = db.Column(db.Boolean, nullable=False, default=False)
+    allow_zero = db.Column(db.Boolean, nullable=False, default=False)
+
+    charity = db.relationship("Charity")
+
+
+class CharityReceipt(db.Model):
+    payment_intent_id = db.Column(db.String(255), primary_key=True)
+    stripe_account_id = db.Column(db.String(64), primary_key=True)
+    recipient = db.Column(db.String(254), nullable=False)
+    subject = db.Column(db.String(255), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    sent_at = db.Column(db.DateTime)
 
 
 class CharityUser(db.Model):
@@ -791,14 +825,24 @@ LAYOUT = """
     font-size:12px;
   }
 
-  .ribbon{
-    padding:6px 10px;
-    font-size:12px;
-    font-weight:800;
-    border-radius:999px;
-    background:rgba(18,49,61,0.92);
-    color:#fff;
-    border:1px solid rgba(255,255,255,0.15);
+  .fixed-ticket-price,
+  .hero .fixed-ticket-price{
+    color:#0c615a;
+    font-size:13px;
+    font-weight:600;
+    line-height:1.35;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+  .fixed-ticket-price strong{font-weight:800}
+  .tile-cta .fixed-ticket-price{margin:0 0 6px}
+  .hero .fixed-ticket-price--hero{
+    margin:8px auto 0;
+    font-size:clamp(16px,2.5vw,20px);
+  }
+  .hero .fixed-ticket-price--entry{margin:14px 0 0}
+  @media(max-width:640px){
+    .tile-cta .fixed-ticket-price{font-size:11px}
   }
 
 @media (max-width:600px){
@@ -1188,19 +1232,12 @@ LAYOUT = """
     margin-top:18px;
     display:grid;
     gap:14px;
-  }
-
-  @media (min-width:720px){
-  .steps-grid{
     grid-template-columns:repeat(2,minmax(0,1fr));
   }
-  }
 
- @media (min-width:1040px){
-  .steps-grid{
-    grid-template-columns:repeat(4,minmax(0,1fr));
+  @media (min-width:1040px){
+    .steps-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
- }
 
  .step-card{
    background:var(--card);
@@ -1241,7 +1278,7 @@ LAYOUT = """
  }
 
  .step-title{
-   font-size:14px;
+   font-size:15px;
    font-weight:600;
    color:var(--text);
  }
@@ -1251,6 +1288,16 @@ LAYOUT = """
    color:var(--muted);
    line-height:1.5;
    text-align:left;
+ }
+
+ @media (max-width:640px){
+   .steps-grid{gap:8px}
+   .step-card{padding:8px;overflow-wrap:anywhere}
+   .step-header{gap:5px}
+   .step-icon{width:28px;height:28px;font-size:16px}
+   .step-label{font-size:9px}
+   .step-title{font-size:11px}
+   .step-body{font-size:9px}
  }
 
  .step-header strong,
@@ -1698,6 +1745,8 @@ LAYOUT = """
     .cause-tile .tile-cta .btn{padding:4px 3px;font-size:10px}
   }
   .cause-about{overflow-wrap:anywhere}
+  .campaign-winner{color:#0c615a;overflow-wrap:anywhere}
+  .hero .campaign-winner{margin:8px 0 0;font-size:15px}
   .cause-about ul,.cause-about ol{padding-left:1.3em}
   .cause-about p + p,.campaign-description p + p{margin-top:.65em}
   .campaign-soldout-status{display:flex;justify-content:center;margin:6px 0 2px}
@@ -1986,7 +2035,7 @@ def build_ticks_block(items, wrap_card=True):
 CAMPAIGN_JOURNEY_ENDPOINTS = {
     "charity_page", "skill_gate", "authorise_hold", "hold_success", "success",
     "automatic_confirmation", "confirm_payment", "no_donation_done",
-    "continue_without_donating", "donation_success",
+    "continue_without_donating", "donation_success", "ticket_order_return", "ticket_order_finish",
 }
 
 CAMPAIGN_IDENTITY = """
@@ -2274,7 +2323,9 @@ def refresh_campaign_status(c: Charity) -> None:
     """
     try:
         remaining = len(available_numbers(c))
-        if remaining <= 0 and getattr(c, "campaign_status", "live") != "sold_out":
+        if (remaining <= 0 and getattr(c, "campaign_status", "live") != "sold_out"
+                and not Entry.query.filter_by(charity_id=c.id, paid=False)
+                .filter(Entry.ticket_order_token.is_not(None)).first()):
             c.campaign_status = "sold_out"
             db.session.commit()
     except Exception:
@@ -2310,6 +2361,25 @@ def build_tickbox(title: str, lines_html: list[str]) -> Markup:
     """
     return Markup(html)
 
+MAX_STRIPE_AMOUNT_PENCE = 99_999_999
+
+
+def ticket_order_mode(charity):
+    if charity.fixed_price_enabled:
+        return "fixed"
+    return "auto" if charity.auto_capture_enabled else "manual"
+
+
+def ticket_order_unit_pence(charity):
+    return (charity.fixed_ticket_price_pence or 0) if charity.fixed_price_enabled else compute_hold_amount_pence(charity)
+
+
+def ticket_quantity_limit(charity, remaining):
+    unit_pence = ticket_order_unit_pence(charity)
+    payment_limit = MAX_STRIPE_AMOUNT_PENCE // unit_pence if unit_pence > 0 else 1
+    return min(charity.max_tickets_per_order, remaining, payment_limit)
+
+
 def compute_hold_amount_pence(charity) -> int:
     """
     Ensure the Stripe authorisation is always at least the maximum possible ticket value
@@ -2325,7 +2395,7 @@ HOW_IT_WORKS = """
     <div class="hero" style="text-align:center;align-items:center;">
       <{{ heading_tag }} class="section-title" id="how-it-works" tabindex="-1">How Get My Number Works</{{ heading_tag }}>
       <p class="muted section-subtitle">
-        Some campaigns have a fixed ticket price. Others place a temporary hold on your card before revealing your ticket number.
+        Choose a charity campaign and follow the steps below. Each campaign tells you upfront whether you’ll pay a fixed ticket price or use a temporary card hold to get a number.
       </p>
     </div>
 
@@ -2339,7 +2409,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Choose your charity and enter your name, email and phone number.
+          Open the campaign you want to support and enter your name, email address and phone number.
         </div>
       </div>
 
@@ -2352,8 +2422,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Some campaigns include a multiple-choice question before you proceed.
-          When enabled, you will be required to answer the question correctly before continuing.
+          Some campaigns ask one or more multiple-choice questions. If you’re asked, answer them correctly to continue.
         </div>
       </div>
 
@@ -2366,7 +2435,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Check the payment details for your campaign. If this campaign offers free postal entry, you’ll find the instructions before checkout.
+          We’ll show you the fixed ticket price or the temporary hold we’ll place on your card for the maximum ticket value. Some campaigns offer free postal entries. This is explained further at this stage.
         </div>
       </div>
 
@@ -2379,7 +2448,8 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          For a fixed-price campaign, pay the stated ticket price. For a card-hold campaign, Stripe temporarily reserves an amount on your card.
+          In a <strong>variable-price campaign</strong>, Stripe temporarily holds the amount shown, which is equivalent to the maximum ticket number you could receive.<br>
+          In a <strong>fixed-price campaign</strong>, Stripe charges you the fixed price set by the campaign.
         </div>
       </div>
 
@@ -2388,11 +2458,11 @@ HOW_IT_WORKS = """
           <div class="step-icon">✅</div>
           <div>
             <div class="step-label">Step 5</div>
-            <div class="step-title">Reveal your number and confirm</div>
+            <div class="step-title">Get your number if you used a card hold</div>
           </div>
         </div>
         <div class="step-body">
-          If your campaign uses a card hold, return to reveal your ticket number and follow the campaign’s instructions to confirm your donation.
+          Press <strong>Get My Number</strong> to reveal your randomly assigned number. In a match-your-number campaign, number 27 means a £27 donation.
         </div>
       </div>
 
@@ -2405,7 +2475,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          After you complete your entry, you’ll see a confirmation. If a card hold was used, your bank releases any unused amount.
+          You’ll see a confirmation when your entry is complete. If £100 was held and your donation was £27, the remaining £73 is released. Your bank may take time to update the pending amount.
         </div>
       </div>
     </div>
@@ -2421,6 +2491,12 @@ def campaign_description(charity, *, homepage=False):
     if bleach.clean(cleaned, tags=set(), strip=True).replace("&nbsp;", "").strip():
         return cleaned
     return ""
+
+
+def fixed_ticket_price_label(charity):
+    if not charity.fixed_price_enabled or (charity.fixed_ticket_price_pence or 0) < 100:
+        return None
+    return "£" + format_pounds(charity.fixed_ticket_price_pence).removesuffix(".00")
 
 
 def campaign_tiles(charities):
@@ -2442,6 +2518,8 @@ def campaign_tiles(charities):
             "poster": charity.poster_data,
             "about": campaign_description(charity, homepage=True),
             "prizes": _parse_prizes(charity.prizes_json or ""),
+            "fixed_ticket_price": fixed_ticket_price_label(charity),
+            "winner_name": charity.winner_name,
             "pct": 100 if status == "sold_out" else round((total - remaining) * 100 / total) if total > 0 else 0,
             "status": status,
         }
@@ -2472,7 +2550,10 @@ CAMPAIGN_TILE = """
           </div>
         {% endif %}
 
-        <div class="cause-about">{{ t.about|safe }}</div>
+        <div class="cause-about">
+          {{ t.about|safe }}
+          {% if t.winner_name %}<p class="campaign-winner"><strong>Winner:</strong> {{ t.winner_name }}</p>{% endif %}
+        </div>
 
         <div class="tile-progress">
           <div class="muted">Tickets Sold</div>
@@ -2482,12 +2563,15 @@ CAMPAIGN_TILE = """
         </div>
 
         <div class="tile-cta">
+          {% if t.fixed_ticket_price %}
+            <p class="fixed-ticket-price"><strong>{{ t.fixed_ticket_price }}</strong> per ticket · Fixed price</p>
+          {% endif %}
           {% if archive %}
             <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">View Past Campaign</a>
           {% elif t.status == "live" %}
             <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">View campaign</a>
           {% else %}
-            <button class="btn" type="button" disabled>{{ t.status.replace('_', ' ')|title }}</button>
+            <a class="btn" href="{{ url_for('charity_page', slug=t.slug) }}">{{ t.status.replace('_', ' ')|title }}</a>
           {% endif %}
         </div>
       </article>
@@ -2795,6 +2879,12 @@ def favicon():
 
 
 CHECKOUT_COOKIE_LIFETIME = 30 * 60
+MULTI_CHECKOUT_COOKIE_LIFETIME = 2 * 60 * 60
+
+
+def is_multi_checkout(state):
+    pending = state.get("pending_entry") or {}
+    return pending.get("quantity", 1) > 1 or bool(state.get("multi_order_token"))
 
 
 def checkout_cookie(attempt_id):
@@ -2820,7 +2910,12 @@ def checkout_state():
         try:
             data = checkout_serializer(attempt_id).loads(cookie, max_age=CHECKOUT_COOKIE_LIFETIME)
         except BadData:
-            pass
+            try:
+                recent = checkout_serializer(attempt_id).loads(cookie, max_age=MULTI_CHECKOUT_COOKIE_LIFETIME)
+                if is_multi_checkout(recent):
+                    data = recent
+            except BadData:
+                pass
     g.checkout_attempt = attempt_id
     g.checkout_state = SecureCookieSession(data)
     return g.checkout_state
@@ -2846,10 +2941,11 @@ def save_checkout_state(response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "same-origin"
     if g.checkout_state.modified:
+        lifetime = MULTI_CHECKOUT_COOKIE_LIFETIME if is_multi_checkout(g.checkout_state) else CHECKOUT_COOKIE_LIFETIME
         response.set_cookie(
             checkout_cookie(g.checkout_attempt),
             checkout_serializer(g.checkout_attempt).dumps(dict(g.checkout_state)),
-            max_age=CHECKOUT_COOKIE_LIFETIME, secure=True, httponly=True, samesite="Lax",
+            max_age=lifetime, secure=True, httponly=True, samesite="Lax",
         )
     return response
 
@@ -2863,6 +2959,7 @@ def charity_page(slug):
     refresh_campaign_status(charity)
 
     status = (getattr(charity, "campaign_status", "live") or "live").strip()
+    quantity_limit = ticket_quantity_limit(charity, len(available_numbers(charity)))
     draw_deadline = campaign_draw_deadline(charity)
     campaign_ended = charity.show_in_past or status == "inactive" or campaign_draw_ended(draw_deadline)
     is_blocked = status != "live" or campaign_ended
@@ -2878,6 +2975,10 @@ def charity_page(slug):
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
         phone = request.form.get("phone", "").strip()
+        quantity = request.form.get("ticket_quantity", "1")
+        if not re.fullmatch(r"[0-9]{1,8}", quantity) or not 1 <= int(quantity) <= max(1, quantity_limit):
+            flash("Choose a ticket quantity that is still available.")
+            return redirect(url_for("charity_page", slug=charity.slug))
 
         if not name or not email or not phone:
             flash("Name, Email and Phone are required.")
@@ -2906,6 +3007,9 @@ def charity_page(slug):
                 "phone": phone,
                 "hold_amount_pence": hold_amount_pence,
                 "earmark_arm": earmark_arm,
+                "quantity": int(quantity),
+                "ticket_unit_pence": ticket_order_unit_pence(charity),
+                "ticket_order_mode": ticket_order_mode(charity),
             }
 
             if getattr(charity, "skill_enabled", False):
@@ -2936,11 +3040,6 @@ def charity_page(slug):
 
     <div class="hero" style="text-align:center; position:relative;">
       <div class="campaign-hero-actions">
-        {% if charity.fixed_price_enabled %}
-          <div class="ribbon">
-            FIXED PRICE · £{{ charity.fixed_ticket_price_pence|pounds }}
-          </div>
-        {% endif %}
         <a class="pill campaign-help-link" href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
       </div>
       {% if status == "coming_soon" %}
@@ -2958,6 +3057,11 @@ def charity_page(slug):
       {% endif %}
 
       {{ campaign_identity }}
+      {% if charity.winner_name %}<p class="campaign-winner"><strong>Winner:</strong> {{ charity.winner_name }}</p>{% endif %}
+
+      {% if fixed_ticket_price %}
+        <p class="fixed-ticket-price fixed-ticket-price--hero"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
+      {% endif %}
 
       {% if poster_data %}
         <img src="{{ poster_data }}" alt="{{ charity.name }} campaign poster"
@@ -3022,6 +3126,16 @@ def charity_page(slug):
             <input type="tel" name="phone" required placeholder="+44 7xxx xxxxxx" {% if is_blocked %}disabled{% endif %}>
           </label>
 
+          {% if quantity_limit > 1 %}
+            <label>How many tickets?
+              <select name="ticket_quantity" {% if is_blocked %}disabled{% endif %}>
+                {% for count in range(1, quantity_limit + 1) %}
+                  <option value="{{ count }}">{{ count }} {{ "ticket" if count == 1 else "tickets" }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          {% endif %}
+
           {% set earmark_opts = [] %}
           {% if charity.earmark_enabled and charity.earmark_options_json %}
             {% set earmark_opts = (charity.earmark_options_json | safe_loads_json) %}
@@ -3056,6 +3170,9 @@ def charity_page(slug):
             <a href="{{ url_for('privacy') }}" target="_blank">Privacy Policy</a>.
           </div> 
 
+          {% if fixed_ticket_price %}
+            <p class="fixed-ticket-price fixed-ticket-price--entry"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
+          {% endif %}
           <button class="btn big" type="submit"
                   style="margin-top:14px; width:100%; max-width:420px; display:block; margin-left:auto; margin-right:auto;"
                   {% if is_blocked %}disabled{% endif %}>
@@ -3181,6 +3298,8 @@ def charity_page(slug):
         total=total,
         remaining=remaining,
         remaining_banner=remaining_banner,
+        fixed_ticket_price=fixed_ticket_price_label(charity),
+        quantity_limit=quantity_limit,
         taken=taken,
         pct=pct,
         progress_pct=progress_pct,
@@ -3726,27 +3845,37 @@ def authorise_hold(slug):
         hold_pence = min_hold
 
     hold_gbp = int(hold_pence // 100)
+    quantity = pending.get("quantity", 1)
 
-    if getattr(charity, "fixed_price_enabled", False):
-        price_gbp = format_pounds(charity.fixed_ticket_price_pence)
+    multiple = quantity > 1
+    fixed = pending["ticket_order_mode"] == "fixed" if multiple else charity.fixed_price_enabled
+    automatic = pending["ticket_order_mode"] == "auto" if multiple else charity.auto_capture_enabled
+    ticket_words = "your tickets" if multiple else "your ticket"
+
+    if fixed:
+        total_pence = pending["ticket_unit_pence"] * quantity if multiple else charity.fixed_ticket_price_pence
+        price_gbp = format_pounds(total_pence)
         ticks_block = build_ticks_block([
-            f"You will be charged <strong>&pound;{price_gbp}</strong> for your ticket",
+            f"You will be charged <strong>&pound;{price_gbp}</strong> for {ticket_words}",
             "Payment is processed immediately by Stripe",
+            "After payment, you will be redirected to reveal your ticket numbers" if multiple else
             "After payment, you will be redirected to your confirmation page",
         ], wrap_card=False)
 
         title_text = "Confirm your purchase"
-        intro_1 = "You are about to purchase a ticket at a fixed price."
+        intro_1 = f"You are about to purchase {quantity} tickets at a fixed price." if multiple else "You are about to purchase a ticket at a fixed price."
         intro_2 = "We will redirect you to Stripe to complete payment securely."
         button_text = "Continue to Stripe Checkout"
 
     else:
-        hold_pence = int(pending.get("hold_amount_pence") or 0)
+        hold_pence = pending["ticket_unit_pence"] * quantity if multiple else int(pending.get("hold_amount_pence") or 0)
         hold_gbp = int(hold_pence // 100)
+        hold_label = display_amount_pounds(hold_pence) if multiple else hold_gbp
 
         ticks_block = build_ticks_block([
-            f"<strong>&pound;{hold_gbp}</strong> will be temporarily held on your card",
-            f"You will be allocated a random number after authorisation",
+            f"<strong>&pound;{hold_label}</strong> will be temporarily held on your card",
+            "You will be allocated random numbers after authorisation" if multiple else
+            "You will be allocated a random number after authorisation",
             f"Any remaining hold will be released and returned to you.",
         ], wrap_card=False)
 
@@ -3754,11 +3883,17 @@ def authorise_hold(slug):
         intro_1 = "We will place a temporary card authorisation to reserve your entry."
         intro_2 = ("Once your number is revealed, you are committed to "
                    "<strong>confirming your donation</strong> in support of the charity.")
-        if charity.auto_capture_enabled:
-            intro_2 = (
-                f"When you press Get My Number, you agree to be charged the revealed number in pounds "
-                f"(£1 to £{charity.max_number}). Stripe releases the unused hold after the charge."
-            )
+        if multiple:
+            intro_2 = "Once your numbers are revealed, you can confirm your donation in support of the charity."
+        if automatic:
+            if multiple:
+                intro_2 = ("When you press Get My Number, you agree to be charged the combined value of your "
+                           "ticket numbers in pounds. Stripe releases the unused hold after the charge.")
+            else:
+                intro_2 = (
+                    f"When you press Get My Number, you agree to be charged the revealed number in pounds "
+                    f"(£1 to £{charity.max_number}). Stripe releases the unused hold after the charge."
+                )
         button_text = "Continue to Card Authorisation"
 
     step_current, step_total = flow_step_meta(charity, "authorise")
@@ -3851,6 +3986,7 @@ def reserve_fixed_checkout(charity, pending, token, account, amount):
             name=pending["name"], email=pending["email"], phone=pending.get("phone"),
             earmark_arm=pending.get("earmark_arm"), stripe_account_id=account,
             payment_intent_id=f"pending:{token}",
+            number_display_pending=True,
         )
         reservation = FixedCheckout(token=token, entry=entry, amount_pence=amount,
                                     stripe_account_id=account)
@@ -3879,6 +4015,10 @@ def price_to_pence(value, fallback=0):
 def format_pounds(pence):
     pounds, remainder = divmod(pence or 0, 100)
     return f"{pounds}.{remainder:02d}"
+
+
+def display_amount_pounds(pence):
+    return format_pounds(pence).removesuffix(".00")
 
 
 def pending_fixed_entry(entry):
@@ -3946,6 +4086,567 @@ def reconcile_fixed_checkout(reservation, account, intent):
     return None
 
 
+
+def order_entries(order):
+    return Entry.query.filter_by(ticket_order_token=order.token).order_by(Entry.payment_ref).all()
+
+
+def reserve_ticket_order(charity, pending, account):
+    token = pending["checkout_token"]
+    quantity = pending["quantity"]
+    for _ in range(12):
+        order = db.session.get(TicketOrder, token)
+        if order:
+            return order if order.charity_id == charity.id and order.state != "released" else None
+        available = available_numbers(charity)
+        if not 2 <= quantity <= ticket_quantity_limit(charity, len(available)):
+            return None
+        unit_pence = ticket_order_unit_pence(charity)
+        if unit_pence < 100:
+            return None
+        mode = ticket_order_mode(charity)
+        if unit_pence != pending["ticket_unit_pence"] or mode != pending["ticket_order_mode"]:
+            return None
+        numbers = random.sample(available, quantity)
+        order = TicketOrder(
+            token=token, charity=charity, quantity=quantity, unit_pence=unit_pence,
+            checkout_expires_at=int(datetime.now(timezone.utc).timestamp()) + 35 * 60,
+            numbers_json=json.dumps(numbers),
+            mode=mode, stripe_account_id=account,
+            optional_donation=mode == "manual" and charity.optional_donation_enabled,
+            allow_zero=mode == "manual" and (charity.optional_donation_enabled
+                                              or charity.continue_without_donating_enabled),
+        )
+        db.session.add(order)
+        try:
+            db.session.flush()
+            first_ref = next_payment_ref(charity.id)
+            for offset, number in enumerate(numbers):
+                db.session.add(Entry(
+                    charity_id=charity.id, ticket_order_token=token, number=number,
+                    number_display_pending=True,
+                    payment_ref=first_ref + offset, name=pending["name"],
+                    email=pending["email"], phone=pending.get("phone"),
+                    earmark_arm=pending.get("earmark_arm"), stripe_account_id=account,
+                    payment_intent_id=f"pending:{token}",
+                    hold_amount_pence=unit_pence if mode != "fixed" else None,
+                ))
+            db.session.commit()
+            return order
+        except IntegrityError:
+            db.session.rollback()
+    return None
+
+
+def release_ticket_order(order, *, reserved_only=False):
+    states = ("reserved",) if reserved_only else ("reserved", "authorised")
+    query = TicketOrder.query.filter(TicketOrder.token == order.token, TicketOrder.state.in_(states))
+    if reserved_only:
+        query = query.filter(TicketOrder.capture_pence.is_(None))
+    changed = query.update({"state": "released"}, synchronize_session=False)
+    if changed:
+        Entry.query.filter_by(ticket_order_token=order.token, paid=False).delete(synchronize_session=False)
+    db.session.commit()
+
+
+def start_ticket_order(charity, pending):
+    account = (charity.stripe_account_id or "").strip()
+    if not account.startswith("acct_"):
+        flash("This charity is not connected for payments yet.")
+        return redirect(url_for("charity_page", slug=charity.slug))
+    order = reserve_ticket_order(charity, pending, account)
+    if not order:
+        flash("The ticket price or availability may have changed. Please start again.")
+        return redirect(url_for("charity_page", slug=charity.slug))
+
+    if order.state != "reserved":
+        return redirect(checkout_url("ticket_order_finish", slug=charity.slug))
+    metadata = {"multi_order_token": order.token, "charity_slug": charity.slug}
+    fixed = order.mode == "fixed"
+    intent_data = {"metadata": metadata, "receipt_email": pending["email"]}
+    if not fixed:
+        intent_data["capture_method"] = "manual"
+    try:
+        checkout = stripe.checkout.Session.create(
+            mode="payment", customer_email=pending["email"],
+            metadata=metadata, idempotency_key=f"multi-checkout-{order.token}",
+            expires_at=order.checkout_expires_at,
+            line_items=[{
+                "price_data": {
+                    "currency": "gbp",
+                    "unit_amount": order.unit_pence,
+                    "product_data": {"name": f"{charity.name} – {'Ticket' if fixed else 'Temporary card authorisation per ticket'}"},
+                },
+                "quantity": order.quantity,
+            }],
+            payment_intent_data=intent_data,
+            success_url=stripe_return_url("ticket_order_return", charity.slug),
+            cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
+            stripe_account=order.stripe_account_id,
+        )
+    except stripe.InvalidRequestError as error:
+        app.logger.warning(
+            "Multi-ticket checkout rejected: code=%s parameter=%s request=%s detail=%s",
+            error.code, error.param, error.request_id,
+            "checkout_expiry" if "expires_at" in str(error) else
+            "payment_method" if "payment method" in str(error).lower() else "other",
+        )
+        release_ticket_order(order, reserved_only=True)
+        flash("We couldn’t start Stripe Checkout. No payment was taken.")
+    except stripe.StripeError:
+        flash("Stripe Checkout is temporarily unavailable. Please try again.")
+        return redirect(checkout_url("authorise_hold", slug=charity.slug))
+    else:
+        return redirect(checkout.url)
+    return redirect(url_for("charity_page", slug=charity.slug))
+
+
+def current_ticket_order(slug):
+    flow = checkout_state()
+    pending = flow.get("pending_entry") or {}
+    token = pending.get("checkout_token") or flow.get("multi_order_token")
+    order = db.session.get(TicketOrder, token) if token else None
+    if not order or order.charity.slug != slug:
+        abort(403)
+    return flow, order
+
+
+def matches_ticket_order(order, intent):
+    return (
+        stripe_field(intent, "currency") == "gbp"
+        and stripe_field(intent, "amount") == order.unit_pence * order.quantity
+        and stripe_field(stripe_field(intent, "metadata"), "multi_order_token") == order.token
+        and bool(stripe_field(intent, "id"))
+        and order.payment_intent_id in (None, intent["id"])
+    )
+
+
+def complete_ticket_order(order, intent):
+    if not matches_ticket_order(order, intent):
+        return False
+    amount = order.unit_pence * order.quantity if order.mode == "fixed" else order.capture_pence
+    if amount is None:
+        return False
+    if amount == 0:
+        if stripe_field(intent, "status") != "canceled":
+            return False
+    elif stripe_field(intent, "status") != "succeeded" or stripe_field(intent, "amount_received") != amount:
+        return False
+    if order.state == "released":
+        return False
+    if order.state == "paid":
+        receipt_url = expanded_receipt_url(intent)
+        if receipt_url and not order.receipt_url:
+            order.receipt_url = receipt_url
+            db.session.commit()
+        return True
+    entries = order_entries(order)
+    if len(entries) != order.quantity:
+        return False
+    order.payment_intent_id = intent["id"]
+    order.state = "paid"
+    order.receipt_url = expanded_receipt_url(intent) or order.receipt_url
+    paid_at = datetime.utcnow()
+    base, remainder = divmod(amount, len(entries))
+    matches_numbers = amount == sum(json.loads(order.numbers_json)) * 100
+    for index, entry in enumerate(entries):
+        entry.payment_intent_id = intent["id"]
+        entry.paid = True
+        entry.paid_at = entry.paid_at or paid_at
+        entry.receipt_url = order.receipt_url
+        if order.mode == "fixed":
+            entry.donation_amount_pence = order.unit_pence
+        elif matches_numbers:
+            entry.donation_amount_pence = entry.number * 100
+        else:
+            entry.donation_amount_pence = base + int(index < remainder)
+    db.session.commit()
+    return True
+
+
+@app.get("/<slug>/ticket-order/return")
+def ticket_order_return(slug):
+    flow, order = current_ticket_order(slug)
+    session_id = request.args.get("session_id")
+    if not session_id or order.state == "released":
+        abort(409)
+    try:
+        checkout = stripe.checkout.Session.retrieve(
+            session_id, expand=["payment_intent.latest_charge"], stripe_account=order.stripe_account_id,
+        )
+    except stripe.StripeError:
+        return ("We couldn’t verify Stripe Checkout. Refresh to try again.", 503)
+    if stripe_field(stripe_field(checkout, "metadata"), "multi_order_token") != order.token:
+        abort(403)
+    intent = stripe_field(checkout, "payment_intent")
+    if not matches_ticket_order(order, intent):
+        abort(409)
+    if order.mode == "fixed":
+        if not complete_ticket_order(order, intent):
+            return ("Your payment is still being verified. Refresh to try again.", 409)
+    elif order.state != "paid":
+        if stripe_field(intent, "status") == "requires_capture":
+            if order.state == "reserved":
+                TicketOrder.query.filter_by(token=order.token, state="reserved").update(
+                    {"payment_intent_id": intent["id"], "state": "authorised"},
+                    synchronize_session=False,
+                )
+                db.session.commit()
+        elif not complete_ticket_order(order, intent):
+            return ("Your card authorisation could not be verified.", 409)
+    flow["multi_order_token"] = order.token
+    flow.pop("pending_entry", None)
+    return redirect(checkout_url("ticket_order_finish", slug=slug))
+
+
+def capture_ticket_order(order, amount):
+    if amount is None or not 0 <= amount <= order.unit_pence * order.quantity:
+        return False
+    TicketOrder.query.filter_by(token=order.token, state="authorised", capture_pence=None).update(
+        {"capture_pence": amount}, synchronize_session=False,
+    )
+    db.session.commit()
+    if order.state == "paid":
+        return order.capture_pence == amount
+    if order.state != "authorised" or order.capture_pence != amount:
+        return False
+    account = order.stripe_account_id
+    intent = stripe.PaymentIntent.retrieve(order.payment_intent_id, expand=["latest_charge"], stripe_account=account)
+    if not matches_ticket_order(order, intent):
+        return False
+    if stripe_field(intent, "status") == "requires_capture":
+        options = {"stripe_account": account, "idempotency_key": f"multi-settle-{order.token}"}
+        if amount:
+            if (stripe_field(intent, "amount_capturable") or 0) < amount:
+                return False
+            intent = stripe.PaymentIntent.capture(order.payment_intent_id, amount_to_capture=amount,
+                                                   expand=["latest_charge"], **options)
+        else:
+            intent = stripe.PaymentIntent.cancel(order.payment_intent_id, **options)
+    return complete_ticket_order(order, intent)
+
+
+@app.post("/<slug>/ticket-order/reveal")
+def ticket_order_reveal(slug):
+    flow, order = current_ticket_order(slug)
+    if flow.get("multi_order_token") != order.token:
+        abort(403)
+    reveal_token = flow.get("multi_reveal_token", "")
+    if not reveal_token or not compare_digest(request.headers.get("X-Reveal-Token", "").encode(), reveal_token.encode()):
+        abort(403)
+    if order.state not in ("authorised", "paid"):
+        return jsonify(error="These tickets are no longer reserved."), 409
+    numbers = json.loads(order.numbers_json)
+    if "shown" in request.form:
+        number = request.form.get("shown", type=int)
+        if flow.get("multi_reveal_started") != order.token or number not in numbers:
+            abort(403)
+        pending_entries = Entry.query.filter_by(ticket_order_token=order.token, number_display_pending=True)
+        pending_entries.filter_by(number=number).update(
+            {"number_display_pending": False}, synchronize_session=False,
+        )
+        if pending_entries.first() is None:
+            flow["multi_numbers_revealed"] = order.token
+        db.session.commit()
+        return ("", 204)
+
+    amount = sum(numbers) * 100
+    if order.mode == "auto" and order.state != "paid":
+        try:
+            complete = capture_ticket_order(order, amount)
+        except stripe.StripeError:
+            complete = False
+        if not complete:
+            return jsonify(error="We couldn’t verify your payment yet. Please retry."), 503
+    flow["multi_reveal_started"] = order.token
+    return jsonify(numbers=numbers, total=amount // 100)
+
+
+FIXED_CONFIRMATION = """
+    <div class="hero">
+      <h1>Thank you — you're all set</h1>
+      <p class="muted" style="margin-top:10px;line-height:1.5;">
+        Your payment has been received and your entry is confirmed.
+      </p>
+      {% if ticket_numbers %}
+      <p>Your ticket numbers: <strong>{{ ticket_numbers|join(', ') }}</strong></p>
+      {% else %}
+      <p>Your ticket number: <strong>{{ entry.number }}</strong></p>
+      {% endif %}
+      {% if entry and entry.number_display_pending %}
+      <script>
+      window.addEventListener("DOMContentLoaded", () => {
+        fetch({{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }}, {
+          method:"POST", keepalive:true, headers:{"X-Reveal-Token":{{ reveal_token|tojson }}}
+        }).catch(() => {});
+      });
+      </script>
+      {% endif %}
+
+      <div class="card secondary" style="margin-top:14px;">
+        <div style="font-size:14px;">
+          {{ ticks_block_final|safe }}
+        </div>
+      </div>
+
+      {% if receipt_url %}
+        <div class="row" style="margin-top:14px; gap:10px; justify-content:flex-start;">
+          <form action="{{ receipt_url }}" method="GET" target="_blank" style="margin:0;">
+            <button class="btn" type="submit">View Receipt</button>
+          </form>
+        </div>
+      {% endif %}
+
+      <div class="row" style="margin-top:14px; gap:10px; justify-content:center;">
+        <a class="btn pill outline" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to Campaign</a>
+        <a class="btn pill outline" href="{{ url_for('home') }}">Back to Home</a>
+      </div>
+    </div>
+    """
+
+
+TICKET_WHEEL = """
+     <div id="wheel-zone" style="display:none; margin:18px auto 0; width:220px;">
+       <div class="wheel-wrap">
+         <div class="wheel-pointer"></div>
+         <div class="wheel" id="wheel"></div>
+         <div class="wheel-center"></div>
+       </div>
+       <div class="muted" style="margin-top:10px;">Spinning...</div>
+     </div>
+"""
+
+
+@app.route("/<slug>/ticket-order", methods=["GET", "POST"])
+def ticket_order_finish(slug):
+    flow, order = current_ticket_order(slug)
+    if flow.get("multi_order_token") != order.token or order.state not in ("authorised", "paid"):
+        abort(409)
+    numbers = json.loads(order.numbers_json)
+    match_pence = sum(numbers) * 100
+    if request.method == "POST":
+        if flow.get("multi_numbers_revealed") != order.token:
+            abort(403)
+        if order.state != "paid":
+            if order.capture_pence is not None:
+                amount = order.capture_pence
+            elif order.allow_zero and request.form.get("no_donation") == "1":
+                amount = 0
+            elif order.optional_donation:
+                amount = price_to_pence(request.form.get("amount_gbp"), -1)
+            else:
+                amount = match_pence
+            if (amount < 0 or (amount == 0 and not order.allow_zero) or 0 < amount < 100
+                    or amount > order.unit_pence * order.quantity):
+                flash("Choose a donation within the authorised amount.")
+            else:
+                try:
+                    if not capture_ticket_order(order, amount):
+                        flash("We couldn’t verify your donation. Please try again.")
+                except stripe.StripeError:
+                    flash("We couldn’t verify your donation. Please try again.")
+        return redirect(checkout_url("ticket_order_finish", slug=slug))
+
+    paid = order.state == "paid"
+    if paid and flow.get("multi_numbers_revealed") == order.token:
+        if order.mode != "fixed":
+            return render_donation_confirmation(None, order.charity, order.receipt_url,
+                                                ticket_order=order, ticket_numbers=numbers)
+        total_paid = format_pounds(order.unit_pence * order.quantity)
+        charity = order.charity
+        step, steps = flow_step_meta(charity, "confirmed")
+        return render(
+            FIXED_CONFIRMATION, charity=charity, entry=None, ticket_numbers=numbers,
+            receipt_url=order.receipt_url, title=f"{charity.name} – Thank you",
+            ticks_block_final=build_ticks_block([
+                f"Paid <strong>&pound;{total_paid}</strong> to <strong>{charity.name}</strong>",
+                "Your entry has been confirmed",
+            ], wrap_card=False),
+            step_current=step, step_total=steps, flow_progress_pct=100,
+        )
+
+    hold_total = order.unit_pence * order.quantity
+    ticks_block = build_ticks_block([
+        "<strong>&pound;<span id='hold-amt'></span></strong> temporarily held on your card",
+        "You donate <strong>&pound;<span id='pay-amt'></span></strong>",
+        "<strong>&pound;<span id='release-amt'></span></strong> will be released",
+    ], wrap_card=False)
+    phase = "confirmed" if order.mode == "fixed" else "reveal"
+    step, steps = flow_step_meta(order.charity, phase)
+    return render("""
+    <div class="hero">
+      <div style="text-align:center;">
+        <h1>Your Ticket Numbers</h1>
+        <p class="muted">Press the button to reveal your ticket numbers.</p>
+      </div>
+
+      <div style="text-align:center;">
+        <button id="reveal-btn" class="btn" type="button">Get My Number</button>
+        <div id="reveal-status" class="small muted" role="status" style="display:none;">
+          Revealing your ticket numbers…
+        </div>
+        """ + TICKET_WHEEL + """
+        <ol id="multi-numbers" aria-label="Your ticket numbers"
+            style="display:flex;flex-wrap:wrap;gap:8px clamp(12px,4vw,30px);justify-content:center;list-style:none;margin-top:18px;"></ol>
+        <div id="result" style="display:none;margin-top:18px;">
+          {% if order.mode != "fixed" %}
+          <div class="muted" style="margin-top:6px;">
+            Ticket numbers = <strong>&pound;<span id="multi-total"></span></strong>
+          </div>
+          {% endif %}
+
+          <div id="confirm-card" style="margin-top:14px;">
+            {% if order.mode != "fixed" %}
+            <div class="card secondary" style="margin-top:0;">
+              <div style="font-size:14px;">{{ ticks_block|safe }}</div>
+            </div>
+            {% endif %}
+
+            {% if order.mode == "manual" and not paid %}
+            <form method="post" action="{{ checkout_url('ticket_order_finish', slug=slug) }}" data-safe-submit style="margin-top:14px;">
+              {% if order.optional_donation %}
+              <label style="display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">
+                <span>Donation amount (GBP)</span>
+                <input type="number" id="multi-amount" name="amount_gbp" min="0" max="{{ hold_total|pounds }}"
+                       step="0.01" required style="max-width:140px;width:140px;text-align:center;">
+              </label>
+              <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px;">
+                <button type="button" class="pill" id="use-total">Use my numbers (£<span id="use-total-value"></span>)</button>
+              </div>
+              {% endif %}
+              <button class="btn" type="submit" style="width:100%;margin-top:12px;">
+                {% if order.optional_donation %}Confirm Donation{% else %}Confirm &amp; Donate{% endif %}
+              </button>
+              {% if order.allow_zero %}
+              <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                <button class="btn btn-discreet" type="submit" name="no_donation" value="1" formnovalidate>Continue without donating</button>
+              </div>
+              {% endif %}
+            </form>
+            {% else %}
+            <a class="btn" style="width:100%;margin-top:12px;" href="{{ checkout_url('ticket_order_finish', slug=slug) }}">Continue to confirmation</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+    (() => {
+      const button = document.getElementById('reveal-btn');
+      const status = document.getElementById('reveal-status');
+      const numbers = document.getElementById('multi-numbers');
+      const zone = document.getElementById('wheel-zone');
+      const wheel = document.getElementById('wheel');
+      const endpoint = {{ checkout_url('ticket_order_reveal', slug=slug)|tojson }};
+      const headers = {'X-Reveal-Token': {{ token|tojson }}};
+      const amount = document.getElementById('multi-amount');
+      const holdPence = {{ hold_total|tojson }};
+      const totalLabel = document.getElementById('multi-total');
+      const useTotal = document.getElementById('use-total');
+      const formatAmount = pence => (pence / 100).toFixed(pence % 100 ? 2 : 0);
+      let acknowledged = 0;
+      let matchingPence = 0;
+
+      function updateAmounts(donationPence) {
+        document.getElementById('hold-amt').textContent = formatAmount(holdPence);
+        document.getElementById('pay-amt').textContent = formatAmount(donationPence);
+        document.getElementById('release-amt').textContent = formatAmount(holdPence - donationPence);
+      }
+
+      if (amount) {
+        amount.addEventListener('input', () => {
+          if (amount.validity.valid) updateAmounts(Math.round(Number(amount.value) * 100));
+        });
+        useTotal.addEventListener('click', () => {
+          amount.value = formatAmount(matchingPence);
+          updateAmounts(matchingPence);
+        });
+      }
+
+      async function spin(number) {
+        zone.style.display = 'block';
+        wheel.style.transition = 'none';
+        wheel.style.transform = 'rotate(0deg)';
+        void wheel.offsetWidth;
+        const segment = 360 / 36;
+        const landing = Math.round(((number * 23) % 360) / segment) * segment + segment / 2;
+        wheel.style.transition = 'transform 3.2s cubic-bezier(0.12, 0.75, 0.18, 1)';
+        wheel.style.transform = 'rotate(' + (360 * 7 + landing) + 'deg)';
+        await new Promise(resolve => setTimeout(resolve, 3400));
+      }
+
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.style.display = 'none';
+        status.style.display = 'block';
+        status.textContent = 'Revealing your ticket numbers…';
+        try {
+          const response = await fetch(endpoint, {method: 'POST', headers});
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Couldn’t reveal your numbers.');
+          for (let index = acknowledged; index < result.numbers.length; index++) {
+            const number = result.numbers[index];
+            if (numbers.children.length === index) {
+              await spin(number);
+              const chip = document.createElement('li');
+              chip.className = 'big-number';
+              chip.textContent = number;
+              numbers.appendChild(chip);
+              status.textContent = 'Ticket ' + (index + 1) + ' of ' + result.numbers.length + ': ' + number;
+            }
+            const acknowledgement = await fetch(endpoint, {
+              method: 'POST', headers, body: new URLSearchParams({shown: number}), keepalive: true
+            });
+            if (!acknowledgement.ok) throw new Error('Your number is shown. Press Get My Number to retry the update.');
+            acknowledged++;
+          }
+          if (totalLabel) {
+            matchingPence = Math.round(result.total * 100);
+            totalLabel.textContent = formatAmount(matchingPence);
+            updateAmounts(matchingPence);
+            if (amount) {
+              amount.value = formatAmount(matchingPence);
+              document.getElementById('use-total-value').textContent = formatAmount(matchingPence);
+            }
+          }
+          zone.style.display = 'none';
+          status.style.display = 'none';
+          document.getElementById('result').style.display = 'block';
+          button.remove();
+        } catch (error) {
+          zone.style.display = 'none';
+          status.textContent = error.message;
+          button.style.display = '';
+          button.disabled = false;
+        }
+      });
+    })();
+    </script>
+    """, charity=order.charity, title="Hold Confirmed" if order.mode != "fixed" else "Your Ticket Numbers",
+        order=order, slug=slug, paid=paid, ticks_block=ticks_block, hold_total=hold_total,
+        step_current=step, step_total=steps, flow_progress_pct=flow_progress_pct(order.charity, phase),
+        token=flow.setdefault("multi_reveal_token", uuid4().hex))
+
+
+def handle_ticket_order_event(kind, account, obj, token):
+    order = db.session.get(TicketOrder, token)
+    if order is None or order.stripe_account_id != account:
+        return
+    if kind == "checkout.session.expired":
+        if stripe_field(obj, "status") == "expired" and stripe_field(obj, "payment_status") == "unpaid":
+            release_ticket_order(order, reserved_only=True)
+        return
+    if not matches_ticket_order(order, obj):
+        raise ValueError("Stripe event does not match the ticket order")
+    if kind == "payment_intent.canceled" and order.capture_pence != 0:
+        release_ticket_order(order)
+        return
+    if not complete_ticket_order(order, obj):
+        raise ValueError("Could not reconcile the ticket order")
+    if kind == "payment_intent.succeeded":
+        send_charity_receipt(order.charity, json.loads(order.numbers_json), account, obj)
+
+
 @app.route("/<slug>/start-hold", methods=["POST"])
 def start_hold(slug):
     flow = checkout_state()
@@ -3962,6 +4663,9 @@ def start_hold(slug):
     if charity.show_in_past or charity.campaign_status != "live" or campaign_draw_ended(campaign_draw_deadline(charity)):
         flash("This campaign is no longer accepting entries.")
         return redirect(url_for("charity_page", slug=charity.slug))
+
+    if pending.get("quantity", 1) > 1:
+        return start_ticket_order(charity, pending)
 
     hold_amount_pence = int(pending.get("hold_amount_pence") or 0)
 
@@ -4137,9 +4841,9 @@ def hold_success(slug):
                     or pending.get("slug") != charity.slug):
                 abort(403)
             flow["reveal_entry_id"] = existing.id
-        if existing.paid and existing.auto_capture_intent:
+        if existing.paid and existing.auto_capture_intent and not existing.number_display_pending:
             return redirect(checkout_url("automatic_confirmation", entry_id=existing.id))
-        if existing.paid:
+        if existing.paid and not existing.auto_capture_intent:
             flash("This entry has already been confirmed.")
             return redirect(url_for("charity_page", slug=charity.slug))
         entry = existing
@@ -4185,6 +4889,7 @@ def hold_success(slug):
                 earmark_arm=(pending.get("earmark_arm") or None),
                 payment_intent_id=payment_intent["id"],
                 auto_capture_intent=payment_intent["id"] if pending.get("hold_auto_capture") else None,
+                number_display_pending=True,
                 hold_amount_pence=int(payment_intent["amount"] or 0),
                 stripe_account_id=acct,
             )
@@ -4241,14 +4946,7 @@ def hold_success(slug):
        Revealing your ticket number…
      </div>
 
-     <div id="wheel-zone" style="display:none; margin:18px auto 0; width:220px;">
-       <div class="wheel-wrap">
-         <div class="wheel-pointer"></div>
-         <div class="wheel" id="wheel"></div>
-         <div class="wheel-center"></div>
-       </div>
-       <div class="muted" style="margin-top:10px;">Spinning...</div>
-     </div>
+""" + TICKET_WHEEL + """
 
      <div id="result" style="display:none; margin-top:18px;">
        <div class="big-number" id="ticket-num"></div>
@@ -4503,6 +5201,18 @@ def hold_success(slug):
        return;
      }
 
+     async function acknowledgeShownNumber() {
+       const endpoint = {{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }};
+       const options = {method: "POST", keepalive: true, headers: {"X-Reveal-Token": {{ reveal_token|tojson }}}};
+       for (let attempt = 0; attempt < 3; attempt++) {
+         try {
+           const response = await fetch(endpoint, options);
+           if (response.ok || response.status === 403 || response.status === 404) return;
+         } catch {}
+         await new Promise(resolve => setTimeout(resolve, 1000));
+       }
+     }
+
      let revealLocked = false;
 
      btn.addEventListener("click", async () => {
@@ -4600,6 +5310,7 @@ def hold_success(slug):
            }
 
            if (result) result.style.display = "block";
+           acknowledgeShownNumber();
 
            const confirmCard = document.getElementById("confirm-card");
            if (confirmCard) confirmCard.style.display = "block";
@@ -4620,7 +5331,7 @@ def hold_success(slug):
         body,
         charity=charity,
         entry=entry,
-        reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex) if entry.auto_capture_intent else None,
+        reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex),
         name=name,
         ticks_block=ticks_block,
         step_current=step_current,
@@ -4660,6 +5371,7 @@ def success(slug):
         flash("Payment is not yet confirmed.", "confirmation_help")
         return redirect(url_for("charity_page", slug=charity.slug))
     flow["confirmed_fixed_checkout"] = token
+    flow["single_reveal_started"] = entry.id
 
     receipt_url = payment_receipt_url(payment_intent, acct)
 
@@ -4682,33 +5394,7 @@ def success(slug):
     flow.pop("skill_attempts", None)
     flow.pop("reveal_entry_id", None)
 
-    body = """
-    <div class="hero">
-      <h1>Thank you — you're all set</h1>
-      <p class="muted" style="margin-top:10px;line-height:1.5;">
-        Your payment has been received and your entry is confirmed.
-      </p>
-
-      <div class="card secondary" style="margin-top:14px;">
-        <div style="font-size:14px;">
-          {{ ticks_block_final|safe }}
-        </div>
-      </div>
-
-      {% if receipt_url %}
-        <div class="row" style="margin-top:14px; gap:10px; justify-content:flex-start;">
-          <form action="{{ receipt_url }}" method="GET" target="_blank" style="margin:0;">
-            <button class="btn" type="submit">View Receipt</button>
-          </form>
-        </div>
-      {% endif %}
-
-      <div class="row" style="margin-top:14px; gap:10px; justify-content:center;">
-        <a class="btn pill outline" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to Campaign</a>
-        <a class="btn pill outline" href="{{ url_for('home') }}">Back to Home</a>
-      </div>
-    </div>
-    """
+    body = FIXED_CONFIRMATION
 
     return render(
         body,
@@ -4716,6 +5402,7 @@ def success(slug):
         entry=entry,
         receipt_url=receipt_url,
         paid_gbp=paid_gbp,
+        reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex),
         ticks_block_final=ticks_block_final,
         step_current=step_current,
         step_total=step_total,
@@ -4749,12 +5436,30 @@ def api_reveal_number(entry_id):
             )
             return jsonify(ok=False, error="The charge could not be verified. Try again or contact us."), 503
 
+    flow["single_reveal_started"] = entry_id
     return jsonify({
         "ok": True,
         "ticket_number": int(e.number),
         "ticket_value": int(e.number),
         "hold_amount": int((e.hold_amount_pence or HOLD_AMOUNT_PENCE) // 100),
     })
+
+@app.post("/api/reveal-number/<int:entry_id>/shown")
+def acknowledge_revealed_number(entry_id):
+    flow = checkout_state()
+    token = flow.get(f"auto_reveal_{entry_id}", "")
+    supplied = request.headers.get("X-Reveal-Token", "")
+    if (flow.get("single_reveal_started") != entry_id or not token
+            or not compare_digest(supplied.encode(), token.encode())):
+        abort(403)
+    entry = db.session.get(Entry, entry_id)
+    if not entry:
+        abort(404)
+    if entry.number_display_pending:
+        entry.number_display_pending = False
+        db.session.commit()
+    return ("", 204)
+
 
 def record_automatic_capture(entry, payment):
     amount = entry.number * 100
@@ -4956,12 +5661,19 @@ def confirm_payment(entry_id):
     return render_donation_confirmation(entry, charity, receipt_url)
 
 
-def render_donation_confirmation(entry, charity, receipt_url):
-    amount_pence = entry.donation_amount_pence or 0
-    held_pence = entry.hold_amount_pence or HOLD_AMOUNT_PENCE
-    paid_gbp = amount_pence // 100
-    held_gbp = held_pence // 100
-    released_gbp = max(0, held_gbp - paid_gbp)
+def render_donation_confirmation(entry, charity, receipt_url, *, ticket_order=None, ticket_numbers=None):
+    if ticket_order:
+        amount_pence = ticket_order.capture_pence or 0
+        held_pence = ticket_order.unit_pence * ticket_order.quantity
+        paid_gbp = display_amount_pounds(amount_pence)
+        held_gbp = display_amount_pounds(held_pence)
+        released_gbp = display_amount_pounds(max(0, held_pence - amount_pence))
+    else:
+        amount_pence = entry.donation_amount_pence or 0
+        held_pence = entry.hold_amount_pence or HOLD_AMOUNT_PENCE
+        paid_gbp = amount_pence // 100
+        held_gbp = held_pence // 100
+        released_gbp = max(0, held_gbp - paid_gbp)
     ticks_block_final = build_ticks_block([
         f"Paid <strong>&pound;{paid_gbp}</strong> to <strong>{charity.name}</strong>",
         f"<strong>&pound;{held_gbp}</strong> was temporarily held",
@@ -4975,6 +5687,9 @@ def render_donation_confirmation(entry, charity, receipt_url):
     <div style="text-align:center;">
       <h1>Confirmed Donation</h1>
       <p class="muted">You’re all set — Good luck!</p>
+      {% if ticket_numbers %}
+      <p style="margin-top:8px;">Your ticket numbers: <strong>{{ ticket_numbers|join(', ') }}</strong></p>
+      {% endif %}
     </div>
 
     <!-- Secondary card: ONLY the 3 tick lines -->
@@ -5043,6 +5758,7 @@ def render_donation_confirmation(entry, charity, receipt_url):
         paid_gbp=paid_gbp,
         held_gbp=held_gbp,
         released_gbp=released_gbp,
+        ticket_numbers=ticket_numbers,
         ticks_block_final=ticks_block_final,
         step_current=step_current,
         step_total=step_total,
@@ -5163,7 +5879,7 @@ def stripe_webhook():
         return ("Bad webhook signature", 400)
 
     kind = event["type"]
-    if kind not in ("payment_intent.succeeded", "checkout.session.expired"):
+    if kind not in ("payment_intent.succeeded", "payment_intent.canceled", "checkout.session.expired"):
         return ("OK", 200)
 
     account = stripe_field(event, "account")
@@ -5171,8 +5887,15 @@ def stripe_webhook():
     intent_id = intent["id"]
     if not account:
         return ("OK", 200)
-    token = stripe_field(stripe_field(intent, "metadata"), "reservation_token")
+    metadata = stripe_field(intent, "metadata")
+    token = stripe_field(metadata, "reservation_token")
     try:
+        order_token = stripe_field(metadata, "multi_order_token")
+        if order_token:
+            handle_ticket_order_event(kind, account, intent, order_token)
+            return ("OK", 200)
+        if kind == "payment_intent.canceled":
+            return ("OK", 200)
         if token:
             reservation = db.session.get(FixedCheckout, token)
             if not reservation or reservation.stripe_account_id != account:
@@ -5188,9 +5911,12 @@ def stripe_webhook():
                         db.session.flush()
                         db.session.delete(entry)
                     db.session.commit()
-            elif not reconcile_fixed_checkout(reservation, account, intent):
-                app.logger.error("Could not reconcile fixed checkout for a verified Stripe event")
-                return ("Payment reconciliation failed", 500)
+            else:
+                paid_entry = reconcile_fixed_checkout(reservation, account, intent)
+                if not paid_entry:
+                    app.logger.error("Could not reconcile fixed checkout for a verified Stripe event")
+                    return ("Payment reconciliation failed", 500)
+                send_charity_receipt(paid_entry.charity, [paid_entry.number], account, intent)
             return ("OK", 200)
         if kind != "payment_intent.succeeded":
             return ("OK", 200)
@@ -5212,12 +5938,49 @@ def stripe_webhook():
                 entry.paid_at = datetime.utcnow()
             entry.donation_amount_pence = stripe_field(intent, "amount_received")
             db.session.commit()
+        send_charity_receipt(entry.charity, [entry.number], account, intent)
     except Exception:
         db.session.rollback()
         app.logger.exception("Could not reconcile Stripe payment")
         return ("Payment reconciliation failed", 500)
 
     return ("OK", 200)
+
+
+def send_charity_receipt(charity, ticket_numbers, account, intent):
+    if stripe_field(intent, "status") != "succeeded" or stripe_field(intent, "currency") != "gbp":
+        return
+    amount = stripe_field(intent, "amount_received") or 0
+    if amount <= 0:
+        return
+    intent_id = intent["id"]
+    key = (intent_id, account)
+    receipt = db.session.get(CharityReceipt, key)
+    if not receipt:
+        if not charity.charity_receipt_enabled or not charity.charity_receipt_email:
+            return
+        numbers = ", ".join(map(str, ticket_numbers))
+        receipt = CharityReceipt(
+            payment_intent_id=intent_id, stripe_account_id=account,
+            recipient=charity.charity_receipt_email, subject=f"Payment confirmation · {charity.name}",
+            message=f"Campaign: {charity.name}\nAmount paid: £{format_pounds(amount)}\n"
+                    f"Ticket numbers: {numbers}\nPayment reference: {intent_id}",
+        )
+        db.session.add(receipt)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            receipt = db.session.get(CharityReceipt, key)
+            if receipt is None:
+                raise
+    if receipt.sent_at is not None:
+        return
+    delivery_key = sha256(f"{account}:{intent_id}".encode()).hexdigest()
+    send_site_email({"to": [receipt.recipient], "subject": receipt.subject, "text": receipt.message},
+                    f"charity-receipt-{delivery_key}")
+    receipt.sent_at = datetime.utcnow()
+    db.session.commit()
 
 
 @app.route("/<slug>/donation-success")
@@ -5633,6 +6396,7 @@ def admin_delete_charity(slug):
         flash("This campaign still has payment reservations. Wait for them to finish before deleting it.")
         return redirect(url_for("admin_charities"))
     delete_entries(entries)
+    TicketOrder.query.filter_by(charity_id=c.id).delete(synchronize_session=False)
     CharityUser.query.filter_by(charity_id=c.id).delete(synchronize_session=False)
 
     db.session.delete(c)
@@ -5653,6 +6417,21 @@ def edit_charity(slug):
 
     if request.method == "POST":
         charity.name = request.form.get("name", charity.name).strip()
+        if "winner_name" in request.form:
+            winner_name = request.form["winner_name"].strip()
+            if len(winner_name) > 160:
+                msg = "The winner’s name must be 160 characters or fewer."
+            else:
+                charity.winner_name = winner_name or None
+        if "charity_receipt_email" in request.form:
+            charity.charity_receipt_enabled = bool(request.form.get("charity_receipt_enabled"))
+            address = request.form["charity_receipt_email"].strip()
+            if (address or charity.charity_receipt_enabled) and (
+                len(address) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", address)
+            ):
+                msg = "Enter a valid email address for charity receipt copies."
+            else:
+                charity.charity_receipt_email = address or None
         charity.donation_url = request.form.get("donation_url", charity.donation_url).strip() or None
         # Stripe Connect account (acct_...)
         stripe_acct = (request.form.get("stripe_account_id") or "").strip()
@@ -5818,6 +6597,14 @@ def edit_charity(slug):
             charity.hold_amount_pence = max(raw_hold, min_hold_pence)
         except ValueError:
             msg = "Invalid hold amount."
+
+        if "max_tickets_per_order" in request.form:
+            enabled = bool(request.form.get("multiple_tickets_enabled"))
+            quantity = request.form.get("max_tickets_per_order", type=int)
+            if enabled and (quantity is None or not 2 <= quantity <= charity.max_number):
+                msg = "Choose a maximum between 2 and the campaign’s total ticket count."
+            else:
+                charity.max_tickets_per_order = quantity if enabled else 1
 
         # Fixed price settings
         charity.fixed_price_enabled = bool(request.form.get("fixed_price_enabled"))
@@ -6102,6 +6889,30 @@ def edit_charity(slug):
         Fixed ticket price (£) <span class="muted" style="font-size:12px;">(only required if Fixed Price Mode is enabled)</span>
         <input type="number" min="0" step="0.01" name="fixed_ticket_price_gbp"
                value="{{ charity.fixed_ticket_price_pence|pounds }}">
+      </label>
+
+      <h4 style="margin-top:16px">Tickets per purchase</h4>
+      <label class="row">
+        <input type="checkbox" name="multiple_tickets_enabled" value="1" {% if charity.max_tickets_per_order > 1 %}checked{% endif %}>
+        <span>Allow multiple tickets in one purchase</span>
+      </label>
+      <label>Maximum tickets per purchase
+        <input type="number" name="max_tickets_per_order" min="2" value="{{ [2, charity.max_tickets_per_order]|max }}">
+        <span class="muted">Checkout also limits the quantity to remaining stock and the card payment limit.</span>
+      </label>
+
+      <h4 style="margin-top:16px">Winner and receipt copies</h4>
+      <label>Winner’s public display name <span class="muted">(optional)</span>
+        <input name="winner_name" maxlength="160" value="{{ charity.winner_name or '' }}">
+        <span class="muted">Shown on the homepage card and campaign page. Clear the name to remove it.</span>
+      </label>
+      <label class="row">
+        <input type="checkbox" name="charity_receipt_enabled" value="1" {% if charity.charity_receipt_enabled %}checked{% endif %}>
+        <span>Email the charity a copy of each payment confirmation</span>
+      </label>
+      <label>Charity receipt email
+        <input type="email" name="charity_receipt_email" maxlength="254" value="{{ charity.charity_receipt_email or '' }}">
+        <span class="muted">Copies include the payment amount, ticket numbers and payment reference.</span>
       </label>
 
       <h4 style="margin-top:16px">Stripe Connect</h4>
@@ -6402,10 +7213,15 @@ ENTRY_OVERVIEW = """
 """
 
 
-def ticket_inventory(charity):
-    rows = db.session.query(Entry.number, Entry.paid).filter(
-        Entry.charity_id == charity.id
-    ).all()
+def ticket_inventory(charity, *, show_only_revealed=False):
+    query = db.session.query(Entry.number, Entry.paid).filter(Entry.charity_id == charity.id)
+    if show_only_revealed:
+        query = query.filter(
+            Entry.number_display_pending.is_(False),
+            db.or_(Entry.ticket_order_token.is_not(None), Entry.payment_intent_id.is_(None),
+                   ~Entry.payment_intent_id.startswith("pending:")),
+        )
+    rows = query.all()
     taken = {row.number for row in rows if 1 <= row.number <= charity.max_number}
     return dict(taken=sorted(taken), sold=sum(bool(row.paid) for row in rows), total=charity.max_number,
                 available=[n for n in range(1, charity.max_number + 1) if n not in taken])
@@ -6436,9 +7252,9 @@ def inventory_csv(area, slug):
 def dashboard_status(area, slug):
     charity = entries_campaign(area, slug, dashboard=True)
     deadline = campaign_draw_deadline(charity)
-    inventory = ticket_inventory(charity)
+    inventory = ticket_inventory(charity, show_only_revealed=True)
     return jsonify(taken=inventory["taken"], available=inventory["available"],
-                   sold=inventory["sold"], total=inventory["total"],
+                   sold=inventory["sold"], total=inventory["total"], left=len(inventory["available"]),
                    draw=deadline.isoformat() if deadline else None
     ), 200, {"Cache-Control": "no-store"}
 
@@ -6494,7 +7310,9 @@ def live_dashboard(area, slug):
       <footer>
         <p id="live-update" class="muted" role="status"></p>
         <p id="fullscreen-status" class="muted" role="status"></p>
-        <strong id="live-sold"></strong>
+        <div class="row" style="justify-content:space-between">
+          <strong id="live-sold"></strong><strong id="live-left"></strong>
+        </div>
         <div class="progress" style="margin-top:6px"><i id="live-progress"></i></div>
       </footer>
     </section>
@@ -6560,7 +7378,7 @@ def live_dashboard(area, slug):
         try {
           const response = await fetch(endpoint, {cache:'no-store'});
           if (response.status === 403) {
-            ['live-grid','live-taken','live-available','live-sold'].forEach(id => byId(id).textContent = '');
+            ['live-grid','live-taken','live-available','live-sold','live-left'].forEach(id => byId(id).textContent = '');
             byId('live-progress').style.width = '0%';
             byId('live-update').textContent = 'Dashboard access has ended.';
             return;
@@ -6588,6 +7406,7 @@ def live_dashboard(area, slug):
           }
           const pct = data.total ? Math.floor(100 * data.sold / data.total) : 0;
           byId('live-sold').textContent = 'Tickets sold: ' + data.sold + ' / ' + data.total + ' (' + pct + '%)';
+          byId('live-left').textContent = 'Tickets left: ' + data.left;
           byId('live-progress').style.width = Math.min(100, pct) + '%';
           byId('live-update').textContent = '';
         } catch { byId('live-update').textContent = 'Could not refresh. Retrying…'; }
@@ -7326,7 +8145,7 @@ def partner_login():
     <h2>Partner Login</h2>
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit>
-      <label>Campaign name <input type="text" name="slug" placeholder="thekehilla" required></label>
+      <label>Campaign name <input type="text" name="slug" required></label>
       <label>Username <input type="text" name="username" required></label>
       <label>Password <input type="password" name="password" required></label>
       <div style="margin-top:8px"><button class="btn">Log in</button></div>
@@ -7767,10 +8586,16 @@ def migrate_campaign_features():
             "campaign_terms_html": "TEXT",
             "extra_skill_questions_json": "TEXT",
             "auto_capture_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
+            "winner_name": "VARCHAR(160)",
+            "max_tickets_per_order": "INTEGER NOT NULL DEFAULT 1",
+            "charity_receipt_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
+            "charity_receipt_email": "VARCHAR(254)",
         },
         "entry": {
             "donation_amount_pence": "INTEGER",
             "auto_capture_intent": "VARCHAR(255)",
+            "ticket_order_token": "VARCHAR(32) REFERENCES ticket_order(token)",
+            "number_display_pending": "BOOLEAN NOT NULL DEFAULT FALSE",
             "entries_paid_override": "BOOLEAN",
             "entries_paid_override_at": "TIMESTAMP",
         },
@@ -7786,8 +8611,17 @@ def migrate_campaign_features():
             for name, definition in additions.items():
                 if name not in existing:
                     conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+            if table == "entry" and "number_display_pending" not in existing:
+                conn.exec_driver_sql(
+                    "UPDATE entry SET number_display_pending = TRUE WHERE ticket_order_token IN "
+                    "(SELECT token FROM ticket_order WHERE state = 'reserved') "
+                    "OR (ticket_order_token IS NULL AND payment_intent_id LIKE 'pending:%')"
+                )
         conn.exec_driver_sql(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_entry_auto_capture ON entry (auto_capture_intent)"
+        )
+        conn.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_entry_ticket_order_token ON entry (ticket_order_token)"
         )
         missing = conn.execute(text(
             "SELECT id, charity_id FROM entry WHERE payment_ref IS NULL ORDER BY charity_id, id"
@@ -7954,25 +8788,28 @@ def contact_form_page(body, title, **context):
 
 
 def send_contact_message(values, token):
-    api_key = os.environ.get("CONTACT_RESEND_API_KEY")
-    sender = os.environ.get("CONTACT_FROM_EMAIL")
-    if not api_key or not sender:
-        app.logger.warning("Contact email settings missing (API key present: %s, sender present: %s)", bool(api_key), bool(sender))
-        raise ValueError("Contact email delivery is not configured")
     phone_line = f"Phone: {values['phone']}\n" if values.get("phone") else ""
     payload = {
-        "from": sender,
         "to": [CONTACT_EMAIL],
         "reply_to": values["email"],
         "subject": "Get My Number website enquiry",
         "text": f"From: {values['first_name']} {values['last_name']} <{values['email']}>\n{phone_line}\n{values['message']}",
     }
+    send_site_email(payload, f"contact-{token}")
+
+
+def send_site_email(payload, idempotency_key):
+    api_key = os.environ.get("CONTACT_RESEND_API_KEY")
+    sender = os.environ.get("CONTACT_FROM_EMAIL")
+    if not api_key or not sender:
+        raise ValueError("Website email delivery is not configured")
+    payload = {"from": sender, **payload}
     mail_request = Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
                            headers={"Authorization": f"Bearer {api_key}",
                                     "Content-Type": "application/json",
                                     "Accept": "application/json",
                                     "User-Agent": "GetMyNumber-Contact/1.0",
-                                    "Idempotency-Key": f"contact-{token}"})
+                                    "Idempotency-Key": idempotency_key})
     with urlopen(mail_request, timeout=8) as response:
         if not json.load(response).get("id"):
             raise ValueError("Contact email provider did not accept the message")
