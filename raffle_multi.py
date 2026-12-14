@@ -8652,13 +8652,14 @@ def seed_staging_checkout_qa():
         STRIPE_SECRET_KEY, http_client=stripe.RequestsClient(timeout=5), max_network_retries=0
     )
     accounts = []
+    enabled_accounts = []
     try:
         page = client.v1.accounts.list({"limit": 100})
         if not page.has_more:
+            enabled_accounts = [account for account in page.data if account.charges_enabled]
             accounts = [
-                account for account in page.data
-                if account.charges_enabled
-                and (
+                account for account in enabled_accounts
+                if (
                     getattr(getattr(account, "metadata", None), "charity_slug", None) == slug
                     or getattr(getattr(account, "business_profile", None), "name", None) == "Checkout QA"
                 )
@@ -8682,6 +8683,9 @@ def seed_staging_checkout_qa():
         except stripe.StripeError as exc:
             app.logger.warning("Staging Checkout QA v2 sandbox lookup failed (%s)", type(exc).__name__)
 
+    if not accounts and len(enabled_accounts) == 1:
+        accounts = enabled_accounts
+
     db.session.add(Charity(
         slug=slug,
         name="Checkout QA",
@@ -8694,7 +8698,10 @@ def seed_staging_checkout_qa():
     ))
     db.session.commit()
     if len(accounts) != 1:
-        app.logger.warning("Staging Checkout QA was restored without a unique charge-enabled sandbox account")
+        app.logger.warning(
+            "Staging Checkout QA was restored without a unique sandbox account (%s enabled accounts found)",
+            len(enabled_accounts),
+        )
 
 
 with app.app_context():
