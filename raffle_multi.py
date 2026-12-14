@@ -3847,29 +3847,35 @@ def authorise_hold(slug):
     hold_gbp = int(hold_pence // 100)
     quantity = pending.get("quantity", 1)
 
-    if quantity > 1:
-        return render_ticket_order_authorisation(charity, pending)
+    multiple = quantity > 1
+    fixed = pending["ticket_order_mode"] == "fixed" if multiple else charity.fixed_price_enabled
+    automatic = pending["ticket_order_mode"] == "auto" if multiple else charity.auto_capture_enabled
+    ticket_words = "your tickets" if multiple else "your ticket"
 
-    if getattr(charity, "fixed_price_enabled", False):
-        price_gbp = format_pounds(charity.fixed_ticket_price_pence)
+    if fixed:
+        total_pence = pending["ticket_unit_pence"] * quantity if multiple else charity.fixed_ticket_price_pence
+        price_gbp = format_pounds(total_pence)
         ticks_block = build_ticks_block([
-            f"You will be charged <strong>&pound;{price_gbp}</strong> for your ticket",
+            f"You will be charged <strong>&pound;{price_gbp}</strong> for {ticket_words}",
             "Payment is processed immediately by Stripe",
+            "After payment, you will be redirected to reveal your ticket numbers" if multiple else
             "After payment, you will be redirected to your confirmation page",
         ], wrap_card=False)
 
         title_text = "Confirm your purchase"
-        intro_1 = "You are about to purchase a ticket at a fixed price."
+        intro_1 = f"You are about to purchase {quantity} tickets at a fixed price." if multiple else "You are about to purchase a ticket at a fixed price."
         intro_2 = "We will redirect you to Stripe to complete payment securely."
         button_text = "Continue to Stripe Checkout"
 
     else:
-        hold_pence = int(pending.get("hold_amount_pence") or 0)
+        hold_pence = pending["ticket_unit_pence"] * quantity if multiple else int(pending.get("hold_amount_pence") or 0)
         hold_gbp = int(hold_pence // 100)
+        hold_label = display_amount_pounds(hold_pence) if multiple else hold_gbp
 
         ticks_block = build_ticks_block([
-            f"<strong>&pound;{hold_gbp}</strong> will be temporarily held on your card",
-            f"You will be allocated a random number after authorisation",
+            f"<strong>&pound;{hold_label}</strong> will be temporarily held on your card",
+            "You will be allocated random numbers after authorisation" if multiple else
+            "You will be allocated a random number after authorisation",
             f"Any remaining hold will be released and returned to you.",
         ], wrap_card=False)
 
@@ -3877,11 +3883,17 @@ def authorise_hold(slug):
         intro_1 = "We will place a temporary card authorisation to reserve your entry."
         intro_2 = ("Once your number is revealed, you are committed to "
                    "<strong>confirming your donation</strong> in support of the charity.")
-        if charity.auto_capture_enabled:
-            intro_2 = (
-                f"When you press Get My Number, you agree to be charged the revealed number in pounds "
-                f"(£1 to £{charity.max_number}). Stripe releases the unused hold after the charge."
-            )
+        if multiple:
+            intro_2 = "Once your numbers are revealed, you can confirm your donation in support of the charity."
+        if automatic:
+            if multiple:
+                intro_2 = ("When you press Get My Number, you agree to be charged the combined value of your "
+                           "ticket numbers in pounds. Stripe releases the unused hold after the charge.")
+            else:
+                intro_2 = (
+                    f"When you press Get My Number, you agree to be charged the revealed number in pounds "
+                    f"(£1 to £{charity.max_number}). Stripe releases the unused hold after the charge."
+                )
         button_text = "Continue to Card Authorisation"
 
     step_current, step_total = flow_step_meta(charity, "authorise")
@@ -4005,6 +4017,10 @@ def format_pounds(pence):
     return f"{pounds}.{remainder:02d}"
 
 
+def display_amount_pounds(pence):
+    return format_pounds(pence).removesuffix(".00")
+
+
 def pending_fixed_entry(entry):
     return (entry.payment_intent_id or "").startswith("pending:") or (
         bool(entry.auto_capture_intent) and not entry.paid
@@ -4069,32 +4085,6 @@ def reconcile_fixed_checkout(reservation, account, intent):
         return entry
     return None
 
-
-
-def render_ticket_order_authorisation(charity, pending):
-    quantity = pending["quantity"]
-    total_pence = quantity * pending["ticket_unit_pence"]
-    mode = pending["ticket_order_mode"]
-    step, total_steps = flow_step_meta(charity, "authorise")
-    return render("""
-    <div class="hero">
-      <h1>Confirm your {{ quantity }} tickets</h1>
-      {% if mode == "fixed" %}
-        <p>Stripe will charge <strong>£{{ total_pence|pounds }}</strong> for your tickets.</p>
-      {% else %}
-        <p>Stripe will temporarily hold <strong>£{{ total_pence|pounds }}</strong> for all {{ quantity }} tickets.</p>
-        <p>Your numbers are revealed after authorisation. The unused part of the hold is released after payment.</p>
-        {% if mode == "auto" %}
-          <p>Your card will be charged the combined value of your numbers when you start the reveal.</p>
-        {% endif %}
-      {% endif %}
-      <form method="post" data-safe-submit action="{{ checkout_url('start_hold', slug=charity.slug) }}">
-        <button class="btn" type="submit">Continue to Stripe</button>
-      </form>
-    </div>
-    """, charity=charity, quantity=quantity, total_pence=total_pence, mode=mode,
-        title="Confirm your tickets", step_current=step, step_total=total_steps,
-        flow_progress_pct=flow_progress_pct(charity, "authorise"))
 
 
 def order_entries(order):
@@ -4245,6 +4235,10 @@ def complete_ticket_order(order, intent):
     if order.state == "released":
         return False
     if order.state == "paid":
+        receipt_url = expanded_receipt_url(intent)
+        if receipt_url and not order.receipt_url:
+            order.receipt_url = receipt_url
+            db.session.commit()
         return True
     entries = order_entries(order)
     if len(entries) != order.quantity:
@@ -4368,6 +4362,61 @@ def ticket_order_reveal(slug):
     return jsonify(numbers=numbers, total=amount // 100)
 
 
+FIXED_CONFIRMATION = """
+    <div class="hero">
+      <h1>Thank you — you're all set</h1>
+      <p class="muted" style="margin-top:10px;line-height:1.5;">
+        Your payment has been received and your entry is confirmed.
+      </p>
+      {% if ticket_numbers %}
+      <p>Your ticket numbers: <strong>{{ ticket_numbers|join(', ') }}</strong></p>
+      {% else %}
+      <p>Your ticket number: <strong>{{ entry.number }}</strong></p>
+      {% endif %}
+      {% if entry and entry.number_display_pending %}
+      <script>
+      window.addEventListener("DOMContentLoaded", () => {
+        fetch({{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }}, {
+          method:"POST", keepalive:true, headers:{"X-Reveal-Token":{{ reveal_token|tojson }}}
+        }).catch(() => {});
+      });
+      </script>
+      {% endif %}
+
+      <div class="card secondary" style="margin-top:14px;">
+        <div style="font-size:14px;">
+          {{ ticks_block_final|safe }}
+        </div>
+      </div>
+
+      {% if receipt_url %}
+        <div class="row" style="margin-top:14px; gap:10px; justify-content:flex-start;">
+          <form action="{{ receipt_url }}" method="GET" target="_blank" style="margin:0;">
+            <button class="btn" type="submit">View Receipt</button>
+          </form>
+        </div>
+      {% endif %}
+
+      <div class="row" style="margin-top:14px; gap:10px; justify-content:center;">
+        <a class="btn pill outline" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to Campaign</a>
+        <a class="btn pill outline" href="{{ url_for('home') }}">Back to Home</a>
+      </div>
+    </div>
+    """
+
+
+TICKET_WHEEL = """
+     <div id="wheel-zone" style="display:none; margin:18px auto 0; width:220px;">
+       <div class="wheel-wrap">
+         <div class="wheel-pointer"></div>
+         <div class="wheel" id="wheel"></div>
+         <div class="wheel-center"></div>
+       </div>
+       <div class="muted" style="margin-top:10px;">Spinning...</div>
+     </div>
+"""
+
+
 @app.route("/<slug>/ticket-order", methods=["GET", "POST"])
 def ticket_order_finish(slug):
     flow, order = current_ticket_order(slug)
@@ -4400,60 +4449,137 @@ def ticket_order_finish(slug):
 
     paid = order.state == "paid"
     if paid and flow.get("multi_numbers_revealed") == order.token:
-        total_paid = order.unit_pence * order.quantity if order.mode == "fixed" else order.capture_pence
-        return render("""
-        <div class="hero">
-          <h1>Your tickets are confirmed</h1>
-          {% if total_paid %}<p>Paid <strong>£{{ total_paid|pounds }}</strong> for {{ order.quantity }} tickets.</p>
-          {% else %}<p>Your entry is confirmed with no donation.</p>{% endif %}
-          <p>Your ticket numbers: <strong>{{ numbers|join(', ') }}</strong></p>
-          {% if order.mode != "fixed" %}
-            <p><strong>£{{ released|pounds }}</strong> of your card hold will be released.</p>
-          {% endif %}
-          {% if order.receipt_url %}<a class="pill" href="{{ order.receipt_url }}" target="_blank" rel="noopener">View receipt</a>{% endif %}
-          <a class="pill" href="{{ url_for('charity_page', slug=slug) }}">Back to campaign</a>
-        </div>
-        """, charity=order.charity, title="Tickets confirmed", order=order, slug=slug,
-            numbers=numbers, total_paid=total_paid,
-            released=order.unit_pence * order.quantity - total_paid)
+        if order.mode != "fixed":
+            return render_donation_confirmation(None, order.charity, order.receipt_url,
+                                                ticket_order=order, ticket_numbers=numbers)
+        total_paid = format_pounds(order.unit_pence * order.quantity)
+        charity = order.charity
+        step, steps = flow_step_meta(charity, "confirmed")
+        return render(
+            FIXED_CONFIRMATION, charity=charity, entry=None, ticket_numbers=numbers,
+            receipt_url=order.receipt_url, title=f"{charity.name} – Thank you",
+            ticks_block_final=build_ticks_block([
+                f"Paid <strong>&pound;{total_paid}</strong> to <strong>{charity.name}</strong>",
+                "Your entry has been confirmed",
+            ], wrap_card=False),
+            step_current=step, step_total=steps, flow_progress_pct=100,
+        )
+
+    hold_total = order.unit_pence * order.quantity
+    ticks_block = build_ticks_block([
+        "<strong>&pound;<span id='hold-amt'></span></strong> temporarily held on your card",
+        "You donate <strong>&pound;<span id='pay-amt'></span></strong>",
+        "<strong>&pound;<span id='release-amt'></span></strong> will be released",
+    ], wrap_card=False)
+    phase = "confirmed" if order.mode == "fixed" else "reveal"
+    step, steps = flow_step_meta(order.charity, phase)
     return render("""
-    <div class="hero" style="text-align:center">
-      <h1>Reveal your {{ order.quantity }} numbers</h1>
-      <button class="btn" type="button" id="multi-reveal">Get My Numbers</button>
-      <p id="multi-reveal-status" role="status"></p>
-      <ol id="multi-numbers" aria-label="Your ticket numbers"
-          style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;list-style:none"></ol>
-      <div id="multi-next" hidden>
-        {% if order.mode == "manual" and not paid %}
-          <p>Total value of your numbers: <strong>£<span id="multi-total"></span></strong></p>
-          <form method="post" action="{{ checkout_url('ticket_order_finish', slug=slug) }}" data-safe-submit>
-            {% if order.optional_donation %}
-              <label>Donation amount (£)
-                <input type="number" id="multi-amount" name="amount_gbp" min="0"
-                       max="{{ hold_total|pounds }}" step="0.01" required>
+    <div class="hero">
+      <div style="text-align:center;">
+        <h1>Your Ticket Numbers</h1>
+        <p class="muted">Press the button to reveal your ticket numbers.</p>
+      </div>
+
+      <div style="text-align:center;">
+        <button id="reveal-btn" class="btn" type="button">Get My Number</button>
+        <div id="reveal-status" class="small muted" role="status" style="display:none;">
+          Revealing your ticket numbers…
+        </div>
+        """ + TICKET_WHEEL + """
+        <ol id="multi-numbers" aria-label="Your ticket numbers"
+            style="display:flex;flex-wrap:wrap;gap:8px clamp(12px,4vw,30px);justify-content:center;list-style:none;margin-top:18px;"></ol>
+        <div id="result" style="display:none;margin-top:18px;">
+          {% if order.mode != "fixed" %}
+          <div class="muted" style="margin-top:6px;">
+            Ticket numbers = <strong>&pound;<span id="multi-total"></span></strong>
+          </div>
+          {% endif %}
+
+          <div id="confirm-card" style="margin-top:14px;">
+            {% if order.mode != "fixed" %}
+            <div class="card secondary" style="margin-top:0;">
+              <div style="font-size:14px;">{{ ticks_block|safe }}</div>
+            </div>
+            {% endif %}
+
+            {% if order.mode == "manual" and not paid %}
+            <form method="post" action="{{ checkout_url('ticket_order_finish', slug=slug) }}" data-safe-submit style="margin-top:14px;">
+              {% if order.optional_donation %}
+              <label style="display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">
+                <span>Donation amount (GBP)</span>
+                <input type="number" id="multi-amount" name="amount_gbp" min="0" max="{{ hold_total|pounds }}"
+                       step="0.01" required style="max-width:140px;width:140px;text-align:center;">
               </label>
+              <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px;">
+                <button type="button" class="pill" id="use-total">Use my numbers (£<span id="use-total-value"></span>)</button>
+              </div>
+              {% endif %}
+              <button class="btn" type="submit" style="width:100%;margin-top:12px;">
+                {% if order.optional_donation %}Confirm Donation{% else %}Confirm &amp; Donate{% endif %}
+              </button>
+              {% if order.allow_zero %}
+              <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                <button class="btn btn-discreet" type="submit" name="no_donation" value="1" formnovalidate>Continue without donating</button>
+              </div>
+              {% endif %}
+            </form>
+            {% else %}
+            <a class="btn" style="width:100%;margin-top:12px;" href="{{ checkout_url('ticket_order_finish', slug=slug) }}">Continue to confirmation</a>
             {% endif %}
-            <button class="btn" type="submit">Confirm donation</button>
-            {% if order.allow_zero %}
-              <button class="pill" type="submit" name="no_donation" value="1" formnovalidate>Continue without donating</button>
-            {% endif %}
-          </form>
-        {% else %}
-          <a class="btn" href="{{ checkout_url('ticket_order_finish', slug=slug) }}">Continue to confirmation</a>
-        {% endif %}
+          </div>
+        </div>
       </div>
     </div>
     <script>
     (() => {
-      const button = document.getElementById('multi-reveal');
-      const status = document.getElementById('multi-reveal-status');
+      const button = document.getElementById('reveal-btn');
+      const status = document.getElementById('reveal-status');
       const numbers = document.getElementById('multi-numbers');
+      const zone = document.getElementById('wheel-zone');
+      const wheel = document.getElementById('wheel');
       const endpoint = {{ checkout_url('ticket_order_reveal', slug=slug)|tojson }};
       const headers = {'X-Reveal-Token': {{ token|tojson }}};
+      const amount = document.getElementById('multi-amount');
+      const holdPence = {{ hold_total|tojson }};
+      const totalLabel = document.getElementById('multi-total');
+      const useTotal = document.getElementById('use-total');
+      const formatAmount = pence => (pence / 100).toFixed(pence % 100 ? 2 : 0);
       let acknowledged = 0;
+      let matchingPence = 0;
+
+      function updateAmounts(donationPence) {
+        document.getElementById('hold-amt').textContent = formatAmount(holdPence);
+        document.getElementById('pay-amt').textContent = formatAmount(donationPence);
+        document.getElementById('release-amt').textContent = formatAmount(holdPence - donationPence);
+      }
+
+      if (amount) {
+        amount.addEventListener('input', () => {
+          if (amount.validity.valid) updateAmounts(Math.round(Number(amount.value) * 100));
+        });
+        useTotal.addEventListener('click', () => {
+          amount.value = formatAmount(matchingPence);
+          updateAmounts(matchingPence);
+        });
+      }
+
+      async function spin(number) {
+        zone.style.display = 'block';
+        wheel.style.transition = 'none';
+        wheel.style.transform = 'rotate(0deg)';
+        void wheel.offsetWidth;
+        const segment = 360 / 36;
+        const landing = Math.round(((number * 23) % 360) / segment) * segment + segment / 2;
+        wheel.style.transition = 'transform 3.2s cubic-bezier(0.12, 0.75, 0.18, 1)';
+        wheel.style.transform = 'rotate(' + (360 * 7 + landing) + 'deg)';
+        await new Promise(resolve => setTimeout(resolve, 3400));
+      }
+
       button.addEventListener('click', async () => {
         button.disabled = true;
-        status.textContent = 'Getting your numbers…';
+        button.style.display = 'none';
+        status.style.display = 'block';
+        status.textContent = 'Revealing your ticket numbers…';
         try {
           const response = await fetch(endpoint, {method: 'POST', headers});
           const result = await response.json();
@@ -4461,9 +4587,9 @@ def ticket_order_finish(slug):
           for (let index = acknowledged; index < result.numbers.length; index++) {
             const number = result.numbers[index];
             if (numbers.children.length === index) {
-              if (index) await new Promise(resolve => setTimeout(resolve, 3000));
+              await spin(number);
               const chip = document.createElement('li');
-              chip.className = 'pill';
+              chip.className = 'big-number';
               chip.textContent = number;
               numbers.appendChild(chip);
               status.textContent = 'Ticket ' + (index + 1) + ' of ' + result.numbers.length + ': ' + number;
@@ -4471,24 +4597,34 @@ def ticket_order_finish(slug):
             const acknowledgement = await fetch(endpoint, {
               method: 'POST', headers, body: new URLSearchParams({shown: number}), keepalive: true
             });
-            if (!acknowledgement.ok) throw new Error('Your number is shown. Press Get My Numbers to retry the update.');
+            if (!acknowledgement.ok) throw new Error('Your number is shown. Press Get My Number to retry the update.');
             acknowledged++;
           }
-          const total = document.getElementById('multi-total');
-          const amount = document.getElementById('multi-amount');
-          if (total) total.textContent = result.total;
-          if (amount) amount.value = result.total;
+          if (totalLabel) {
+            matchingPence = Math.round(result.total * 100);
+            totalLabel.textContent = formatAmount(matchingPence);
+            updateAmounts(matchingPence);
+            if (amount) {
+              amount.value = formatAmount(matchingPence);
+              document.getElementById('use-total-value').textContent = formatAmount(matchingPence);
+            }
+          }
+          zone.style.display = 'none';
+          status.style.display = 'none';
+          document.getElementById('result').style.display = 'block';
           button.remove();
-          document.getElementById('multi-next').hidden = false;
         } catch (error) {
+          zone.style.display = 'none';
           status.textContent = error.message;
+          button.style.display = '';
           button.disabled = false;
         }
       });
     })();
     </script>
-    """, charity=order.charity, title="Your ticket numbers", order=order, slug=slug, paid=paid,
-        hold_total=order.unit_pence * order.quantity,
+    """, charity=order.charity, title="Hold Confirmed" if order.mode != "fixed" else "Your Ticket Numbers",
+        order=order, slug=slug, paid=paid, ticks_block=ticks_block, hold_total=hold_total,
+        step_current=step, step_total=steps, flow_progress_pct=flow_progress_pct(order.charity, phase),
         token=flow.setdefault("multi_reveal_token", uuid4().hex))
 
 
@@ -4810,14 +4946,7 @@ def hold_success(slug):
        Revealing your ticket number…
      </div>
 
-     <div id="wheel-zone" style="display:none; margin:18px auto 0; width:220px;">
-       <div class="wheel-wrap">
-         <div class="wheel-pointer"></div>
-         <div class="wheel" id="wheel"></div>
-         <div class="wheel-center"></div>
-       </div>
-       <div class="muted" style="margin-top:10px;">Spinning...</div>
-     </div>
+""" + TICKET_WHEEL + """
 
      <div id="result" style="display:none; margin-top:18px;">
        <div class="big-number" id="ticket-num"></div>
@@ -5265,43 +5394,7 @@ def success(slug):
     flow.pop("skill_attempts", None)
     flow.pop("reveal_entry_id", None)
 
-    body = """
-    <div class="hero">
-      <h1>Thank you — you're all set</h1>
-      <p class="muted" style="margin-top:10px;line-height:1.5;">
-        Your payment has been received and your entry is confirmed.
-      </p>
-      <p>Your ticket number: <strong>{{ entry.number }}</strong></p>
-      {% if entry.number_display_pending %}
-      <script>
-      window.addEventListener("DOMContentLoaded", () => {
-        fetch({{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }}, {
-          method:"POST", keepalive:true, headers:{"X-Reveal-Token":{{ reveal_token|tojson }}}
-        }).catch(() => {});
-      });
-      </script>
-      {% endif %}
-
-      <div class="card secondary" style="margin-top:14px;">
-        <div style="font-size:14px;">
-          {{ ticks_block_final|safe }}
-        </div>
-      </div>
-
-      {% if receipt_url %}
-        <div class="row" style="margin-top:14px; gap:10px; justify-content:flex-start;">
-          <form action="{{ receipt_url }}" method="GET" target="_blank" style="margin:0;">
-            <button class="btn" type="submit">View Receipt</button>
-          </form>
-        </div>
-      {% endif %}
-
-      <div class="row" style="margin-top:14px; gap:10px; justify-content:center;">
-        <a class="btn pill outline" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to Campaign</a>
-        <a class="btn pill outline" href="{{ url_for('home') }}">Back to Home</a>
-      </div>
-    </div>
-    """
+    body = FIXED_CONFIRMATION
 
     return render(
         body,
@@ -5568,12 +5661,19 @@ def confirm_payment(entry_id):
     return render_donation_confirmation(entry, charity, receipt_url)
 
 
-def render_donation_confirmation(entry, charity, receipt_url):
-    amount_pence = entry.donation_amount_pence or 0
-    held_pence = entry.hold_amount_pence or HOLD_AMOUNT_PENCE
-    paid_gbp = amount_pence // 100
-    held_gbp = held_pence // 100
-    released_gbp = max(0, held_gbp - paid_gbp)
+def render_donation_confirmation(entry, charity, receipt_url, *, ticket_order=None, ticket_numbers=None):
+    if ticket_order:
+        amount_pence = ticket_order.capture_pence or 0
+        held_pence = ticket_order.unit_pence * ticket_order.quantity
+        paid_gbp = display_amount_pounds(amount_pence)
+        held_gbp = display_amount_pounds(held_pence)
+        released_gbp = display_amount_pounds(max(0, held_pence - amount_pence))
+    else:
+        amount_pence = entry.donation_amount_pence or 0
+        held_pence = entry.hold_amount_pence or HOLD_AMOUNT_PENCE
+        paid_gbp = amount_pence // 100
+        held_gbp = held_pence // 100
+        released_gbp = max(0, held_gbp - paid_gbp)
     ticks_block_final = build_ticks_block([
         f"Paid <strong>&pound;{paid_gbp}</strong> to <strong>{charity.name}</strong>",
         f"<strong>&pound;{held_gbp}</strong> was temporarily held",
@@ -5587,6 +5687,9 @@ def render_donation_confirmation(entry, charity, receipt_url):
     <div style="text-align:center;">
       <h1>Confirmed Donation</h1>
       <p class="muted">You’re all set — Good luck!</p>
+      {% if ticket_numbers %}
+      <p style="margin-top:8px;">Your ticket numbers: <strong>{{ ticket_numbers|join(', ') }}</strong></p>
+      {% endif %}
     </div>
 
     <!-- Secondary card: ONLY the 3 tick lines -->
@@ -5655,6 +5758,7 @@ def render_donation_confirmation(entry, charity, receipt_url):
         paid_gbp=paid_gbp,
         held_gbp=held_gbp,
         released_gbp=released_gbp,
+        ticket_numbers=ticket_numbers,
         ticks_block_final=ticks_block_final,
         step_current=step_current,
         step_total=step_total,
