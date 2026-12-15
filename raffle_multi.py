@@ -658,6 +658,11 @@ LAYOUT = """
     margin:0 auto 16px;
   }
 
+  .home-intro{margin-bottom:24px}
+  @media (min-width:641px){
+    .hero .homepage-copy{font-size:1rem}
+  }
+
   .campaign-gallery-page{container-type:inline-size}
   .tiles-grid{
     display:grid;
@@ -903,6 +908,7 @@ LAYOUT = """
 
   .nav-links{
     display:flex;
+    margin-left:auto;
     gap:4px;
     align-items:center;
   }
@@ -1292,13 +1298,7 @@ LAYOUT = """
  }
 
  @media (max-width:640px){
-   .steps-grid{gap:8px}
-   .step-card{padding:8px;overflow-wrap:anywhere}
-   .step-header{gap:5px}
-   .step-icon{width:28px;height:28px;font-size:16px}
-   .step-label{font-size:9px}
-   .step-title{font-size:11px}
-   .step-body{font-size:9px}
+   .steps-grid{grid-template-columns:minmax(0,1fr);gap:12px}
  }
 
  .step-header strong,
@@ -1704,7 +1704,9 @@ LAYOUT = """
 
   .nav{position:relative;z-index:60;min-height:60px}
   .nav-menu{position:relative}
-  .nav-menu-mobile{display:none}
+  @media (min-width:701px) and (max-width:850px){
+    .nav .nav-links a{padding-inline:8px;font-size:14px}
+  }
   .nav-menu summary{list-style:none;cursor:pointer;padding:10px;font-size:22px}
   .nav-menu summary::-webkit-details-marker{display:none}
   .nav-menu > div{position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;box-shadow:var(--shadow)}
@@ -1715,7 +1717,6 @@ LAYOUT = """
   @media(max-width:700px){
     .nav{min-height:48px}
     .nav .nav-links{display:none}
-    .nav-menu-mobile{display:block}
   }
   .nav .wordmark{font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
   .nav .wordmark span{color:var(--brand)}
@@ -1862,7 +1863,8 @@ LAYOUT = """
  </style>
    <script>
      document.addEventListener("click", event => {
-       if (event.target instanceof Element && event.target.closest(".nav")) return;
+       if (event.target instanceof Element && event.target.closest(".nav")
+           && !event.target.closest(".nav-menu a")) return;
        document.querySelectorAll(".nav .nav-menu[open]").forEach(menu => {
          menu.open = false;
        });
@@ -1895,28 +1897,18 @@ LAYOUT = """
          <a class="logo" href="{{ url_for('home') }}">
            <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
-         <div class="nav-links">
-           <a href="{{ url_for('contact') }}">Contact Us</a>
-           <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
-           <a href="{{ url_for('admin_charities') }}">Admin</a>
-           <a href="{{ url_for('partner_login') }}">Partner</a>
-           <details class="nav-menu">
-             <summary aria-label="Menu">☰</summary>
-             <div>
-               <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
-               <a href="{{ url_for('contact') }}">Contact Us</a>
-               <a href="{{ url_for('admin_charities') }}">Admin Log In</a>
-               <a href="{{ url_for('partner_login') }}">Partner Log In</a>
-             </div>
-           </details>
-         </div>
-         <details class="nav-menu nav-menu-mobile">
-           <summary aria-label="Menu">☰</summary>
-           <div><a href="{{ url_for('admin_charities') }}">Admin</a>
-           <a href="{{ url_for('partner_login') }}">Partner</a>
-           <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
-           <a href="{{ url_for('contact') }}">Contact Us</a></div>
-         </details>
+          {% macro main_nav_links() %}
+            <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+            <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
+            <a href="{{ url_for('contact') }}">Contact Us</a>
+            <a href="{{ url_for('admin_charities') }}">Admin Log In</a>
+            <a href="{{ url_for('partner_login') }}">Partner Log In</a>
+          {% endmacro %}
+          <div class="nav-links">{{ main_nav_links() }}</div>
+          <details class="nav-menu">
+            <summary aria-label="Menu">☰</summary>
+            <div>{{ main_nav_links() }}</div>
+          </details>
        </nav>
      <div class="wrap">
 
@@ -2395,8 +2387,8 @@ def compute_hold_amount_pence(charity) -> int:
 HOW_IT_WORKS = """
     <div class="hero" style="text-align:center;align-items:center;">
       <{{ heading_tag }} class="section-title" id="how-it-works" tabindex="-1">How Get My Number Works</{{ heading_tag }}>
-      <p class="muted section-subtitle">
-        Choose a charity campaign and follow the steps below. Each campaign tells you upfront whether you’ll pay a fixed ticket price or use a temporary card hold to get a number.
+      <p class="muted section-subtitle homepage-copy">
+        Choose a charity campaign and follow the steps below.
       </p>
     </div>
 
@@ -2587,9 +2579,9 @@ def home():
     tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past))
 
     body = CAMPAIGN_TILE + """
-    <div class="hero" style="text-align:center;align-items:center;">
+    <div class="hero home-intro" style="text-align:center;align-items:center;">
       <h1 class="section-title">Choose a Charity to Support</h1>
-      <p class="muted section-subtitle">
+      <p class="muted section-subtitle homepage-copy">
         Your contribution matters. Select a charity below to ensure your ticket donation supports a cause you believe in.
       </p>
     </div>
@@ -2609,7 +2601,7 @@ def home():
 
       <div class="hero" style="text-align:center;align-items:center;">
         <h2 class="section-title">Past Campaigns</h2>
-        <p class="muted section-subtitle">
+        <p class="muted section-subtitle homepage-copy">
           Some of the campaigns we have worked on in the past
         </p>
       </div>
