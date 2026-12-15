@@ -15,6 +15,7 @@ from flask import (
 from flask.sessions import SecureCookieSession
 from itsdangerous import BadData, URLSafeTimedSerializer
 import os, random, csv, io, json
+import logging
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -657,6 +658,14 @@ LAYOUT = """
     margin:0 auto 16px;
   }
 
+  .home-section-intro{text-align:center;align-items:center;gap:10px}
+  .home-section-intro .section-title{margin-bottom:0}
+  .home-intro{margin-bottom:12px}
+  .home-intro + .section-title{margin-top:0}
+  @media (min-width:641px){
+    .hero .homepage-copy{font-size:1rem}
+  }
+
   .campaign-gallery-page{container-type:inline-size}
   .tiles-grid{
     display:grid;
@@ -675,6 +684,7 @@ LAYOUT = """
       .tiles-grid{grid-template-columns:repeat(6,minmax(0,153px))}
       .tiles-grid > .cause-tile:last-child:nth-child(2n + 1){grid-column:auto / span 2}
       .tiles-grid > .cause-tile:last-child:nth-child(3n + 1){grid-column:3 / span 2}
+      .tiles-grid > .cause-tile:nth-child(3n + 1):nth-last-child(2){grid-column:2 / span 2}
     }
   }
 
@@ -902,6 +912,7 @@ LAYOUT = """
 
   .nav-links{
     display:flex;
+    margin-left:auto;
     gap:4px;
     align-items:center;
   }
@@ -1291,13 +1302,7 @@ LAYOUT = """
  }
 
  @media (max-width:640px){
-   .steps-grid{gap:8px}
-   .step-card{padding:8px;overflow-wrap:anywhere}
-   .step-header{gap:5px}
-   .step-icon{width:28px;height:28px;font-size:16px}
-   .step-label{font-size:9px}
-   .step-title{font-size:11px}
-   .step-body{font-size:9px}
+   .steps-grid{grid-template-columns:minmax(0,1fr);gap:12px}
  }
 
  .step-header strong,
@@ -1703,7 +1708,9 @@ LAYOUT = """
 
   .nav{position:relative;z-index:60;min-height:60px}
   .nav-menu{position:relative}
-  .nav-menu-mobile{display:none}
+  @media (min-width:701px) and (max-width:850px){
+    .nav .nav-links a{padding-inline:8px;font-size:14px}
+  }
   .nav-menu summary{list-style:none;cursor:pointer;padding:10px;font-size:22px}
   .nav-menu summary::-webkit-details-marker{display:none}
   .nav-menu > div{position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;box-shadow:var(--shadow)}
@@ -1714,13 +1721,12 @@ LAYOUT = """
   @media(max-width:700px){
     .nav{min-height:48px}
     .nav .nav-links{display:none}
-    .nav-menu-mobile{display:block}
   }
   .nav .wordmark{font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
   .nav .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
-  .archive-action{text-align:center;margin:12px 0 18px}
-  .archive-action .pill{padding:7px 12px;font-size:12px;text-decoration:none}
+  .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:12px;text-decoration:none}
+  #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
   @media(max-width:640px){
     .campaign-gallery-page{margin-inline:-8px;padding-inline:10px}
@@ -1861,7 +1867,8 @@ LAYOUT = """
  </style>
    <script>
      document.addEventListener("click", event => {
-       if (event.target instanceof Element && event.target.closest(".nav")) return;
+       if (event.target instanceof Element && event.target.closest(".nav")
+           && !event.target.closest(".nav-menu a")) return;
        document.querySelectorAll(".nav .nav-menu[open]").forEach(menu => {
          menu.open = false;
        });
@@ -1894,28 +1901,18 @@ LAYOUT = """
          <a class="logo" href="{{ url_for('home') }}">
            <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
-         <div class="nav-links">
-           <a href="{{ url_for('contact') }}">Contact Us</a>
-           <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
-           <a href="{{ url_for('admin_charities') }}">Admin</a>
-           <a href="{{ url_for('partner_login') }}">Partner</a>
-           <details class="nav-menu">
-             <summary aria-label="Menu">☰</summary>
-             <div>
-               <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
-               <a href="{{ url_for('contact') }}">Contact Us</a>
-               <a href="{{ url_for('admin_charities') }}">Admin Log In</a>
-               <a href="{{ url_for('partner_login') }}">Partner Log In</a>
-             </div>
-           </details>
-         </div>
-         <details class="nav-menu nav-menu-mobile">
-           <summary aria-label="Menu">☰</summary>
-           <div><a href="{{ url_for('admin_charities') }}">Admin</a>
-           <a href="{{ url_for('partner_login') }}">Partner</a>
-           <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
-           <a href="{{ url_for('contact') }}">Contact Us</a></div>
-         </details>
+          {% macro main_nav_links() %}
+            <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+            <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
+            <a href="{{ url_for('contact') }}">Contact Us</a>
+            <a href="{{ url_for('admin_charities') }}">Admin</a>
+            <a href="{{ url_for('partner_login') }}">Partner</a>
+          {% endmacro %}
+          <div class="nav-links">{{ main_nav_links() }}</div>
+          <details class="nav-menu">
+            <summary aria-label="Menu">☰</summary>
+            <div>{{ main_nav_links() }}</div>
+          </details>
        </nav>
      <div class="wrap">
 
@@ -2394,8 +2391,8 @@ def compute_hold_amount_pence(charity) -> int:
 HOW_IT_WORKS = """
     <div class="hero" style="text-align:center;align-items:center;">
       <{{ heading_tag }} class="section-title" id="how-it-works" tabindex="-1">How Get My Number Works</{{ heading_tag }}>
-      <p class="muted section-subtitle">
-        Choose a charity campaign and follow the steps below. Each campaign tells you upfront whether you’ll pay a fixed ticket price or use a temporary card hold to get a number.
+      <p class="muted section-subtitle homepage-copy">
+        Choose a charity campaign and follow the steps below.
       </p>
     </div>
 
@@ -2435,7 +2432,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          We’ll show you the fixed ticket price or the temporary hold we’ll place on your card for the maximum ticket value. Some campaigns offer free postal entries. This is explained further at this stage.
+          Before you continue, we’ll show you the total ticket price or the amount that will be temporarily held on your card. Some campaigns also offer free postal entry. You’ll see that option here if it’s available.
         </div>
       </div>
 
@@ -2448,8 +2445,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          In a <strong>variable-price campaign</strong>, Stripe temporarily holds the amount shown, which is equivalent to the maximum ticket number you could receive.<br>
-          In a <strong>fixed-price campaign</strong>, Stripe charges you the fixed price set by the campaign.
+          For <strong>fixed-price campaigns</strong>, Stripe charges the total for the tickets you’ve selected. For <strong>variable-price campaigns</strong>, Stripe places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.
         </div>
       </div>
 
@@ -2458,11 +2454,11 @@ HOW_IT_WORKS = """
           <div class="step-icon">✅</div>
           <div>
             <div class="step-label">Step 5</div>
-            <div class="step-title">Get your number if you used a card hold</div>
+            <div class="step-title">Get your number(s) if you used a card hold</div>
           </div>
         </div>
         <div class="step-body">
-          Press <strong>Get My Number</strong> to reveal your randomly assigned number. In a match-your-number campaign, number 27 means a £27 donation.
+          Press <strong>Get My Number</strong> to reveal your randomly assigned number(s). In a match-your-number campaign, number 27 means a £27 donation.
         </div>
       </div>
 
@@ -2475,7 +2471,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          You’ll see a confirmation when your entry is complete. If £100 was held and your donation was £27, the remaining £73 is released. Your bank may take time to update the pending amount.
+          Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, Stripe releases the unused amount. Your bank may take time to update the pending amount.
         </div>
       </div>
     </div>
@@ -2586,9 +2582,9 @@ def home():
     tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past))
 
     body = CAMPAIGN_TILE + """
-    <div class="hero" style="text-align:center;align-items:center;">
+    <div class="hero home-section-intro home-intro">
       <h1 class="section-title">Choose a Charity to Support</h1>
-      <p class="muted section-subtitle">
+      <p class="muted section-subtitle homepage-copy">
         Your contribution matters. Select a charity below to ensure your ticket donation supports a cause you believe in.
       </p>
     </div>
@@ -2606,14 +2602,12 @@ def home():
 
     <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
 
-      <div class="hero" style="text-align:center;align-items:center;">
+      <div class="hero home-section-intro">
         <h2 class="section-title">Past Campaigns</h2>
-        <p class="muted section-subtitle">
+        <p class="muted section-subtitle homepage-copy">
           Some of the campaigns we have worked on in the past
         </p>
-      </div>
-      <div class="archive-action">
-        <a class="pill" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
+        <a class="pill archive-action" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
       </div>
       <div class="tiles-grid" id="past-tiles">
         {% for t in tiles_past %}
@@ -2950,6 +2944,13 @@ def save_checkout_state(response):
     return response
 
 
+FIXED_TICKET_PRICE_HERO = """
+      {% if fixed_ticket_price %}
+        <p class="fixed-ticket-price fixed-ticket-price--hero"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
+      {% endif %}
+"""
+
+
 @app.route("/<slug>", methods=["GET","POST"])
 def charity_page(slug):
     charity = get_charity_or_404(slug)
@@ -3059,9 +3060,7 @@ def charity_page(slug):
       {{ campaign_identity }}
       {% if charity.winner_name %}<p class="campaign-winner"><strong>Winner:</strong> {{ charity.winner_name }}</p>{% endif %}
 
-      {% if fixed_ticket_price %}
-        <p class="fixed-ticket-price fixed-ticket-price--hero"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
-      {% endif %}
+      """ + FIXED_TICKET_PRICE_HERO + """
 
       {% if poster_data %}
         <img src="{{ poster_data }}" alt="{{ charity.name }} campaign poster"
@@ -3900,6 +3899,7 @@ def authorise_hold(slug):
 
     body = """
     <div class="hero">
+      """ + FIXED_TICKET_PRICE_HERO + """
       <h1>{{ title_text }}</h1>
       <p style="margin-top:10px;line-height:1.5;">
         {{ intro_1|safe }}
@@ -3956,6 +3956,7 @@ def authorise_hold(slug):
         body,
         charity=charity,
         ticks_block=ticks_block,
+        fixed_ticket_price=f"£{display_amount_pounds(total_pence // quantity)}" if fixed else None,
         title_text=title_text,
         intro_1=intro_1,
         intro_2=intro_2,
@@ -4147,6 +4148,22 @@ def release_ticket_order(order, *, reserved_only=False):
     if changed:
         Entry.query.filter_by(ticket_order_token=order.token, paid=False).delete(synchronize_session=False)
     db.session.commit()
+
+
+def staging_checkout_qa_enabled():
+    return (
+        os.getenv("RENDER_SERVICE_ID") == "srv-dbvk8jg8v5cc73au2ju0"
+        and STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_"))
+    )
+
+
+def log_staging_checkout_qa(order, step):
+    if staging_checkout_qa_enabled() and order.charity.slug == "checkout-qa":
+        paid_entries = Entry.query.filter_by(ticket_order_token=order.token, paid=True).count()
+        logging.getLogger("gunicorn.error").info(
+            "Staging Checkout QA %s: mode=%s quantity=%s paid_entries=%s paid_pence=%s",
+            step, order.mode, order.quantity, paid_entries, order.capture_pence,
+        )
 
 
 def start_ticket_order(charity, pending):
@@ -4364,6 +4381,7 @@ def ticket_order_reveal(slug):
 
 FIXED_CONFIRMATION = """
     <div class="hero">
+      """ + FIXED_TICKET_PRICE_HERO + """
       <h1>Thank you — you're all set</h1>
       <p class="muted" style="margin-top:10px;line-height:1.5;">
         Your payment has been received and your entry is confirmed.
@@ -4449,6 +4467,7 @@ def ticket_order_finish(slug):
 
     paid = order.state == "paid"
     if paid and flow.get("multi_numbers_revealed") == order.token:
+        log_staging_checkout_qa(order, "confirmed after reveal")
         if order.mode != "fixed":
             return render_donation_confirmation(None, order.charity, order.receipt_url,
                                                 ticket_order=order, ticket_numbers=numbers)
@@ -4458,6 +4477,7 @@ def ticket_order_finish(slug):
         return render(
             FIXED_CONFIRMATION, charity=charity, entry=None, ticket_numbers=numbers,
             receipt_url=order.receipt_url, title=f"{charity.name} – Thank you",
+            fixed_ticket_price=f"£{display_amount_pounds(order.unit_pence)}",
             ticks_block_final=build_ticks_block([
                 f"Paid <strong>&pound;{total_paid}</strong> to <strong>{charity.name}</strong>",
                 "Your entry has been confirmed",
@@ -4475,9 +4495,10 @@ def ticket_order_finish(slug):
     step, steps = flow_step_meta(order.charity, phase)
     return render("""
     <div class="hero">
+      """ + FIXED_TICKET_PRICE_HERO + """
       <div style="text-align:center;">
         <h1>Your Ticket Numbers</h1>
-        <p class="muted">Press the button to reveal your ticket numbers.</p>
+        <p id="reveal-instructions" class="muted">Press the button to reveal your ticket numbers.</p>
       </div>
 
       <div style="text-align:center;">
@@ -4524,7 +4545,7 @@ def ticket_order_finish(slug):
               {% endif %}
             </form>
             {% else %}
-            <a class="btn" style="width:100%;margin-top:12px;" href="{{ checkout_url('ticket_order_finish', slug=slug) }}">Continue to confirmation</a>
+            <a class="btn" style="width:100%;margin-top:12px;" href="{{ checkout_url('ticket_order_finish', slug=slug) }}">Continue to Confirmation</a>
             {% endif %}
           </div>
         </div>
@@ -4534,6 +4555,7 @@ def ticket_order_finish(slug):
     (() => {
       const button = document.getElementById('reveal-btn');
       const status = document.getElementById('reveal-status');
+      const instructions = document.getElementById('reveal-instructions');
       const numbers = document.getElementById('multi-numbers');
       const zone = document.getElementById('wheel-zone');
       const wheel = document.getElementById('wheel');
@@ -4579,6 +4601,7 @@ def ticket_order_finish(slug):
         button.disabled = true;
         button.style.display = 'none';
         status.style.display = 'block';
+        instructions.hidden = true;
         status.textContent = 'Revealing your ticket numbers…';
         try {
           const response = await fetch(endpoint, {method: 'POST', headers});
@@ -4624,6 +4647,7 @@ def ticket_order_finish(slug):
     </script>
     """, charity=order.charity, title="Hold Confirmed" if order.mode != "fixed" else "Your Ticket Numbers",
         order=order, slug=slug, paid=paid, ticks_block=ticks_block, hold_total=hold_total,
+        fixed_ticket_price=f"£{display_amount_pounds(order.unit_pence)}" if order.mode == "fixed" else None,
         step_current=step, step_total=steps, flow_progress_pct=flow_progress_pct(order.charity, phase),
         token=flow.setdefault("multi_reveal_token", uuid4().hex))
 
@@ -4644,6 +4668,7 @@ def handle_ticket_order_event(kind, account, obj, token):
     if not complete_ticket_order(order, obj):
         raise ValueError("Could not reconcile the ticket order")
     if kind == "payment_intent.succeeded":
+        log_staging_checkout_qa(order, "reconciled payment_intent.succeeded")
         send_charity_receipt(order.charity, json.loads(order.numbers_json), account, obj)
 
 
@@ -5402,6 +5427,7 @@ def success(slug):
         entry=entry,
         receipt_url=receipt_url,
         paid_gbp=paid_gbp,
+        fixed_ticket_price=f"£{display_amount_pounds(reservation.amount_pence)}",
         reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex),
         ticks_block_final=ticks_block_final,
         step_current=step_current,
@@ -6864,8 +6890,8 @@ def edit_charity(slug):
           <strong style="display:block; font-size:15px; margin-bottom:6px;">⚠ Fixed Price Mode is ON</strong>
           <div style="font-size:13px; line-height:1.45;">
             • Users are charged immediately in Stripe (no temporary hold).<br>
-            • Users will NOT see a number reveal.<br>
-            • After Stripe Checkout they go straight to the final success page.<br>
+            • Single-ticket purchases show the ticket number on the confirmation page.<br>
+            • Multi-ticket purchases reveal the ticket numbers after payment, before the confirmation page.<br>
             {% set p = (charity.fixed_ticket_price_pence or 0) %}
             • Current fixed price: <strong>£{{ p|pounds }}</strong>
             {% if p < 100 %}<br><span style="color:#b14a00;"><strong>Price is invalid</strong> — set it to at least £1 or users will be blocked.</span>{% endif %}
@@ -6881,8 +6907,9 @@ def edit_charity(slug):
       </label>
 
       <div class="muted" style="font-size:12px;margin-top:6px;line-height:1.4;">
-        When enabled, every entry pays the same amount. There is no card hold, no number reveal page,
-        and users go straight to the final success page after Stripe checkout.
+        Stripe charges the fixed price per ticket immediately, with no temporary card hold.
+        Single-ticket purchases show the number on the confirmation page. Multi-ticket purchases reveal
+        the numbers after payment, then continue to confirmation.
       </div>
 
       <label style="margin-top:10px;display:block;">
@@ -8638,6 +8665,43 @@ def migrate_campaign_features():
 
 # ====== DB INIT / SEED ========================================================
 
+def seed_staging_checkout_qa():
+    if not staging_checkout_qa_enabled():
+        return
+
+    account_id = os.getenv("STAGING_CHECKOUT_QA_STRIPE_ACCOUNT_ID", "").strip()
+    connected_id = None
+    if account_id.startswith("acct_"):
+        try:
+            client = stripe.StripeClient(
+                STRIPE_SECRET_KEY, http_client=stripe.RequestsClient(timeout=5), max_network_retries=0
+            )
+            account = client.v1.accounts.retrieve(account_id)
+            if account.charges_enabled:
+                connected_id = account.id
+        except stripe.StripeError as exc:
+            app.logger.warning("Staging Checkout QA sandbox lookup failed (%s)", type(exc).__name__)
+
+    campaign = Charity.query.filter_by(slug="checkout-qa").first()
+    if campaign is None:
+        campaign = Charity(
+            slug="checkout-qa",
+            name="Checkout QA",
+            page_about="Staging checkout testing. Stripe sandbox payments only.",
+            max_number=30,
+            max_tickets_per_order=3,
+            fixed_price_enabled=True,
+            fixed_ticket_price_pence=500,
+        )
+        db.session.add(campaign)
+    campaign.stripe_account_id = connected_id
+    db.session.commit()
+    if connected_id:
+        logging.getLogger("gunicorn.error").info("Staging Checkout QA verified its configured sandbox account")
+    else:
+        app.logger.warning("Staging Checkout QA could not verify its configured sandbox account")
+
+
 with app.app_context():
     db.create_all()
     try:
@@ -8692,6 +8756,8 @@ with app.app_context():
         ))
         db.session.commit()
         print("Seeded default charity: /thekehilla")
+
+    seed_staging_checkout_qa()
 
 # ====================== PUBLIC PAGES ADDED LATER ======================
 @app.route("/charities", methods=["GET"])
