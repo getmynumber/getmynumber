@@ -2943,6 +2943,13 @@ def save_checkout_state(response):
     return response
 
 
+FIXED_TICKET_PRICE_HERO = """
+      {% if fixed_ticket_price %}
+        <p class="fixed-ticket-price fixed-ticket-price--hero"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
+      {% endif %}
+"""
+
+
 @app.route("/<slug>", methods=["GET","POST"])
 def charity_page(slug):
     charity = get_charity_or_404(slug)
@@ -3052,9 +3059,7 @@ def charity_page(slug):
       {{ campaign_identity }}
       {% if charity.winner_name %}<p class="campaign-winner"><strong>Winner:</strong> {{ charity.winner_name }}</p>{% endif %}
 
-      {% if fixed_ticket_price %}
-        <p class="fixed-ticket-price fixed-ticket-price--hero"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
-      {% endif %}
+      """ + FIXED_TICKET_PRICE_HERO + """
 
       {% if poster_data %}
         <img src="{{ poster_data }}" alt="{{ charity.name }} campaign poster"
@@ -3893,6 +3898,7 @@ def authorise_hold(slug):
 
     body = """
     <div class="hero">
+      """ + FIXED_TICKET_PRICE_HERO + """
       <h1>{{ title_text }}</h1>
       <p style="margin-top:10px;line-height:1.5;">
         {{ intro_1|safe }}
@@ -3949,6 +3955,7 @@ def authorise_hold(slug):
         body,
         charity=charity,
         ticks_block=ticks_block,
+        fixed_ticket_price=f"£{display_amount_pounds(total_pence // quantity)}" if fixed else None,
         title_text=title_text,
         intro_1=intro_1,
         intro_2=intro_2,
@@ -4373,6 +4380,7 @@ def ticket_order_reveal(slug):
 
 FIXED_CONFIRMATION = """
     <div class="hero">
+      """ + FIXED_TICKET_PRICE_HERO + """
       <h1>Thank you — you're all set</h1>
       <p class="muted" style="margin-top:10px;line-height:1.5;">
         Your payment has been received and your entry is confirmed.
@@ -4468,6 +4476,7 @@ def ticket_order_finish(slug):
         return render(
             FIXED_CONFIRMATION, charity=charity, entry=None, ticket_numbers=numbers,
             receipt_url=order.receipt_url, title=f"{charity.name} – Thank you",
+            fixed_ticket_price=f"£{display_amount_pounds(order.unit_pence)}",
             ticks_block_final=build_ticks_block([
                 f"Paid <strong>&pound;{total_paid}</strong> to <strong>{charity.name}</strong>",
                 "Your entry has been confirmed",
@@ -4485,9 +4494,10 @@ def ticket_order_finish(slug):
     step, steps = flow_step_meta(order.charity, phase)
     return render("""
     <div class="hero">
+      """ + FIXED_TICKET_PRICE_HERO + """
       <div style="text-align:center;">
         <h1>Your Ticket Numbers</h1>
-        <p class="muted">Press the button to reveal your ticket numbers.</p>
+        <p id="reveal-instructions" class="muted">Press the button to reveal your ticket numbers.</p>
       </div>
 
       <div style="text-align:center;">
@@ -4534,7 +4544,7 @@ def ticket_order_finish(slug):
               {% endif %}
             </form>
             {% else %}
-            <a class="btn" style="width:100%;margin-top:12px;" href="{{ checkout_url('ticket_order_finish', slug=slug) }}">Continue to confirmation</a>
+            <a class="btn" style="width:100%;margin-top:12px;" href="{{ checkout_url('ticket_order_finish', slug=slug) }}">Continue to Confirmation</a>
             {% endif %}
           </div>
         </div>
@@ -4544,6 +4554,7 @@ def ticket_order_finish(slug):
     (() => {
       const button = document.getElementById('reveal-btn');
       const status = document.getElementById('reveal-status');
+      const instructions = document.getElementById('reveal-instructions');
       const numbers = document.getElementById('multi-numbers');
       const zone = document.getElementById('wheel-zone');
       const wheel = document.getElementById('wheel');
@@ -4589,6 +4600,7 @@ def ticket_order_finish(slug):
         button.disabled = true;
         button.style.display = 'none';
         status.style.display = 'block';
+        instructions.hidden = true;
         status.textContent = 'Revealing your ticket numbers…';
         try {
           const response = await fetch(endpoint, {method: 'POST', headers});
@@ -4634,6 +4646,7 @@ def ticket_order_finish(slug):
     </script>
     """, charity=order.charity, title="Hold Confirmed" if order.mode != "fixed" else "Your Ticket Numbers",
         order=order, slug=slug, paid=paid, ticks_block=ticks_block, hold_total=hold_total,
+        fixed_ticket_price=f"£{display_amount_pounds(order.unit_pence)}" if order.mode == "fixed" else None,
         step_current=step, step_total=steps, flow_progress_pct=flow_progress_pct(order.charity, phase),
         token=flow.setdefault("multi_reveal_token", uuid4().hex))
 
@@ -5413,6 +5426,7 @@ def success(slug):
         entry=entry,
         receipt_url=receipt_url,
         paid_gbp=paid_gbp,
+        fixed_ticket_price=f"£{display_amount_pounds(reservation.amount_pence)}",
         reveal_token=flow.setdefault(f"auto_reveal_{entry.id}", uuid4().hex),
         ticks_block_final=ticks_block_final,
         step_current=step_current,
@@ -6875,8 +6889,8 @@ def edit_charity(slug):
           <strong style="display:block; font-size:15px; margin-bottom:6px;">⚠ Fixed Price Mode is ON</strong>
           <div style="font-size:13px; line-height:1.45;">
             • Users are charged immediately in Stripe (no temporary hold).<br>
-            • Users will NOT see a number reveal.<br>
-            • After Stripe Checkout they go straight to the final success page.<br>
+            • Single-ticket purchases show the ticket number on the confirmation page.<br>
+            • Multi-ticket purchases reveal the ticket numbers after payment, before the confirmation page.<br>
             {% set p = (charity.fixed_ticket_price_pence or 0) %}
             • Current fixed price: <strong>£{{ p|pounds }}</strong>
             {% if p < 100 %}<br><span style="color:#b14a00;"><strong>Price is invalid</strong> — set it to at least £1 or users will be blocked.</span>{% endif %}
@@ -6892,8 +6906,9 @@ def edit_charity(slug):
       </label>
 
       <div class="muted" style="font-size:12px;margin-top:6px;line-height:1.4;">
-        When enabled, every entry pays the same amount. There is no card hold, no number reveal page,
-        and users go straight to the final success page after Stripe checkout.
+        Stripe charges the fixed price per ticket immediately, with no temporary card hold.
+        Single-ticket purchases show the number on the confirmation page. Multi-ticket purchases reveal
+        the numbers after payment, then continue to confirmation.
       </div>
 
       <label style="margin-top:10px;display:block;">
