@@ -681,6 +681,7 @@ LAYOUT = """
       .tiles-grid{grid-template-columns:repeat(6,minmax(0,153px))}
       .tiles-grid > .cause-tile:last-child:nth-child(2n + 1){grid-column:auto / span 2}
       .tiles-grid > .cause-tile:last-child:nth-child(3n + 1){grid-column:3 / span 2}
+      .tiles-grid > .cause-tile:nth-child(3n + 1):nth-last-child(2){grid-column:2 / span 2}
     }
   }
 
@@ -1901,8 +1902,8 @@ LAYOUT = """
             <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
             <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
             <a href="{{ url_for('contact') }}">Contact Us</a>
-            <a href="{{ url_for('admin_charities') }}">Admin Log In</a>
-            <a href="{{ url_for('partner_login') }}">Partner Log In</a>
+            <a href="{{ url_for('admin_charities') }}">Admin</a>
+            <a href="{{ url_for('partner_login') }}">Partner</a>
           {% endmacro %}
           <div class="nav-links">{{ main_nav_links() }}</div>
           <details class="nav-menu">
