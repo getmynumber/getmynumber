@@ -658,7 +658,10 @@ LAYOUT = """
     margin:0 auto 16px;
   }
 
-  .home-intro{margin-bottom:24px}
+  .home-section-intro{text-align:center;align-items:center;gap:10px}
+  .home-section-intro .section-title{margin-bottom:0}
+  .home-intro{margin-bottom:12px}
+  .home-intro + .section-title{margin-top:0}
   @media (min-width:641px){
     .hero .homepage-copy{font-size:1rem}
   }
@@ -1722,8 +1725,8 @@ LAYOUT = """
   .nav .wordmark{font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
   .nav .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
-  .archive-action{text-align:center;margin:12px 0 18px}
-  .archive-action .pill{padding:7px 12px;font-size:12px;text-decoration:none}
+  .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:12px;text-decoration:none}
+  #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
   @media(max-width:640px){
     .campaign-gallery-page{margin-inline:-8px;padding-inline:10px}
@@ -2429,7 +2432,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          We’ll show you the fixed ticket price or the temporary hold we’ll place on your card for the maximum ticket value. Some campaigns offer free postal entries. This is explained further at this stage.
+          Before you continue, we’ll show you the total ticket price or the amount that will be temporarily held on your card. Some campaigns also offer free postal entry. You’ll see that option here if it’s available.
         </div>
       </div>
 
@@ -2442,8 +2445,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          In a <strong>variable-price campaign</strong>, Stripe temporarily holds the amount shown, which is equivalent to the maximum ticket number you could receive.<br>
-          In a <strong>fixed-price campaign</strong>, Stripe charges you the fixed price set by the campaign.
+          For <strong>fixed-price campaigns</strong>, Stripe charges the total for the tickets you’ve selected. For <strong>variable-price campaigns</strong>, Stripe places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.
         </div>
       </div>
 
@@ -2452,11 +2454,11 @@ HOW_IT_WORKS = """
           <div class="step-icon">✅</div>
           <div>
             <div class="step-label">Step 5</div>
-            <div class="step-title">Get your number if you used a card hold</div>
+            <div class="step-title">Get your number(s) if you used a card hold</div>
           </div>
         </div>
         <div class="step-body">
-          Press <strong>Get My Number</strong> to reveal your randomly assigned number. In a match-your-number campaign, number 27 means a £27 donation.
+          Press <strong>Get My Number</strong> to reveal your randomly assigned number(s). In a match-your-number campaign, number 27 means a £27 donation.
         </div>
       </div>
 
@@ -2469,7 +2471,7 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          You’ll see a confirmation when your entry is complete. If £100 was held and your donation was £27, the remaining £73 is released. Your bank may take time to update the pending amount.
+          Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, Stripe releases the unused amount. Your bank may take time to update the pending amount.
         </div>
       </div>
     </div>
@@ -2580,7 +2582,7 @@ def home():
     tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past))
 
     body = CAMPAIGN_TILE + """
-    <div class="hero home-intro" style="text-align:center;align-items:center;">
+    <div class="hero home-section-intro home-intro">
       <h1 class="section-title">Choose a Charity to Support</h1>
       <p class="muted section-subtitle homepage-copy">
         Your contribution matters. Select a charity below to ensure your ticket donation supports a cause you believe in.
@@ -2600,14 +2602,12 @@ def home():
 
     <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
 
-      <div class="hero" style="text-align:center;align-items:center;">
+      <div class="hero home-section-intro">
         <h2 class="section-title">Past Campaigns</h2>
         <p class="muted section-subtitle homepage-copy">
           Some of the campaigns we have worked on in the past
         </p>
-      </div>
-      <div class="archive-action">
-        <a class="pill" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
+        <a class="pill archive-action" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
       </div>
       <div class="tiles-grid" id="past-tiles">
         {% for t in tiles_past %}
