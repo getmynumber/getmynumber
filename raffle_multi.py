@@ -33,6 +33,7 @@ import base64
 from urllib.request import Request, urlopen
 from hmac import compare_digest
 from hashlib import sha256
+from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
 from itertools import zip_longest
@@ -5884,6 +5885,31 @@ def stripe_webhook():
     return ("OK", 200)
 
 
+CHARITY_RECEIPT_HEADER = "GetMyNumber\n\n"
+
+
+def charity_receipt_html(body):
+    paragraphs = "".join(
+        '<p style="margin:0 0 16px;line-height:1.55;">'
+        + "<br>".join(escape(line) for line in block.splitlines())
+        + "</p>"
+        for block in body.split("\n\n")
+    )
+    return f"""
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+      <tr><td align="center" style="padding:24px 12px;color:#12313d;font-family:Arial,Helvetica,sans-serif;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+               style="max-width:540px;">
+          <tr><td align="center" style="padding:0 0 24px;font-size:24px;font-weight:900;letter-spacing:-0.45px;">
+            Get<span style="color:#00b8a9;">My</span>Number
+          </td></tr>
+          <tr><td align="left" style="font-size:16px;">{paragraphs}</td></tr>
+        </table>
+      </td></tr>
+    </table>
+    """
+
+
 def send_charity_receipt(charity, ticket_numbers, account, intent, *, entrant):
     if stripe_field(intent, "status") != "succeeded" or stripe_field(intent, "currency") != "gbp":
         return
@@ -5900,11 +5926,14 @@ def send_charity_receipt(charity, ticket_numbers, account, intent, *, entrant):
         receipt = CharityReceipt(
             payment_intent_id=intent_id, stripe_account_id=account,
             recipient=charity.charity_receipt_email, subject=f"Payment confirmation · {charity.name}",
-            message=f"Campaign: {charity.name}\nAmount paid: £{format_pounds(amount)}\n"
-                    f"Ticket numbers: {numbers}\nPayment reference: {intent_id}\n\n"
-                    f"Entrant name: {getattr(entrant, 'name', None) or 'Not provided'}\n"
-                    f"Entrant email: {getattr(entrant, 'email', None) or 'Not provided'}\n"
-                    f"Entrant phone: {getattr(entrant, 'phone', None) or 'Not provided'}",
+            message=(
+                CHARITY_RECEIPT_HEADER
+                + f"Campaign: {charity.name}\nAmount paid: £{format_pounds(amount)}\n"
+                + f"Ticket numbers: {numbers}\n\n"
+                + f"Name: {getattr(entrant, 'name', None) or 'Not provided'}\n"
+                + f"Email: {getattr(entrant, 'email', None) or 'Not provided'}\n"
+                + f"Phone: {getattr(entrant, 'phone', None) or 'Not provided'}"
+            ),
         )
         db.session.add(receipt)
         try:
@@ -5917,8 +5946,11 @@ def send_charity_receipt(charity, ticket_numbers, account, intent, *, entrant):
     if receipt.sent_at is not None:
         return
     delivery_key = sha256(f"{account}:{intent_id}".encode()).hexdigest()
-    send_site_email({"to": [receipt.recipient], "subject": receipt.subject, "text": receipt.message},
-                    f"charity-receipt-{delivery_key}")
+    payload = {"to": [receipt.recipient], "subject": receipt.subject, "text": receipt.message}
+    # Keep the original payload for retries of receipts created before the HTML template.
+    if receipt.message.startswith(CHARITY_RECEIPT_HEADER):
+        payload["html"] = charity_receipt_html(receipt.message.removeprefix(CHARITY_RECEIPT_HEADER))
+    send_site_email(payload, f"charity-receipt-{delivery_key}")
     receipt.sent_at = datetime.utcnow()
     db.session.commit()
 
@@ -6853,7 +6885,7 @@ def edit_charity(slug):
       </label>
       <label>Charity receipt email
         <input type="email" name="charity_receipt_email" maxlength="254" value="{{ charity.charity_receipt_email or '' }}">
-        <span class="muted">Copies include the entrant’s name, email and phone number, plus the payment amount, ticket numbers and reference.</span>
+        <span class="muted">Copies include the entrant’s name, email and phone number, plus the payment amount and ticket numbers.</span>
       </label>
 
       <h4 style="margin-top:16px">Stripe Connect</h4>
