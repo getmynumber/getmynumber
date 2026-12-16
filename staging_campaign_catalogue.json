@@ -1,0 +1,115 @@
+[
+  {
+    "slug": "thekehilla2026",
+    "name": "The Kehilla (2026)",
+    "donation_url": "https:/getmynumber.co.uk/thekehilla2026",
+    "max_number": 250,
+    "draw_at": "2026-12-06 19:00:00",
+    "tile_about": "The Kehilla, open to all with a soulful Tefila, lavish Kiddush, and L'Chaims for all!",
+    "home_rank": 1,
+    "page_about": "The Kehilla, open to all with a soulful Tefila, lavish Kiddush, and L'Chaims for all!",
+    "prizes": [
+      "Rolex Submariner"
+    ],
+    "claimed": 250
+  },
+  {
+    "slug": "ty1",
+    "name": "Tiferes Yisroel (Omega)",
+    "donation_url": "https://getmynumber.co.uk/ty1",
+    "max_number": 200,
+    "draw_at": null,
+    "tile_about": "Tiferes Yisroel is a shul in Northwest London that is home to over 100 families.",
+    "home_rank": 4,
+    "page_about": "Tiferes Yisroel is a shul in Northwest London that is home to over 100 families.<div>We have 24 weekly Shiurim, a vibrant night Kollel and a welfare system to make sure everyone is cared for at all times.&nbsp;</div>",
+    "prizes": [
+      "Omega Speedmaster"
+    ],
+    "claimed": 0
+  },
+  {
+    "slug": "ty2",
+    "name": "Tiferes Yisroel (Whiskey)",
+    "donation_url": "https://getmynumber.co.uk/ty2",
+    "max_number": 200,
+    "draw_at": null,
+    "tile_about": "Tiferes Yisroel is a shul in Northwest London that is home to over 100 families.<span style=\"color: var(--text);\">&nbsp;</span>",
+    "home_rank": 5,
+    "page_about": "Tiferes Yisroel is a shul in Northwest London that is home to over 100 families.<div>We have 24 weekly Shiurim, a vibrant night Kollel and a welfare system to make sure everyone is cared for at all times.&nbsp;</div>",
+    "prizes": [
+      "Whiskey Collection"
+    ],
+    "claimed": 0
+  },
+  {
+    "slug": "ty3",
+    "name": "Tiferes Yisroel (Sheitel)",
+    "donation_url": "https://getmynumber.co.uk/ty3",
+    "max_number": 200,
+    "draw_at": null,
+    "tile_about": "Tiferes Yisroel is a shul in Northwest London that is home to over 100 families.<span style=\"color: var(--text);\">&nbsp;</span>",
+    "home_rank": 6,
+    "page_about": "Tiferes Yisroel is a shul in Northwest London that is home to over 100 families.<div>We have 24 weekly Shiurim, a vibrant night Kollel and a welfare system to make sure everyone is cared for at all times.&nbsp;</div>",
+    "prizes": [
+      "Sheitel"
+    ],
+    "claimed": 0
+  },
+  {
+    "slug": "jteen",
+    "name": "JTeen",
+    "donation_url": "https://getmynumber.co.uk/jteen",
+    "max_number": 180,
+    "draw_at": null,
+    "tile_about": "JTeen is an organisation which provides anonymous and confidential emotional support to all Jewish teens aged 11-24 via its text, WhatsApp and phone support line.&nbsp;",
+    "home_rank": 7,
+    "page_about": "JTeen is an organisation which provides anonymous and confidential emotional support to all Jewish teens aged 11-24 via its text, WhatsApp and phone support line. Additionally, we provide curriculum support in schools to boost wellbeing and support the Kehilla with various mental health resources.&nbsp;",
+    "prizes": [
+      "£3,600 store credit in any UK kosher supermarket"
+    ],
+    "claimed": 0
+  },
+  {
+    "slug": "noagirls",
+    "name": "Noa Girls",
+    "donation_url": "https://getmynumber.co.uk/noagirls",
+    "max_number": 250,
+    "draw_at": null,
+    "tile_about": "Noa provides practical, emotional and therapeutic support to adolescent girls in the Jewish community.&nbsp;",
+    "home_rank": 8,
+    "page_about": "Noa provides practical, emotional and therapeutic support to adolescent girls in the Jewish community. They empower each girl to harness her innate strength to move forward and overcome obstacles in her life, and to live an independent, positive and healthy future.&nbsp;",
+    "prizes": [
+      "Sheitel + 2 flights"
+    ],
+    "claimed": 0
+  },
+  {
+    "slug": "ourkidsfirst",
+    "name": "Our Kids First",
+    "donation_url": "https://getmynumber.co.uk/ourkidsfirst",
+    "max_number": 500,
+    "draw_at": null,
+    "tile_about": "<font color=\"#222222\" face=\"Arial, Helvetica, sans-serif\" size=\"2\">Our Kids First supports families through divorce and separation, working with both parents to reduce conflict and achieve the best possible outcome for their children.&nbsp;</font>",
+    "home_rank": 9,
+    "page_about": "<span style=\"color: rgb(34, 34, 34); font-family: Arial, Helvetica, sans-serif; font-size: small;\">Our Kids First supports families through divorce and separation, working with both parents to reduce conflict and achieve the best possible outcome for their children. Children are not the victims of divorce, they are the victims of their parents fighting. Through a holistic approach combining mediation, divorce coaching and practical support for parents, and direct support for children, we help families navigate change and put children’s futures first.</span>",
+    "prizes": [
+      "Rolex Batman",
+      "Trip to South Africa"
+    ],
+    "claimed": 0
+  },
+  {
+    "slug": "thekehilla",
+    "name": "The Kehilla (2025)",
+    "donation_url": "https://getmynumber.co.uk/thekehilla1",
+    "max_number": 200,
+    "draw_at": null,
+    "tile_about": "The Kehilla, open to all with a soulful Tefila, lavish Kiddush, and L'Chaims for all!",
+    "home_rank": 10,
+    "page_about": "The Kehilla, open to all with a soulful Tefila, lavish Kiddush, and L'Chaims for all!",
+    "prizes": [
+      "Rolex Datejust"
+    ],
+    "claimed": 0
+  }
+]
