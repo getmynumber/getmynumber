@@ -33,6 +33,8 @@ import base64
 from urllib.request import Request, urlopen
 from hmac import compare_digest
 from hashlib import sha256
+from html.parser import HTMLParser
+from pathlib import Path
 from itertools import zip_longest
 import re
 
@@ -2578,7 +2580,10 @@ CAMPAIGN_TILE = """
 @app.route("/")
 def home():
     charities = Charity.query.order_by(Charity.home_rank.asc(), Charity.name.asc()).all()
-    tiles_current = list(campaign_tiles(c for c in charities if not c.show_in_past))
+    tiles_current = list(campaign_tiles(
+        c for c in charities if not c.show_in_past
+        and not (c.slug == "checkout-qa" and staging_checkout_qa_enabled())
+    ))
     tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past))
 
     body = CAMPAIGN_TILE + """
@@ -8665,6 +8670,91 @@ def migrate_campaign_features():
 
 # ====== DB INIT / SEED ========================================================
 
+class CampaignArtworkParser(HTMLParser):
+    """Read the public logo and poster for each campaign card."""
+
+    def __init__(self):
+        super().__init__()
+        self.artwork = {}
+        self.card = None
+
+    def handle_starttag(self, tag, attributes):
+        attrs = dict(attributes)
+        if tag == "article" and attrs.get("class") == "cause-tile":
+            self.card = {}
+        if self.card is None:
+            return
+        if tag == "img" and (attrs.get("src") or "").startswith("data:image/"):
+            field = "poster_data" if attrs.get("alt", "").endswith(" poster") else "logo_data"
+            self.card[field] = attrs["src"]
+        if tag == "a" and (attrs.get("href") or "").startswith("/"):
+            self.artwork[attrs["href"].strip("/")] = self.card
+
+    def handle_endtag(self, tag):
+        if tag == "article":
+            self.card = None
+
+
+def seed_staging_campaign_catalogue():
+    """Restore the public campaign snapshot when the staging database starts empty."""
+    if not staging_checkout_qa_enabled():
+        return
+
+    snapshot = Path(__file__).with_name("staging_campaign_catalogue.json")
+    campaigns = json.loads(snapshot.read_text(encoding="utf-8"))
+    existing = {campaign.slug: campaign for campaign in Charity.query.all()}
+    if all(row["slug"] in existing for row in campaigns):
+        return
+
+    try:
+        artwork_request = Request(
+            "https://getmynumber.onrender.com/", headers={"User-Agent": "GetMyNumber staging catalogue"}
+        )
+        with urlopen(artwork_request, timeout=15) as response:
+            parser = CampaignArtworkParser()
+            parser.feed(response.read(24 * 1024 * 1024).decode("utf-8"))
+        if any(set(parser.artwork.get(row["slug"], {})) != {"logo_data", "poster_data"}
+               for row in campaigns):
+            raise ValueError("Missing catalogue artwork")
+    except (OSError, ValueError) as exc:
+        app.logger.warning("Staging catalogue artwork could not be loaded (%s)", type(exc).__name__)
+        return
+
+    for row in campaigns:
+        charity = existing.get(row["slug"])
+        if charity is None:
+            charity = Charity(slug=row["slug"])
+            db.session.add(charity)
+        charity.name = row["name"]
+        charity.donation_url = row["donation_url"]
+        charity.max_number = row["max_number"]
+        charity.draw_at = datetime.fromisoformat(row["draw_at"]) if row["draw_at"] else None
+        charity.tile_about = row["tile_about"]
+        charity.page_about = row["page_about"]
+        charity.home_rank = row["home_rank"]
+        charity.prizes_json = json.dumps(row["prizes"])
+        charity.logo_data = parser.artwork[charity.slug]["logo_data"]
+        charity.poster_data = parser.artwork[charity.slug]["poster_data"]
+        charity.campaign_status = "sold_out"
+        charity.show_in_past = True
+        charity.is_live = False
+        charity.is_sold_out = True
+        charity.is_coming_soon = False
+        db.session.flush()
+
+        occupied = set(range(1, charity.max_number + 1)) - set(available_numbers(charity))
+        # Anonymous fixture rows reproduce the public count without importing payments or entrants.
+        for number in range(1, row["claimed"] + 1):
+            if number not in occupied:
+                db.session.add(Entry(
+                    charity_id=charity.id, number=number, name="Staging ticket placeholder",
+                    email="staging-placeholder@example.invalid",
+                ))
+
+    db.session.commit()
+    logging.getLogger("gunicorn.error").info("Loaded %s public campaigns into staging", len(campaigns))
+
+
 def seed_staging_checkout_qa():
     if not staging_checkout_qa_enabled():
         return
@@ -8757,6 +8847,7 @@ with app.app_context():
         db.session.commit()
         print("Seeded default charity: /thekehilla")
 
+    seed_staging_campaign_catalogue()
     seed_staging_checkout_qa()
 
 # ====================== PUBLIC PAGES ADDED LATER ======================
