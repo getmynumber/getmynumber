@@ -15,7 +15,6 @@ from flask import (
 from flask.sessions import SecureCookieSession
 from itsdangerous import BadData, URLSafeTimedSerializer
 import os, random, csv, io, json
-import logging
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -33,6 +32,7 @@ import base64
 from urllib.request import Request, urlopen
 from hmac import compare_digest
 from hashlib import sha256
+from html import escape
 from itertools import zip_longest
 import re
 
@@ -662,9 +662,8 @@ LAYOUT = """
   .home-section-intro .section-title{margin-bottom:0}
   .home-intro{margin-bottom:12px}
   .home-intro + .section-title{margin-top:0}
-  @media (min-width:641px){
-    .hero .homepage-copy{font-size:1rem}
-  }
+  .homepage-copy,
+  .hero .homepage-copy{font-size:1rem}
 
   .campaign-gallery-page{container-type:inline-size}
   .tiles-grid{
@@ -1725,7 +1724,7 @@ LAYOUT = """
   .nav .wordmark{font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
   .nav .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
-  .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:12px;text-decoration:none}
+  .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:1rem;text-decoration:none}
   #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
   @media(max-width:640px){
@@ -2454,7 +2453,7 @@ HOW_IT_WORKS = """
           <div class="step-icon">✅</div>
           <div>
             <div class="step-label">Step 5</div>
-            <div class="step-title">Get your number(s) if you used a card hold</div>
+            <div class="step-title">Get your number(s)</div>
           </div>
         </div>
         <div class="step-body">
@@ -2594,7 +2593,7 @@ def home():
       {% for t in tiles_current %}
         {{ render_campaign_tile(t) }}
       {% else %}      
-        <p class="muted" style="text-align:center;">
+        <p class="muted homepage-copy" style="text-align:center;">
           There are no current campaigns.
         </p>
       {% endfor %}
@@ -2613,7 +2612,7 @@ def home():
         {% for t in tiles_past %}
           {{ render_campaign_tile(t) }}
         {% else %}
-          <p class="muted archive-heading">There are no past campaigns to display.</p>
+          <p class="muted archive-heading homepage-copy">There are no past campaigns to display.</p>
         {% endfor %}
       </div>
 
@@ -3044,7 +3043,7 @@ def charity_page(slug):
         <a class="pill campaign-help-link" href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
       </div>
       {% if status == "coming_soon" %}
-        <div class="banner banner-comingsoon">Coming soon</div>
+        <div class="banner banner-comingsoon">Coming Soon</div>
       {% elif status == "inactive" %}
         <div class="banner banner-inactive">Inactive</div>
       {% endif %}
@@ -3054,7 +3053,7 @@ def charity_page(slug):
       {% endif %}
 
       {% if status == "sold_out" %}
-        <div class="campaign-soldout-status"><strong class="campaign-status-chip" role="status">Sold out</strong></div>
+        <div class="campaign-soldout-status"><strong class="campaign-status-chip" role="status">Sold Out</strong></div>
       {% endif %}
 
       {{ campaign_identity }}
@@ -4150,22 +4149,6 @@ def release_ticket_order(order, *, reserved_only=False):
     db.session.commit()
 
 
-def staging_checkout_qa_enabled():
-    return (
-        os.getenv("RENDER_SERVICE_ID") == "srv-dbvk8jg8v5cc73au2ju0"
-        and STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_"))
-    )
-
-
-def log_staging_checkout_qa(order, step):
-    if staging_checkout_qa_enabled() and order.charity.slug == "checkout-qa":
-        paid_entries = Entry.query.filter_by(ticket_order_token=order.token, paid=True).count()
-        logging.getLogger("gunicorn.error").info(
-            "Staging Checkout QA %s: mode=%s quantity=%s paid_entries=%s paid_pence=%s",
-            step, order.mode, order.quantity, paid_entries, order.capture_pence,
-        )
-
-
 def start_ticket_order(charity, pending):
     account = (charity.stripe_account_id or "").strip()
     if not account.startswith("acct_"):
@@ -4379,6 +4362,42 @@ def ticket_order_reveal(slug):
     return jsonify(numbers=numbers, total=amount // 100)
 
 
+def build_hold_summary():
+    return build_ticks_block([
+        "Temporarily held on your card: <strong>&pound;<span id='hold-amt'></span></strong>",
+        "Donation: <strong>&pound;<span id='pay-amt'></span></strong>",
+        "To be released from the hold: <strong>&pound;<span id='release-amt'></span></strong>",
+    ], wrap_card=False)
+
+
+HOLD_SUMMARY_CARD = """
+    <div class="card secondary" aria-label="Card hold and donation summary" style="margin-top:0;">
+      <div style="font-size:14px;">{{ ticks_block|safe }}</div>
+    </div>
+"""
+
+
+CONFIRMATION_CONFETTI = """
+    <canvas id="confirmation-confetti" aria-hidden="true"
+            style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;"></canvas>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <script>
+    (() => {
+      const canvas = document.getElementById('confirmation-confetti');
+      if (!canvas || typeof confetti !== 'function') return;
+      const celebrate = confetti.create(canvas, {resize: true, useWorker: false, disableForReducedMotion: true});
+      const end = performance.now() + 1500;
+      function frame(now) {
+        const finished = celebrate({particleCount: 10, spread: 80, startVelocity: 35, origin: {x: Math.random(), y: 0}});
+        if (now < end) requestAnimationFrame(frame);
+        else Promise.resolve(finished).finally(() => canvas.remove());
+      }
+      requestAnimationFrame(frame);
+    })();
+    </script>
+"""
+
+
 FIXED_CONFIRMATION = """
     <div class="hero">
       """ + FIXED_TICKET_PRICE_HERO + """
@@ -4420,7 +4439,7 @@ FIXED_CONFIRMATION = """
         <a class="btn pill outline" href="{{ url_for('home') }}">Back to Home</a>
       </div>
     </div>
-    """
+    """ + CONFIRMATION_CONFETTI
 
 
 TICKET_WHEEL = """
@@ -4467,7 +4486,6 @@ def ticket_order_finish(slug):
 
     paid = order.state == "paid"
     if paid and flow.get("multi_numbers_revealed") == order.token:
-        log_staging_checkout_qa(order, "confirmed after reveal")
         if order.mode != "fixed":
             return render_donation_confirmation(None, order.charity, order.receipt_url,
                                                 ticket_order=order, ticket_numbers=numbers)
@@ -4486,11 +4504,7 @@ def ticket_order_finish(slug):
         )
 
     hold_total = order.unit_pence * order.quantity
-    ticks_block = build_ticks_block([
-        "<strong>&pound;<span id='hold-amt'></span></strong> temporarily held on your card",
-        "You donate <strong>&pound;<span id='pay-amt'></span></strong>",
-        "<strong>&pound;<span id='release-amt'></span></strong> will be released",
-    ], wrap_card=False)
+    ticks_block = build_hold_summary()
     phase = "confirmed" if order.mode == "fixed" else "reveal"
     step, steps = flow_step_meta(order.charity, phase)
     return render("""
@@ -4518,8 +4532,10 @@ def ticket_order_finish(slug):
 
           <div id="confirm-card" style="margin-top:14px;">
             {% if order.mode != "fixed" %}
-            <div class="card secondary" style="margin-top:0;">
-              <div style="font-size:14px;">{{ ticks_block|safe }}</div>
+            """ + HOLD_SUMMARY_CARD + """
+            {% else %}
+            <div class="card secondary" style="margin-top:0;font-size:14px;">
+              Paid <strong>&pound;{{ hold_total|pounds }}</strong> for your tickets.
             </div>
             {% endif %}
 
@@ -4668,8 +4684,11 @@ def handle_ticket_order_event(kind, account, obj, token):
     if not complete_ticket_order(order, obj):
         raise ValueError("Could not reconcile the ticket order")
     if kind == "payment_intent.succeeded":
-        log_staging_checkout_qa(order, "reconciled payment_intent.succeeded")
-        send_charity_receipt(order.charity, json.loads(order.numbers_json), account, obj)
+        entrants = order_entries(order)
+        send_charity_receipt(
+            order.charity, json.loads(order.numbers_json), account, obj,
+            entrant=entrants[0] if entrants else None,
+        )
 
 
 @app.route("/<slug>/start-hold", methods=["POST"])
@@ -4943,11 +4962,7 @@ def hold_success(slug):
             flash("Tickets are selling fast — please try again.")
             return redirect(url_for("charity_page", slug=charity.slug))
 
-    ticks_block = build_ticks_block([
-        "<strong>&pound;<span id='hold-amt'></span></strong> temporarily held on your card",
-        "You donate <strong>&pound;<span id='pay-amt'></span></strong>",
-        "<strong>&pound;<span id='release-amt'></span></strong> will be released",
-    ], wrap_card=False)
+    ticks_block = build_hold_summary()
 
     # Keep only the entry reference for reveal and confirmation.
     flow.pop("pending_entry", None)
@@ -4986,12 +5001,7 @@ def hold_success(slug):
 
        <div id="confirm-card" style="display:none; margin-top:14px;">
 
-         <!-- Secondary card: ONLY the 3 tick lines -->
-         <div class="card secondary" style="margin-top:0;">
-           <div style="font-size:14px;">
-             {{ ticks_block|safe }}
-           </div>
-         </div>
+         """ + HOLD_SUMMARY_CARD + """
 
          <!-- Everything else stays in the main card (not inside secondary) -->
          <form method="post" action="{{ checkout_url('confirm_payment', slug=charity.slug, entry_id=entry.id) }}" data-safe-submit style="margin-top:14px;">
@@ -5077,111 +5087,30 @@ def hold_success(slug):
        <script>
        (function(){
          const amount = document.getElementById('donation-amount');
-         const payAmt = document.getElementById('pay-amt');        // top "Hold confirmed" pay number
-         const payAmt2 = document.getElementById('pay-amt-2');     // the pill label "Use my number (£X)"
-         const ticketVal = document.getElementById('ticket-val');  // revealed ticket value (£ticket)
-         const holdAmt = document.getElementById('hold-amt');      // revealed hold (£max)
-         const releaseAmt = document.getElementById('release-amt');// NEW: released amount
-         const freeEnabled = {{ 'true' if charity.free_entry_enabled else 'false' }};
-         const nudgeNum = document.getElementById('nudge-num');
-         const nudgeAmt = document.getElementById('nudge-amt');
+         if (amount.type === 'hidden') return;
+         const ticketValue = document.getElementById('ticket-val');
+         const holdAmount = document.getElementById('hold-amt');
          const matchNudge = document.getElementById('match-nudge');
-         const matchAmt = document.getElementById('match-amt');
+         const showNudge = {{ 'true' if charity.free_entry_enabled else 'false' }};
 
-         if (!payAmt) return;
-
-         function updateMatchNudge() {
-           if (!freeEnabled) return;
-           if (!matchNudge || !amount) return;
-
-           const ticket = parseInt((ticketVal && ticketVal.textContent) || "0", 10) || 0;
-           const current = parseInt(amount.value || "0", 10) || 0;
-
-           // Show only if user reduces below their allocated number (and ticket is known)
-           if (ticket > 0 && current < ticket) {
-             if (matchAmt) matchAmt.textContent = String(ticket);
-             matchNudge.style.display = "block";
-           } else {
-             matchNudge.style.display = "none";
+         function updateDonation() {
+           if (!amount.validity.valid) return;
+           const donation = Number(amount.value);
+           const ticket = Number(ticketValue.textContent);
+           const releasePence = Math.max(0, Math.round(Number(holdAmount.textContent) * 100) - donation * 100);
+           document.getElementById('pay-amt').textContent = donation;
+           document.getElementById('release-amt').textContent = (releasePence / 100).toFixed(releasePence % 100 ? 2 : 0);
+           if (showNudge) {
+             document.getElementById('match-amt').textContent = ticket;
+             matchNudge.style.display = donation < ticket ? 'block' : 'none';
            }
          }
 
-         const btnDefault = document.getElementById('btn-default');
-         const btnZero = document.getElementById('btn-zero');
-
-         // Server decides whether free entry is enabled for THIS charity:
-         const freeEntryEnabled = {{ 'true' if charity.free_entry_enabled else 'false' }};
-
-         function intOr0(x){
-           const n = parseInt(String(x || '0').replace(/[^\\d]/g,''), 10);
-           return Number.isFinite(n) ? n : 0;
-         }
-
-         function updateReleased(){
-           const held = intOr0(holdAmt && holdAmt.textContent);
-           const pay  = intOr0(payAmt && payAmt.textContent);
-           const rel = Math.max(0, held - pay);
-           if (releaseAmt) releaseAmt.textContent = String(rel);
-         }
-
-         function setAmount(v){
-           // If free entry is NOT enabled, amount must equal the ticket number and be uneditable.
-           if (!freeEntryEnabled){
-             const t = intOr0(ticketVal && ticketVal.textContent);
-             amount.value = String(t);
-             payAmt.textContent = String(t);
-             // IMPORTANT: the "Use my number" pill must ALWAYS show the ticket number (not the input)
-             updateReleased();
-             return;
-           }
-
-           // Free entry enabled => user may edit down to £0.
-           const n = Math.max(0, intOr0(v));
-           amount.value = String(n);
-           payAmt.textContent = String(n);
-
-           // IMPORTANT: keep the pill label tied to the ticket number, not the current input
-           const t = intOr0(ticketVal && ticketVal.textContent);
-
-           updateReleased();
-         }
-
-         // Once reveal fills ticket/hold, seed the input appropriately
-         const observer = new MutationObserver(() => {
-           const t = intOr0(ticketVal && ticketVal.textContent);
-           if (!amount.value) setAmount(t);
-
-           // lock the input if no free entry
-           if (!freeEntryEnabled){
-             amount.readOnly = true;
-             amount.setAttribute('aria-readonly', 'true');
-             // hide the £0 button if it exists
-             if (btnZero) btnZero.style.display = 'none';
-           } else {
-             amount.readOnly = false;
-             if (btnZero) btnZero.style.display = '';
-           }
-
-           updateReleased();
+         amount.addEventListener('input', updateDonation);
+         document.getElementById('btn-default').addEventListener('click', () => {
+           amount.value = ticketValue.textContent;
+           updateDonation();
          });
-         observer.observe(ticketVal, { childList:true, subtree:true });
-
-         if (freeEnabled && amount) {
-           amount.addEventListener("input", () => {
-             updateMatchNudge();
-           });
-         }
-
-         // Events
-         if (freeEntryEnabled){
-           if (amount) amount.addEventListener('input', () => setAmount(amount.value));
-           btnZero && btnZero.addEventListener('click', () => setAmount(0));
-         }
-
-         // "Use my number" should always set the amount to the TICKET NUMBER
-         if (btnDefault) btnDefault.addEventListener('click', () => setAmount(ticketVal.textContent));
-         if (btnZero) btnZero.addEventListener('click', () => setAmount(0));
-
        })();
        </script>
      </div>
@@ -5195,7 +5124,8 @@ def hold_success(slug):
      const result = document.getElementById("result");
      const nudgeNum = document.getElementById("nudge-num");
      const nudgeAmt = document.getElementById("nudge-amt");
-     const amount   = document.getElementById("amount"); // if present on this page
+     const amount = document.getElementById("donation-amount");
+     const formatAmount = pence => (pence / 100).toFixed(pence % 100 ? 2 : 0);
 
      function spinTo(deg) {
        wheel.classList.remove("wheel-spinning");
@@ -5321,18 +5251,16 @@ def hold_success(slug):
 
            setText("ticket-num", data.ticket_number);
            setText("ticket-val", data.ticket_value);
-           setText("hold-amt", data.hold_amount);
+           setText("hold-amt", formatAmount(data.hold_amount_pence));
            setText("pay-amt", data.ticket_value);
+           setText("release-amt", formatAmount(Math.max(0, data.hold_amount_pence - data.ticket_value * 100)));
            setText("pay-amt-2", data.ticket_value);
 
            if (nudgeNum) nudgeNum.textContent = String(data.ticket_number);
            if (nudgeAmt) nudgeAmt.textContent = String(data.ticket_value);
 
-           if (amount) amount.value = String(data.ticket_value);
-
-           if (typeof updateMatchNudge === "function") {
-             updateMatchNudge();
-           }
+           amount.value = String(data.ticket_value);
+           if (amount.type !== "hidden") amount.max = String(data.hold_amount);
 
            if (result) result.style.display = "block";
            acknowledgeShownNumber();
@@ -5343,9 +5271,8 @@ def hold_success(slug):
            console.error("Reveal render failed:", err);
            zone.style.display = "none";
            hideStatus();
-           if (result) result.style.display = "block";
-           const confirmCard = document.getElementById("confirm-card");
-           if (confirmCard) confirmCard.style.display = "block";
+           revealLocked = false;
+           btn.style.display = "";
          }
        }, 3400);
      });
@@ -5468,6 +5395,7 @@ def api_reveal_number(entry_id):
         "ticket_number": int(e.number),
         "ticket_value": int(e.number),
         "hold_amount": int((e.hold_amount_pence or HOLD_AMOUNT_PENCE) // 100),
+        "hold_amount_pence": int(e.hold_amount_pence or HOLD_AMOUNT_PENCE),
     })
 
 @app.post("/api/reveal-number/<int:entry_id>/shown")
@@ -5691,15 +5619,12 @@ def render_donation_confirmation(entry, charity, receipt_url, *, ticket_order=No
     if ticket_order:
         amount_pence = ticket_order.capture_pence or 0
         held_pence = ticket_order.unit_pence * ticket_order.quantity
-        paid_gbp = display_amount_pounds(amount_pence)
-        held_gbp = display_amount_pounds(held_pence)
-        released_gbp = display_amount_pounds(max(0, held_pence - amount_pence))
     else:
         amount_pence = entry.donation_amount_pence or 0
         held_pence = entry.hold_amount_pence or HOLD_AMOUNT_PENCE
-        paid_gbp = amount_pence // 100
-        held_gbp = held_pence // 100
-        released_gbp = max(0, held_gbp - paid_gbp)
+    paid_gbp = display_amount_pounds(amount_pence)
+    held_gbp = display_amount_pounds(held_pence)
+    released_gbp = display_amount_pounds(max(0, held_pence - amount_pence))
     ticks_block_final = build_ticks_block([
         f"Paid <strong>&pound;{paid_gbp}</strong> to <strong>{charity.name}</strong>",
         f"<strong>&pound;{held_gbp}</strong> was temporarily held",
@@ -5738,44 +5663,7 @@ def render_donation_confirmation(entry, charity, receipt_url, *, ticket_order=No
       <a class="btn pill outline" href="{{ url_for('home') }}">Back to Home</a>
     </div>
 
-    <!-- Optional confetti (subtle) -->
-    <canvas id="confetti-canvas"
-            style="position:fixed; top:0; left:0; width:100vw; height:100vh; display:block; pointer-events:none; z-index:9999;"></canvas>
-
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
-    <script>
-    (function(){
-      const canvas = document.getElementById('confetti-canvas');
-      if (!canvas || typeof confetti === "undefined") return;
-
-      // Force canvas buffer to full screen (THIS is the key missing bit)
-      function resizeCanvas(){
-        const dpr = window.devicePixelRatio || 1;
-        canvas.width = Math.floor(window.innerWidth * dpr);
-        canvas.height = Math.floor(window.innerHeight * dpr);
-        canvas.style.width = "100vw";
-        canvas.style.height = "100vh";
-      }
-      resizeCanvas();
-      window.addEventListener("resize", resizeCanvas);
-
-      const myConfetti = confetti.create(canvas, { resize: true, useWorker: true });
-
-      const end = Date.now() + 1500;
-
-      (function frame(){
-        myConfetti({
-          particleCount: 10,
-          spread: 80,
-          startVelocity: 35,
-          origin: { x: Math.random(), y: 0 }
-        });
-
-        if (Date.now() < end) requestAnimationFrame(frame);
-      })();
-    })();
-    </script>
-    """
+    """ + CONFIRMATION_CONFETTI
     return render(
         body,
         charity=charity,
@@ -5801,7 +5689,7 @@ def no_donation_done(entry_id):
       <h1>Thank you — you're all set</h1>
       <p class="muted">Your temporary hold will be returned to you.</p>
     </div>
-    """
+    """ + CONFIRMATION_CONFETTI
 
     step_current, step_total = flow_step_meta(charity, "confirmed")
     return render(
@@ -5846,7 +5734,7 @@ def continue_without_donating(entry_id):
             Your card hold will be returned to you.
           </p>
         </div>
-        """
+        """ + CONFIRMATION_CONFETTI
         return render(
             body,
             charity=charity,
@@ -5881,7 +5769,7 @@ def continue_without_donating(entry_id):
         Your card hold will be returned to you.
       </p>
     </div>
-    """
+    """ + CONFIRMATION_CONFETTI
     return render(
         body,
         charity=charity,
@@ -5942,7 +5830,7 @@ def stripe_webhook():
                 if not paid_entry:
                     app.logger.error("Could not reconcile fixed checkout for a verified Stripe event")
                     return ("Payment reconciliation failed", 500)
-                send_charity_receipt(paid_entry.charity, [paid_entry.number], account, intent)
+                send_charity_receipt(paid_entry.charity, [paid_entry.number], account, intent, entrant=paid_entry)
             return ("OK", 200)
         if kind != "payment_intent.succeeded":
             return ("OK", 200)
@@ -5964,7 +5852,7 @@ def stripe_webhook():
                 entry.paid_at = datetime.utcnow()
             entry.donation_amount_pence = stripe_field(intent, "amount_received")
             db.session.commit()
-        send_charity_receipt(entry.charity, [entry.number], account, intent)
+        send_charity_receipt(entry.charity, [entry.number], account, intent, entrant=entry)
     except Exception:
         db.session.rollback()
         app.logger.exception("Could not reconcile Stripe payment")
@@ -5973,7 +5861,32 @@ def stripe_webhook():
     return ("OK", 200)
 
 
-def send_charity_receipt(charity, ticket_numbers, account, intent):
+CHARITY_RECEIPT_HEADER = "GetMyNumber\n\n"
+
+
+def charity_receipt_html(body):
+    paragraphs = "".join(
+        '<p style="margin:0 0 16px;line-height:1.55;">'
+        + "<br>".join(escape(line) for line in block.splitlines())
+        + "</p>"
+        for block in body.split("\n\n")
+    )
+    return f"""
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+      <tr><td align="center" style="padding:24px 12px;color:#12313d;font-family:Arial,Helvetica,sans-serif;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+               style="max-width:540px;">
+          <tr><td align="center" style="padding:0 0 24px;font-size:24px;font-weight:900;letter-spacing:-0.45px;">
+            Get<span style="color:#00b8a9;">My</span>Number
+          </td></tr>
+          <tr><td align="left" style="font-size:16px;">{paragraphs}</td></tr>
+        </table>
+      </td></tr>
+    </table>
+    """
+
+
+def send_charity_receipt(charity, ticket_numbers, account, intent, *, entrant):
     if stripe_field(intent, "status") != "succeeded" or stripe_field(intent, "currency") != "gbp":
         return
     amount = stripe_field(intent, "amount_received") or 0
@@ -5989,8 +5902,14 @@ def send_charity_receipt(charity, ticket_numbers, account, intent):
         receipt = CharityReceipt(
             payment_intent_id=intent_id, stripe_account_id=account,
             recipient=charity.charity_receipt_email, subject=f"Payment confirmation · {charity.name}",
-            message=f"Campaign: {charity.name}\nAmount paid: £{format_pounds(amount)}\n"
-                    f"Ticket numbers: {numbers}\nPayment reference: {intent_id}",
+            message=(
+                CHARITY_RECEIPT_HEADER
+                + f"Campaign: {charity.name}\nAmount paid: £{format_pounds(amount)}\n"
+                + f"Ticket numbers: {numbers}\n\n"
+                + f"Name: {getattr(entrant, 'name', None) or 'Not provided'}\n"
+                + f"Email: {getattr(entrant, 'email', None) or 'Not provided'}\n"
+                + f"Phone: {getattr(entrant, 'phone', None) or 'Not provided'}"
+            ),
         )
         db.session.add(receipt)
         try:
@@ -6003,8 +5922,11 @@ def send_charity_receipt(charity, ticket_numbers, account, intent):
     if receipt.sent_at is not None:
         return
     delivery_key = sha256(f"{account}:{intent_id}".encode()).hexdigest()
-    send_site_email({"to": [receipt.recipient], "subject": receipt.subject, "text": receipt.message},
-                    f"charity-receipt-{delivery_key}")
+    payload = {"to": [receipt.recipient], "subject": receipt.subject, "text": receipt.message}
+    # Keep the original payload for retries of receipts created before the HTML template.
+    if receipt.message.startswith(CHARITY_RECEIPT_HEADER):
+        payload["html"] = charity_receipt_html(receipt.message.removeprefix(CHARITY_RECEIPT_HEADER))
+    send_site_email(payload, f"charity-receipt-{delivery_key}")
     receipt.sent_at = datetime.utcnow()
     db.session.commit()
 
@@ -6939,7 +6861,7 @@ def edit_charity(slug):
       </label>
       <label>Charity receipt email
         <input type="email" name="charity_receipt_email" maxlength="254" value="{{ charity.charity_receipt_email or '' }}">
-        <span class="muted">Copies include the payment amount, ticket numbers and payment reference.</span>
+        <span class="muted">Copies include the entrant’s name, email and phone number, plus the payment amount and ticket numbers.</span>
       </label>
 
       <h4 style="margin-top:16px">Stripe Connect</h4>
@@ -8665,43 +8587,6 @@ def migrate_campaign_features():
 
 # ====== DB INIT / SEED ========================================================
 
-def seed_staging_checkout_qa():
-    if not staging_checkout_qa_enabled():
-        return
-
-    account_id = os.getenv("STAGING_CHECKOUT_QA_STRIPE_ACCOUNT_ID", "").strip()
-    connected_id = None
-    if account_id.startswith("acct_"):
-        try:
-            client = stripe.StripeClient(
-                STRIPE_SECRET_KEY, http_client=stripe.RequestsClient(timeout=5), max_network_retries=0
-            )
-            account = client.v1.accounts.retrieve(account_id)
-            if account.charges_enabled:
-                connected_id = account.id
-        except stripe.StripeError as exc:
-            app.logger.warning("Staging Checkout QA sandbox lookup failed (%s)", type(exc).__name__)
-
-    campaign = Charity.query.filter_by(slug="checkout-qa").first()
-    if campaign is None:
-        campaign = Charity(
-            slug="checkout-qa",
-            name="Checkout QA",
-            page_about="Staging checkout testing. Stripe sandbox payments only.",
-            max_number=30,
-            max_tickets_per_order=3,
-            fixed_price_enabled=True,
-            fixed_ticket_price_pence=500,
-        )
-        db.session.add(campaign)
-    campaign.stripe_account_id = connected_id
-    db.session.commit()
-    if connected_id:
-        logging.getLogger("gunicorn.error").info("Staging Checkout QA verified its configured sandbox account")
-    else:
-        app.logger.warning("Staging Checkout QA could not verify its configured sandbox account")
-
-
 with app.app_context():
     db.create_all()
     try:
@@ -8757,7 +8642,6 @@ with app.app_context():
         db.session.commit()
         print("Seeded default charity: /thekehilla")
 
-    seed_staging_checkout_qa()
 
 # ====================== PUBLIC PAGES ADDED LATER ======================
 @app.route("/charities", methods=["GET"])
