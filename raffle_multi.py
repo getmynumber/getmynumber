@@ -401,6 +401,13 @@ class CharityReceipt(db.Model):
     sent_at = db.Column(db.DateTime)
 
 
+class EntrantReceipt(db.Model):
+    payment_intent_id = db.Column(db.String(255), primary_key=True)
+    stripe_account_id = db.Column(db.String(64), primary_key=True)
+    payload = db.Column(db.Text, nullable=False)
+    sent_at = db.Column(db.DateTime)
+
+
 class CharityUser(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     charity_id = db.Column(db.Integer, db.ForeignKey("charity.id"), nullable=False, index=True)
@@ -4822,6 +4829,8 @@ def handle_ticket_order_event(kind, account, obj, token):
     if kind == "payment_intent.succeeded":
         log_staging_checkout_qa(order, "reconciled payment_intent.succeeded")
         entrants = order_entries(order)
+        if entrants:
+            send_automatic_entrant_receipt(entrants[0], account, obj, order=order)
         send_charity_receipt(
             order.charity, json.loads(order.numbers_json), account, obj,
             entrant=entrants[0] if entrants else None,
@@ -5965,6 +5974,7 @@ def stripe_webhook():
                 if not paid_entry:
                     app.logger.error("Could not reconcile fixed checkout for a verified Stripe event")
                     return ("Payment reconciliation failed", 500)
+                send_automatic_entrant_receipt(paid_entry, account, intent)
                 send_charity_receipt(paid_entry.charity, [paid_entry.number], account, intent, entrant=paid_entry)
             return ("OK", 200)
         if kind != "payment_intent.succeeded":
@@ -5987,6 +5997,7 @@ def stripe_webhook():
                 entry.paid_at = datetime.utcnow()
             entry.donation_amount_pence = stripe_field(intent, "amount_received")
             db.session.commit()
+        send_automatic_entrant_receipt(entry, account, intent)
         send_charity_receipt(entry.charity, [entry.number], account, intent, entrant=entry)
     except Exception:
         db.session.rollback()
@@ -5999,13 +6010,16 @@ def stripe_webhook():
 CHARITY_RECEIPT_HEADER = "GetMyNumber\n\n"
 
 
-def charity_receipt_html(body):
+def charity_receipt_html(body, *, link=None):
     paragraphs = "".join(
         '<p style="margin:0 0 16px;line-height:1.55;">'
         + "<br>".join(escape(line) for line in block.splitlines())
         + "</p>"
         for block in body.split("\n\n")
     )
+    if link:
+        label, url = link
+        paragraphs += f'<p><a href="{escape(url, quote=True)}" style="color:#00796f;">{escape(label)}</a></p>'
     return f"""
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
       <tr><td align="center" style="padding:24px 12px;color:#12313d;font-family:Arial,Helvetica,sans-serif;">
@@ -6064,6 +6078,85 @@ def send_charity_receipt(charity, ticket_numbers, account, intent, *, entrant):
     send_site_email(payload, f"charity-receipt-{delivery_key}")
     receipt.sent_at = datetime.utcnow()
     db.session.commit()
+
+
+def receipt_payment_available(entry):
+    return (
+        staging_checkout_qa_enabled()
+        and entry.paid
+        and (entry.ticket_order_token or (entry.donation_amount_pence or 0) > 0)
+        and (entry.payment_intent_id or "").startswith("pi_")
+    )
+
+
+def receipt_test_recipient(intent):
+    if stripe_field(intent, "livemode") is not False:
+        return None
+    recipient = (stripe_field(intent, "receipt_email") or "").strip()
+    permitted = {
+        address.strip().lower()
+        for address in os.getenv("STAGING_RECEIPT_TEST_EMAILS", CONTACT_EMAIL).split(",")
+    }
+    return recipient if recipient and recipient.lower() in permitted else None
+
+
+def entrant_receipt_payload(entry, intent, recipient, *, order=None):
+    tickets = json.loads(order.numbers_json) if order else [entry.number]
+    label = "Ticket numbers" if len(tickets) > 1 else "Ticket number"
+    amount = stripe_field(intent, "amount_received")
+    body = (
+        f"Thank you for supporting {entry.charity.name}.\n\n"
+        f"Campaign: {entry.charity.name}\n"
+        f"Amount paid: £{format_pounds(amount)}\n"
+        f"{label}: {', '.join(str(number) for number in tickets)}"
+    )
+    return {
+        "to": [recipient],
+        "subject": f"GetMyNumber test receipt · {entry.charity.name}",
+        "text": f"GetMyNumber\n\nTest payment receipt\n\n{body}",
+        "html": charity_receipt_html(f"Test payment receipt\n\n{body}"),
+    }
+
+
+def send_automatic_entrant_receipt(entry, account, intent, *, order=None):
+    if not receipt_payment_available(entry) or stripe_field(intent, "status") != "succeeded":
+        return
+    if stripe_field(intent, "currency") != "gbp" or (stripe_field(intent, "amount_received") or 0) <= 0:
+        return
+    recipient = receipt_test_recipient(intent)
+    if not recipient:
+        return
+    intent_id = intent["id"]
+    key = (intent_id, account)
+    record = db.session.get(EntrantReceipt, key)
+    if record is None:
+        record = EntrantReceipt(
+            payment_intent_id=intent_id, stripe_account_id=account,
+            payload=json.dumps(entrant_receipt_payload(entry, intent, recipient, order=order)),
+        )
+        db.session.add(record)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            record = db.session.get(EntrantReceipt, key)
+            if record is None:
+                raise
+    if record.sent_at is None:
+        delivery_key = sha256(f"{account}:{intent_id}".encode()).hexdigest()
+        send_site_email(json.loads(record.payload), f"entrant-receipt-{delivery_key}")
+        record.sent_at = datetime.utcnow()
+        db.session.commit()
+
+
+def stripe_receipt_email_payload(entry, receipt_url, recipient):
+    message = f"View your official Stripe test payment receipt for {entry.charity.name}."
+    return {
+        "to": [recipient],
+        "subject": f"Stripe test receipt · {entry.charity.name}",
+        "text": f"{message}\n\n{receipt_url}",
+        "html": charity_receipt_html(message, link=("View Stripe receipt", receipt_url)),
+    }
 
 
 @app.route("/<slug>/donation-success")
@@ -7657,6 +7750,7 @@ def admin_charity_entries(slug):
                   </button>
 
                 <a class="pill" href="{{ url_for('admin_edit_entry', slug=charity.slug, entry_id=e.id) }}">Edit</a>
+                """ + ENTRY_RECEIPT_ACTION + """
 
                 <button class="btn danger small" type="submit"
                         formaction="{{ url_for('admin_delete_entry', slug=charity.slug, entry_id=e.id) }}"
@@ -7674,6 +7768,7 @@ def admin_charity_entries(slug):
         charity=charity,
         entries=entries,
         area="admin",
+        receipts_enabled=staging_checkout_qa_enabled(),
         inventory=ticket_inventory(charity),
         earmark_values=earmark_values,
         earmark=earmark,
@@ -8124,6 +8219,115 @@ def toggle_paid(entry_id):
     return entries_redirect(entries_url)
 
 
+ENTRY_RECEIPT_ACTION = """
+    {% if receipts_enabled and e.paid and (e.ticket_order_token or (e.donation_amount_pence or 0) > 0)
+          and (e.payment_intent_id or '').startswith('pi_') %}
+    <a class="pill" href="{{ url_for('entry_receipts', area=area, slug=charity.slug,
+                                      entry_id=e.id, next=request.full_path) }}">Send receipts</a>
+    {% endif %}
+"""
+
+
+@app.route("/<area>/campaign/<slug>/entries/<int:entry_id>/receipts", methods=["GET", "POST"])
+def entry_receipts(area, slug, entry_id):
+    if not staging_checkout_qa_enabled():
+        abort(404)
+    charity = entries_campaign(area, slug)
+    entry = Entry.query.filter_by(id=entry_id, charity_id=charity.id).first_or_404()
+    endpoint = "admin_charity_entries" if area == "admin" else "partner_entries"
+    entries_url = url_for(endpoint, slug=slug)
+    if not receipt_payment_available(entry):
+        flash("Receipts are available for completed card payments.")
+        return entries_redirect(entries_url)
+
+    confirmation = session.get("entry_receipt_confirmation", {})
+    if request.method == "POST":
+        token = request.form.get("token", "")
+        if (
+            not token or confirmation.get("entry_id") != entry.id
+            or not compare_digest(token.encode(), confirmation.get("token", "").encode())
+        ):
+            abort(403)
+
+    order = db.session.get(TicketOrder, entry.ticket_order_token) if entry.ticket_order_token else None
+    if entry.ticket_order_token and (
+        not order or order.charity_id != charity.id or order.state != "paid"
+        or order.payment_intent_id != entry.payment_intent_id
+    ):
+        abort(409)
+    account = order.stripe_account_id if order else (entry.stripe_account_id or charity.stripe_account_id)
+    if not account:
+        abort(409)
+    try:
+        intent = stripe.PaymentIntent.retrieve(entry.payment_intent_id, expand=["latest_charge"], stripe_account=account)
+    except stripe.StripeError:
+        flash("The payment could not be verified. Try again later.")
+        return entries_redirect(entries_url)
+
+    recipient = receipt_test_recipient(intent)
+    charge = stripe_field(intent, "latest_charge")
+    if (
+        stripe_field(intent, "status") != "succeeded" or stripe_field(intent, "currency") != "gbp"
+        or (stripe_field(intent, "amount_received") or 0) <= 0
+        or not charge or isinstance(charge, str) or stripe_field(charge, "amount_refunded")
+        or stripe_field(charge, "disputed")
+    ):
+        flash("Receipts are available for completed, unrefunded card payments.")
+        return entries_redirect(entries_url)
+    if not recipient:
+        flash("This payment’s email address is outside the staging receipt test list.")
+        return entries_redirect(entries_url)
+
+    receipt_url = expanded_receipt_url(intent)
+    parsed = urlparse(receipt_url or "")
+    can_send_stripe = parsed.scheme == "https" and parsed.netloc in ("pay.stripe.com", "dashboard.stripe.com")
+    if request.method == "POST":
+        choice = request.form.get("receipt")
+        if choice not in ("gmn", "stripe", "both") or (choice != "gmn" and not can_send_stripe):
+            abort(400)
+        try:
+            if choice in ("gmn", "both"):
+                send_site_email(entrant_receipt_payload(entry, intent, recipient, order=order),
+                                f"manual-gmn-receipt-{token}")
+            if choice in ("stripe", "both"):
+                send_site_email(stripe_receipt_email_payload(entry, receipt_url, recipient),
+                                f"manual-stripe-receipt-{token}")
+        except (URLError, ValueError):
+            app.logger.warning("Staging receipt email delivery failed")
+            flash("One or more receipts could not be sent. Retry from this page.")
+        else:
+            session.pop("entry_receipt_confirmation", None)
+            flash("Receipt emails sent." if choice == "both" else "Receipt email sent.")
+            return entries_redirect(entries_url)
+    else:
+        token = uuid4().hex
+        session["entry_receipt_confirmation"] = {"entry_id": entry.id, "token": token}
+
+    next_url = request.args.get("next", "")
+    if next_url.split("?", 1)[0] != entries_url:
+        next_url = entries_url
+    return render("""
+    <div class="card">
+      <h1>Send receipts</h1>
+      <p>{{ charity.name }} · Ticket #{{ entry.number }}</p>
+      {% if order %}<p>Receipts cover all {{ order.quantity }} tickets in this payment.</p>{% endif %}
+      <p>Send to {{ recipient }}</p>
+      <form method="post" class="row">
+        <input type="hidden" name="token" value="{{ token }}">
+        <button class="btn" name="receipt" value="gmn">Send GetMyNumber receipt</button>
+        {% if can_send_stripe %}
+          <button class="pill" name="receipt" value="stripe">Send Stripe receipt link</button>
+          <button class="pill" name="receipt" value="both">Send both</button>
+        {% else %}
+          <p class="muted">A Stripe receipt link is unavailable for this payment.</p>
+        {% endif %}
+        <a class="pill" href="{{ next_url }}">Back to entries</a>
+      </form>
+    </div>
+    """, title="Send receipts", charity=charity, entry=entry, recipient=recipient, order=order,
+        can_send_stripe=can_send_stripe, token=token, next_url=next_url), 200, {"Cache-Control": "no-store"}
+
+
 def entries_redirect(entries_url):
     next_url = request.args.get("next", "")
     if next_url.split("?", 1)[0] == entries_url:
@@ -8372,6 +8576,7 @@ def partner_entries(slug):
               </button>
 
               <a class="pill" href="{{ url_for('partner_edit_entry', slug=charity.slug, entry_id=e.id) }}">Edit</a>
+                """ + ENTRY_RECEIPT_ACTION + """
 
               <button
                 class="btn danger small"
@@ -8395,6 +8600,7 @@ def partner_entries(slug):
         charity=charity,
         entries=entries,
         area="partner",
+        receipts_enabled=staging_checkout_qa_enabled(),
         inventory=ticket_inventory(charity),
         connect=connect,
         status=status,
