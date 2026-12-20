@@ -194,6 +194,15 @@ def add_security_headers(resp):
         "base-uri 'self'",
     ]
 
+    if request.endpoint == "embedded_payment" and staging_embedded_checkout_enabled():
+        stripe_sources = {
+            "script-src": "https://checkout.stripe.com https://*.js.stripe.com",
+            "frame-src": "https://checkout.stripe.com https://*.js.stripe.com https://link.com https://*.link.com",
+            "connect-src": "https://checkout.stripe.com https://link.com https://*.link.com",
+            "img-src": "https://*.stripe.com https://*.link.com",
+        }
+        csp = [f"{directive} {stripe_sources[directive.split()[0]]}"
+               if directive.split()[0] in stripe_sources else directive for directive in csp]
     resp.headers["Content-Security-Policy"] = "; ".join(csp)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -2035,6 +2044,7 @@ CAMPAIGN_JOURNEY_ENDPOINTS = {
     "charity_page", "skill_gate", "authorise_hold", "hold_success", "success",
     "automatic_confirmation", "confirm_payment", "no_donation_done",
     "continue_without_donating", "donation_success", "ticket_order_return", "ticket_order_finish",
+    "embedded_payment",
 }
 
 CAMPAIGN_IDENTITY = """
@@ -4162,6 +4172,109 @@ def staging_checkout_qa_enabled():
     )
 
 
+def staging_embedded_checkout_enabled():
+    return staging_checkout_qa_enabled() and STRIPE_PUBLISHABLE_KEY.startswith("pk_test_")
+
+
+def create_payment_checkout(charity, endpoint, *, idempotency_key=None, **options):
+    return_url = stripe_return_url(endpoint, charity.slug)
+    if staging_embedded_checkout_enabled():
+        options.update(
+            ui_mode="embedded_page",
+            redirect_on_completion="always",
+            return_url=return_url,
+        )
+        if idempotency_key:
+            idempotency_key += "-embedded"
+    else:
+        options.update(
+            success_url=return_url,
+            cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
+        )
+    if idempotency_key:
+        options["idempotency_key"] = idempotency_key
+    return stripe.checkout.Session.create(**options)
+
+
+def open_payment_checkout(charity, checkout, account, return_endpoint, *, fixed):
+    if not staging_embedded_checkout_enabled():
+        return redirect(checkout.url)
+    checkout_state()["embedded_payment"] = {
+        "slug": charity.slug,
+        "session_id": checkout.id,
+        "account": account,
+        "return_endpoint": return_endpoint,
+        "fixed": fixed,
+    }
+    return redirect(checkout_url("embedded_payment", slug=charity.slug), code=303)
+
+
+@app.get("/<slug>/checkout")
+def embedded_payment(slug):
+    if not staging_embedded_checkout_enabled():
+        abort(404)
+    charity = get_charity_or_404(slug)
+    payment = checkout_state().get("embedded_payment")
+    if not payment or payment["slug"] != charity.slug:
+        return redirect(url_for("charity_page", slug=charity.slug))
+
+    try:
+        checkout = stripe.checkout.Session.retrieve(
+            payment["session_id"], stripe_account=payment["account"],
+        )
+    except stripe.StripeError:
+        return (
+            "We couldn’t load the payment form. Refresh this page to try again.",
+            503,
+            {"Cache-Control": "no-store"},
+        )
+    if stripe_field(checkout, "livemode") is not False:
+        abort(409)
+    if checkout.status == "complete":
+        return redirect(checkout_url(
+            payment["return_endpoint"], slug=charity.slug, session_id=checkout.id,
+        ))
+    if checkout.status != "open":
+        flash("This payment session has expired. Please start again.")
+        return redirect(url_for("charity_page", slug=charity.slug))
+    if not checkout.client_secret:
+        abort(409)
+
+    step_current, step_total = flow_step_meta(charity, "authorise")
+    body = """
+    <div class="hero">
+      <h1>{{ heading }}</h1>
+      <div id="stripe-payment"></div>
+      <p id="stripe-payment-status" class="muted" role="status">Loading Stripe Checkout…</p>
+      <p><a href="{{ url_for('charity_page', slug=charity.slug) }}">Back to campaign</a></p>
+    </div>
+    <script src="https://js.stripe.com/endive/stripe.js"></script>
+    <script>
+    (async () => {
+      const status = document.getElementById('stripe-payment-status');
+      try {
+        const stripe = Stripe({{ publishable_key|tojson }}, {stripeAccount: {{ account|tojson }}});
+        const checkout = await stripe.createEmbeddedCheckoutPage({
+          fetchClientSecret: async () => {{ client_secret|tojson }}
+        });
+        checkout.mount('#stripe-payment');
+        status.hidden = true;
+      } catch {
+        status.textContent = 'Stripe Checkout could not load. Refresh this page to try again.';
+      }
+    })();
+    </script>
+    """
+    return render(
+        body, charity=charity,
+        heading="Pay for your tickets" if payment["fixed"] else "Authorise your card",
+        publishable_key=STRIPE_PUBLISHABLE_KEY, account=payment["account"],
+        client_secret=checkout.client_secret, stripe_checkout_preconnect=True,
+        step_current=step_current, step_total=step_total,
+        flow_progress_pct=flow_progress_pct(charity, "authorise"),
+    ), 200, {"Cache-Control": "no-store", "Referrer-Policy": "same-origin"}
+
+
 def log_staging_checkout_qa(order, step):
     if staging_checkout_qa_enabled() and order.charity.slug == "checkout-qa":
         paid_entries = Entry.query.filter_by(ticket_order_token=order.token, paid=True).count()
@@ -4189,7 +4302,8 @@ def start_ticket_order(charity, pending):
     if not fixed:
         intent_data["capture_method"] = "manual"
     try:
-        checkout = stripe.checkout.Session.create(
+        checkout = create_payment_checkout(
+            charity, "ticket_order_return",
             mode="payment", customer_email=pending["email"],
             metadata=metadata, idempotency_key=f"multi-checkout-{order.token}",
             expires_at=order.checkout_expires_at,
@@ -4202,8 +4316,6 @@ def start_ticket_order(charity, pending):
                 "quantity": order.quantity,
             }],
             payment_intent_data=intent_data,
-            success_url=stripe_return_url("ticket_order_return", charity.slug),
-            cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
             stripe_account=order.stripe_account_id,
         )
     except stripe.InvalidRequestError as error:
@@ -4219,7 +4331,9 @@ def start_ticket_order(charity, pending):
         flash("Stripe Checkout is temporarily unavailable. Please try again.")
         return redirect(checkout_url("authorise_hold", slug=charity.slug))
     else:
-        return redirect(checkout.url)
+        return open_payment_checkout(
+            charity, checkout, order.stripe_account_id, "ticket_order_return", fixed=fixed,
+        )
     return redirect(url_for("charity_page", slug=charity.slug))
 
 
@@ -4772,7 +4886,8 @@ def start_hold(slug):
                     "reservation_token": token}
 
         try:
-            checkout = stripe.checkout.Session.create(
+            checkout = create_payment_checkout(
+                charity, "success",
                 mode="payment",
                 customer_email=reservation.entry.email,
                 metadata=metadata,
@@ -4789,11 +4904,9 @@ def start_hold(slug):
                     "receipt_email": reservation.entry.email,
                     "metadata": metadata,
                 },
-                success_url=stripe_return_url("success", charity.slug),
-                cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
                 stripe_account=acct,
             )
-            return redirect(checkout.url)
+            return open_payment_checkout(charity, checkout, acct, "success", fixed=True)
         except Exception as e:
             app.logger.error(f"Stripe session create error (fixed price): {e}")
             flash("We could not start the payment. Please try again.")
@@ -4803,16 +4916,17 @@ def start_hold(slug):
         if not available_numbers(charity):
             flash("This campaign is no longer accepting entries.")
             return redirect(url_for("charity_page", slug=charity.slug))
-        # The automatic flow keeps one Stripe hold per entry attempt.
+        # Keep one Stripe hold per embedded or automatic checkout attempt.
         checkout_options = {}
-        if charity.auto_capture_enabled:
+        if charity.auto_capture_enabled or staging_embedded_checkout_enabled():
             if not pending.get("checkout_token"):
                 pending["checkout_token"] = uuid4().hex
                 flow["pending_entry"] = pending
             checkout_options["idempotency_key"] = f"auto-hold-{pending['checkout_token']}"
         # Create Stripe Checkout Session for the hold (manual capture)
         try:
-            checkout = stripe.checkout.Session.create(
+            checkout = create_payment_checkout(
+                charity, "hold_success",
                 mode="payment",
                 customer_email=pending.get("email") or None,
                 line_items=[{
@@ -4832,8 +4946,6 @@ def start_hold(slug):
                         "auto_capture": "1" if charity.auto_capture_enabled else "0",
                     }
                 },
-                success_url=stripe_return_url("hold_success", charity.slug),
-                cancel_url=url_for("charity_page", slug=charity.slug, _external=True),
                 stripe_account=acct,
                 **checkout_options,
             )
@@ -4845,7 +4957,7 @@ def start_hold(slug):
         pending["hold_checkout_id"] = checkout.id
         pending["hold_auto_capture"] = charity.auto_capture_enabled
         flow["pending_entry"] = pending
-        return redirect(checkout.url)
+        return open_payment_checkout(charity, checkout, acct, "hold_success", fixed=False)
 
 @app.route("/<slug>/hold-success")
 def hold_success(slug):
