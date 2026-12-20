@@ -3878,7 +3878,9 @@ def authorise_hold(slug):
 
         title_text = "Confirm your purchase"
         intro_1 = f"You are about to purchase {quantity} tickets at a fixed price." if multiple else "You are about to purchase a ticket at a fixed price."
-        intro_2 = "We will redirect you to Stripe to complete payment securely."
+        intro_2 = "Pay securely with Stripe on the next step."
+        if not staging_embedded_checkout_enabled():
+            intro_2 = "We will redirect you to Stripe to complete payment securely."
         button_text = "Continue to Stripe Checkout"
 
     else:
