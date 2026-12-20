@@ -3871,17 +3871,15 @@ def authorise_hold(slug):
         price_gbp = format_pounds(total_pence)
         ticks_block = build_ticks_block([
             f"You will be charged <strong>&pound;{price_gbp}</strong> for {ticket_words}",
-            "Payment is processed immediately by Stripe",
+            "Payment is processed immediately at checkout",
             "After payment, you will be redirected to reveal your ticket numbers" if multiple else
             "After payment, you will be redirected to your confirmation page",
         ], wrap_card=False)
 
         title_text = "Confirm your purchase"
         intro_1 = f"You are about to purchase {quantity} tickets at a fixed price." if multiple else "You are about to purchase a ticket at a fixed price."
-        intro_2 = "Pay securely with Stripe on the next step."
-        if not staging_embedded_checkout_enabled():
-            intro_2 = "We will redirect you to Stripe to complete payment securely."
-        button_text = "Continue to Stripe Checkout"
+        intro_2 = "You can pay securely at checkout."
+        button_text = "Continue to Checkout"
 
     else:
         hold_pence = pending["ticket_unit_pence"] * quantity if multiple else int(pending.get("hold_amount_pence") or 0)
@@ -3904,11 +3902,11 @@ def authorise_hold(slug):
         if automatic:
             if multiple:
                 intro_2 = ("When you press Get My Number, you agree to be charged the combined value of your "
-                           "ticket numbers in pounds. Stripe releases the unused hold after the charge.")
+                           "ticket numbers in pounds. Any unused portion of the hold is released after the charge.")
             else:
                 intro_2 = (
                     f"When you press Get My Number, you agree to be charged the revealed number in pounds "
-                    f"(£1 to £{charity.max_number}). Stripe releases the unused hold after the charge."
+                    f"(£1 to £{charity.max_number}). Any unused portion of the hold is released after the charge."
                 )
         button_text = "Continue to Card Authorisation"
 
@@ -3939,7 +3937,7 @@ def authorise_hold(slug):
       </form>
 
       <div class="muted" style="margin-top:10px;font-size:12px;text-align:center">
-        🔒 Secured by Stripe
+        🔒 Secure checkout
       </div>
 
       {% if charity.postal_entry_enabled %}
@@ -4247,8 +4245,7 @@ def embedded_payment(slug):
     <div class="hero">
       <h1>{{ heading }}</h1>
       <div id="stripe-payment"></div>
-      <p id="stripe-payment-status" class="muted" role="status">Loading Stripe Checkout…</p>
-      <p><a href="{{ url_for('charity_page', slug=charity.slug) }}">Back to campaign</a></p>
+      <p id="stripe-payment-status" class="muted" role="status">Loading checkout…</p>
     </div>
     <script src="https://js.stripe.com/endive/stripe.js"></script>
     <script>
@@ -4262,7 +4259,7 @@ def embedded_payment(slug):
         checkout.mount('#stripe-payment');
         status.hidden = true;
       } catch {
-        status.textContent = 'Stripe Checkout could not load. Refresh this page to try again.';
+        status.textContent = 'Checkout could not load. Refresh this page to try again.';
       }
     })();
     </script>
@@ -4328,9 +4325,9 @@ def start_ticket_order(charity, pending):
             "payment_method" if "payment method" in str(error).lower() else "other",
         )
         release_ticket_order(order, reserved_only=True)
-        flash("We couldn’t start Stripe Checkout. No payment was taken.")
+        flash("We couldn’t start checkout. No payment was taken.")
     except stripe.StripeError:
-        flash("Stripe Checkout is temporarily unavailable. Please try again.")
+        flash("Checkout is temporarily unavailable. Please try again.")
         return redirect(checkout_url("authorise_hold", slug=charity.slug))
     else:
         return open_payment_checkout(
@@ -4413,7 +4410,7 @@ def ticket_order_return(slug):
             session_id, expand=["payment_intent.latest_charge"], stripe_account=order.stripe_account_id,
         )
     except stripe.StripeError:
-        return ("We couldn’t verify Stripe Checkout. Refresh to try again.", 503)
+        return ("We couldn’t verify checkout. Refresh to try again.", 503)
     if stripe_field(stripe_field(checkout, "metadata"), "multi_order_token") != order.token:
         abort(403)
     intent = stripe_field(checkout, "payment_intent")
@@ -8832,7 +8829,7 @@ def seed_staging_checkout_qa():
         campaign = Charity(
             slug="checkout-qa",
             name="Checkout QA",
-            page_about="Staging checkout testing. Stripe sandbox payments only.",
+            page_about="Staging checkout testing. Test payments only.",
             max_number=30,
             max_tickets_per_order=3,
             fixed_price_enabled=True,
