@@ -4256,7 +4256,7 @@ def embedded_payment(slug):
     step_current, step_total = flow_step_meta(charity, "authorise")
     body = """
     <style>
-      .payment-layout .wrap{max-width:980px}
+      .payment-layout .wrap{max-width:650px}
       .payment-layout .flow-progress{margin-inline:0}
       .embedded-payment-card{
         background:var(--card);
