@@ -4191,9 +4191,14 @@ def create_payment_checkout(charity, endpoint, *, idempotency_key=None, **option
             ui_mode="embedded_page",
             redirect_on_completion="always",
             return_url=return_url,
+            branding_settings={
+                "background_color": "#ffffff",
+                "button_color": "#00796f",
+                "border_style": "pill",
+            },
         )
         if idempotency_key:
-            idempotency_key += "-embedded"
+            idempotency_key += "-embedded-brand-v1"
     else:
         options.update(
             success_url=return_url,
@@ -4250,8 +4255,30 @@ def embedded_payment(slug):
 
     step_current, step_total = flow_step_meta(charity, "authorise")
     body = """
-    <div class="hero">
-      <h1>{{ heading }}</h1>
+    <style>
+      .payment-layout .wrap{max-width:980px}
+      .payment-layout .flow-progress{margin-inline:0}
+      .embedded-payment-card{
+        background:var(--card);
+        padding:clamp(16px,3vw,30px) 0 12px;
+        overflow:hidden;
+      }
+      .embedded-payment-card .campaign-identity{margin:0 18px 6px}
+      .embedded-payment-heading{
+        text-align:center;
+        padding:0 18px 12px;
+      }
+      .embedded-payment-heading h1{font-size:clamp(21px,3vw,26px)}
+      #stripe-payment{width:100%;min-width:0;background:var(--card)}
+      #stripe-payment-status{text-align:center;padding:20px 14px}
+      @media(max-width:600px){
+        .payment-layout .wrap{padding-inline:10px}
+        .embedded-payment-card{padding-top:16px;border-radius:var(--radius-sm)}
+        .embedded-payment-heading{padding-bottom:4px}
+      }
+    </style>
+    <div>
+      <div class="hero embedded-payment-heading"><h1>{{ heading }}</h1></div>
       <div id="stripe-payment"></div>
       <p id="stripe-payment-status" class="muted" role="status">Loading checkout…</p>
     </div>
@@ -4277,6 +4304,7 @@ def embedded_payment(slug):
         heading="Pay for your tickets" if payment["fixed"] else "Authorise your card",
         publishable_key=STRIPE_PUBLISHABLE_KEY, account=payment["account"],
         client_secret=checkout.client_secret, stripe_checkout_preconnect=True,
+        layout_mode="layout-narrow payment-layout", page_class="embedded-payment-card",
         step_current=step_current, step_total=step_total,
         flow_progress_pct=flow_progress_pct(charity, "authorise"),
     ), 200, {"Cache-Control": "no-store", "Referrer-Policy": "same-origin"}
