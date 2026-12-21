@@ -295,6 +295,7 @@ class Charity(db.Model):
     max_tickets_per_order = db.Column(db.Integer, nullable=False, default=1)
     charity_receipt_enabled = db.Column(db.Boolean, nullable=False, default=False)
     charity_receipt_email = db.Column(db.String(254))
+    entrant_receipt_message = db.Column(db.Text)
     free_entry_enabled = db.Column(db.Boolean, nullable=False, default=False)
     postal_entry_enabled = db.Column(db.Boolean, nullable=False, default=False)
     optional_donation_enabled = db.Column(db.Boolean, nullable=False, default=False)
@@ -3879,8 +3880,8 @@ def authorise_hold(slug):
         ticks_block = build_ticks_block([
             f"You will be charged <strong>&pound;{price_gbp}</strong> for {ticket_words}",
             "Payment is processed immediately at checkout",
-            "After payment, you will be redirected to reveal your ticket numbers" if multiple else
-            "After payment, you will be redirected to your confirmation page",
+            "Your confirmation page will show your ticket numbers" if multiple else
+            "Your confirmation page will show your ticket number",
         ], wrap_card=False)
 
         title_text = "Confirm your purchase"
@@ -4627,11 +4628,11 @@ def ticket_order_finish(slug):
         return redirect(checkout_url("ticket_order_finish", slug=slug))
 
     paid = order.state == "paid"
-    if paid and flow.get("multi_numbers_revealed") == order.token:
-        log_staging_checkout_qa(order, "confirmed after reveal")
-        if order.mode != "fixed":
-            return render_donation_confirmation(None, order.charity, order.receipt_url,
-                                                ticket_order=order, ticket_numbers=numbers)
+    if paid and order.mode == "fixed":
+        pending_entries = Entry.query.filter_by(ticket_order_token=order.token, number_display_pending=True)
+        if pending_entries.update({"number_display_pending": False}, synchronize_session=False):
+            db.session.commit()
+        log_staging_checkout_qa(order, "confirmed directly after checkout")
         total_paid = format_pounds(order.unit_pence * order.quantity)
         charity = order.charity
         step, steps = flow_step_meta(charity, "confirmed")
@@ -4640,19 +4641,23 @@ def ticket_order_finish(slug):
             receipt_url=order.receipt_url, title=f"{charity.name} – Thank you",
             fixed_ticket_price=f"£{display_amount_pounds(order.unit_pence)}",
             ticks_block_final=build_ticks_block([
-                f"Paid <strong>&pound;{total_paid}</strong> to <strong>{charity.name}</strong>",
+                f"Paid <strong>&pound;{total_paid}</strong> to <strong>{escape(charity.name)}</strong>",
                 "Your entry has been confirmed",
             ], wrap_card=False),
             step_current=step, step_total=steps, flow_progress_pct=100,
         )
 
+    if paid and flow.get("multi_numbers_revealed") == order.token:
+        log_staging_checkout_qa(order, "confirmed after reveal")
+        return render_donation_confirmation(None, order.charity, order.receipt_url,
+                                            ticket_order=order, ticket_numbers=numbers)
+
     hold_total = order.unit_pence * order.quantity
     ticks_block = build_hold_summary()
-    phase = "confirmed" if order.mode == "fixed" else "reveal"
+    phase = "reveal"
     step, steps = flow_step_meta(order.charity, phase)
     return render("""
     <div class="hero">
-      """ + FIXED_TICKET_PRICE_HERO + """
       <div style="text-align:center;">
         <h1>Your Ticket Numbers</h1>
         <p id="reveal-instructions" class="muted">Press the button to reveal your ticket numbers.</p>
@@ -4667,20 +4672,12 @@ def ticket_order_finish(slug):
         <ol id="multi-numbers" aria-label="Your ticket numbers"
             style="display:flex;flex-wrap:wrap;gap:8px clamp(12px,4vw,30px);justify-content:center;list-style:none;margin-top:18px;"></ol>
         <div id="result" style="display:none;margin-top:18px;">
-          {% if order.mode != "fixed" %}
           <div class="muted" style="margin-top:6px;">
             Ticket numbers = <strong>&pound;<span id="multi-total"></span></strong>
           </div>
-          {% endif %}
 
           <div id="confirm-card" style="margin-top:14px;">
-            {% if order.mode != "fixed" %}
             """ + HOLD_SUMMARY_CARD + """
-            {% else %}
-            <div class="card secondary" style="margin-top:0;font-size:14px;">
-              Paid <strong>&pound;{{ hold_total|pounds }}</strong> for your tickets.
-            </div>
-            {% endif %}
 
             {% if order.mode == "manual" and not paid %}
             <form method="post" action="{{ checkout_url('ticket_order_finish', slug=slug) }}" data-safe-submit style="margin-top:14px;">
@@ -4806,7 +4803,6 @@ def ticket_order_finish(slug):
     </script>
     """, charity=order.charity, title="Hold Confirmed" if order.mode != "fixed" else "Your Ticket Numbers",
         order=order, slug=slug, paid=paid, ticks_block=ticks_block, hold_total=hold_total,
-        fixed_ticket_price=f"£{display_amount_pounds(order.unit_pence)}" if order.mode == "fixed" else None,
         step_current=step, step_total=steps, flow_progress_pct=flow_progress_pct(order.charity, phase),
         token=flow.setdefault("multi_reveal_token", uuid4().hex))
 
@@ -6010,13 +6006,20 @@ def stripe_webhook():
 CHARITY_RECEIPT_HEADER = "GetMyNumber\n\n"
 
 
-def charity_receipt_html(body, *, include_support=False):
+def charity_receipt_html(body, *, include_support=False, campaign_logo_url=None, campaign_name=""):
     paragraphs = "".join(
         '<p style="margin:0 0 16px;line-height:1.55;">'
         + "<br>".join(escape(line) for line in block.splitlines())
         + "</p>"
         for block in body.split("\n\n")
     )
+    campaign_logo_row = ""
+    if campaign_logo_url:
+        campaign_logo_row = (
+            '<tr><td align="center" style="padding:0 0 20px;">'
+            f'<img src="{escape(campaign_logo_url, quote=True)}" alt="{escape(campaign_name, quote=True)} logo"'
+            ' width="144" style="width:144px;max-width:100%;height:auto;display:block;"></td></tr>'
+        )
     if include_support:
         address = escape(CONTACT_EMAIL, quote=True)
         paragraphs += (
@@ -6031,7 +6034,7 @@ def charity_receipt_html(body, *, include_support=False):
           <tr><td align="center" style="padding:0 0 24px;font-size:24px;font-weight:900;letter-spacing:-0.45px;">
             Get<span style="color:#00b8a9;">My</span>Number
           </td></tr>
-          <tr><td align="left" style="font-size:16px;">{paragraphs}</td></tr>
+          {campaign_logo_row}<tr><td align="left" style="font-size:16px;">{paragraphs}</td></tr>
         </table>
       </td></tr>
     </table>
@@ -6103,12 +6106,36 @@ def receipt_test_recipient(intent):
     return recipient if recipient and recipient.lower() in permitted else None
 
 
+def receipt_logo_source(charity):
+    logo = charity.logo_data or (KEHILLA_LOGO_DATA_URI if charity.slug == "thekehilla" else "")
+    return re.fullmatch(r"data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=\s]+)", logo or "")
+
+
+@app.get("/campaign-logo/<slug>")
+def campaign_receipt_logo(slug):
+    charity = get_charity_or_404(slug)
+    source = receipt_logo_source(charity)
+    if not source:
+        abort(404)
+    mime_type, encoded = source.groups()
+    try:
+        raw = base64.b64decode("".join(encoded.split()), validate=True)
+    except ValueError:
+        abort(404)
+    return send_file(io.BytesIO(raw), mimetype=mime_type, max_age=3600)
+
+
 def entrant_receipt_payload(entry, intent, recipient, *, order=None):
     tickets = json.loads(order.numbers_json) if order else [entry.number]
     label = "Ticket numbers" if len(tickets) > 1 else "Ticket number"
     amount = stripe_field(intent, "amount_received")
+    charity = entry.charity
+    message = charity.entrant_receipt_message or f"Thank you for supporting {charity.name}."
+    logo_url = None
+    if receipt_logo_source(charity):
+        logo_url = url_for("campaign_receipt_logo", slug=charity.slug, _external=True, _scheme="https")
     body = (
-        f"Thank you for supporting {entry.charity.name}.\n\n"
+        f"{message}\n\n"
         f"Campaign: {entry.charity.name}\n"
         f"Amount paid: £{format_pounds(amount)}\n"
         f"{label}: {', '.join(str(number) for number in tickets)}"
@@ -6117,7 +6144,8 @@ def entrant_receipt_payload(entry, intent, recipient, *, order=None):
         "to": [recipient],
         "subject": f"GetMyNumber test receipt · {entry.charity.name}",
         "text": f"GetMyNumber\n\nTest payment receipt\n\n{body}\n\nGetMyNumber support: {CONTACT_EMAIL}",
-        "html": charity_receipt_html(f"Test payment receipt\n\n{body}", include_support=True),
+        "html": charity_receipt_html(f"Test payment receipt\n\n{body}", include_support=True,
+                                    campaign_logo_url=logo_url, campaign_name=charity.name),
     }
 
 
@@ -6586,6 +6614,12 @@ def edit_charity(slug):
 
     if request.method == "POST":
         charity.name = request.form.get("name", charity.name).strip()
+        if "entrant_receipt_message" in request.form:
+            message = request.form["entrant_receipt_message"].strip()
+            if len(message) > 5000:
+                msg = "The GetMyNumber receipt message must be 5,000 characters or fewer."
+            else:
+                charity.entrant_receipt_message = message or None
         if "winner_name" in request.form:
             winner_name = request.form["winner_name"].strip()
             if len(winner_name) > 160:
@@ -7083,6 +7117,12 @@ def edit_charity(slug):
       <label>Charity receipt email
         <input type="email" name="charity_receipt_email" maxlength="254" value="{{ charity.charity_receipt_email or '' }}">
         <span class="muted">Copies include the entrant’s name, email and phone number, plus the payment amount and ticket numbers.</span>
+      </label>
+
+      <h4 style="margin-top:16px">GetMyNumber receipt</h4>
+      <label>Message to entrants
+        <textarea name="entrant_receipt_message" rows="6" maxlength="5000">{{ charity.entrant_receipt_message or '' }}</textarea>
+        <span class="muted">Write your own message or leave it blank to use the default thank-you. The receipt also includes the campaign name, its uploaded logo, and the payment and ticket details.</span>
       </label>
 
       <h4 style="margin-top:16px">Stripe Connect</h4>
@@ -8868,6 +8908,7 @@ def migrate_campaign_features():
             "max_tickets_per_order": "INTEGER NOT NULL DEFAULT 1",
             "charity_receipt_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
             "charity_receipt_email": "VARCHAR(254)",
+            "entrant_receipt_message": "TEXT",
         },
         "entry": {
             "donation_amount_pence": "INTEGER",
