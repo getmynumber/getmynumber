@@ -6010,13 +6010,19 @@ def stripe_webhook():
 CHARITY_RECEIPT_HEADER = "GetMyNumber\n\n"
 
 
-def charity_receipt_html(body):
+def charity_receipt_html(body, *, include_support=False):
     paragraphs = "".join(
         '<p style="margin:0 0 16px;line-height:1.55;">'
         + "<br>".join(escape(line) for line in block.splitlines())
         + "</p>"
         for block in body.split("\n\n")
     )
+    if include_support:
+        address = escape(CONTACT_EMAIL, quote=True)
+        paragraphs += (
+            '<p style="border-top:1px solid #dce9e8;padding-top:16px;font-size:14px;line-height:1.55;">'
+            f'GetMyNumber support: <a href="mailto:{address}" style="color:#00796f;">{address}</a></p>'
+        )
     return f"""
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
       <tr><td align="center" style="padding:24px 12px;color:#12313d;font-family:Arial,Helvetica,sans-serif;">
@@ -6110,8 +6116,8 @@ def entrant_receipt_payload(entry, intent, recipient, *, order=None):
     return {
         "to": [recipient],
         "subject": f"GetMyNumber test receipt · {entry.charity.name}",
-        "text": f"GetMyNumber\n\nTest payment receipt\n\n{body}",
-        "html": charity_receipt_html(f"Test payment receipt\n\n{body}"),
+        "text": f"GetMyNumber\n\nTest payment receipt\n\n{body}\n\nGetMyNumber support: {CONTACT_EMAIL}",
+        "html": charity_receipt_html(f"Test payment receipt\n\n{body}", include_support=True),
     }
 
 
