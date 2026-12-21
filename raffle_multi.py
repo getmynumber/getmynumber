@@ -6010,16 +6010,13 @@ def stripe_webhook():
 CHARITY_RECEIPT_HEADER = "GetMyNumber\n\n"
 
 
-def charity_receipt_html(body, *, link=None):
+def charity_receipt_html(body):
     paragraphs = "".join(
         '<p style="margin:0 0 16px;line-height:1.55;">'
         + "<br>".join(escape(line) for line in block.splitlines())
         + "</p>"
         for block in body.split("\n\n")
     )
-    if link:
-        label, url = link
-        paragraphs += f'<p><a href="{escape(url, quote=True)}" style="color:#00796f;">{escape(label)}</a></p>'
     return f"""
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
       <tr><td align="center" style="padding:24px 12px;color:#12313d;font-family:Arial,Helvetica,sans-serif;">
@@ -6147,16 +6144,6 @@ def send_automatic_entrant_receipt(entry, account, intent, *, order=None):
         send_site_email(json.loads(record.payload), f"entrant-receipt-{delivery_key}")
         record.sent_at = datetime.utcnow()
         db.session.commit()
-
-
-def stripe_receipt_email_payload(entry, receipt_url, recipient):
-    message = f"View your official Stripe test payment receipt for {entry.charity.name}."
-    return {
-        "to": [recipient],
-        "subject": f"Stripe test receipt · {entry.charity.name}",
-        "text": f"{message}\n\n{receipt_url}",
-        "html": charity_receipt_html(message, link=("View Stripe receipt", receipt_url)),
-    }
 
 
 @app.route("/<slug>/donation-success")
@@ -8278,26 +8265,21 @@ def entry_receipts(area, slug, entry_id):
         flash("This payment’s email address is outside the staging receipt test list.")
         return entries_redirect(entries_url)
 
-    receipt_url = expanded_receipt_url(intent)
-    parsed = urlparse(receipt_url or "")
-    can_send_stripe = parsed.scheme == "https" and parsed.netloc in ("pay.stripe.com", "dashboard.stripe.com")
+    stripe_payment_url = None
+    if re.fullmatch(r"acct_[A-Za-z0-9]+", account) and re.fullmatch(r"pi_[A-Za-z0-9]+", entry.payment_intent_id):
+        stripe_payment_url = f"https://dashboard.stripe.com/{account}/test/payments/{entry.payment_intent_id}"
     if request.method == "POST":
-        choice = request.form.get("receipt")
-        if choice not in ("gmn", "stripe", "both") or (choice != "gmn" and not can_send_stripe):
+        if request.form.get("receipt") != "gmn":
             abort(400)
         try:
-            if choice in ("gmn", "both"):
-                send_site_email(entrant_receipt_payload(entry, intent, recipient, order=order),
-                                f"manual-gmn-receipt-{token}")
-            if choice in ("stripe", "both"):
-                send_site_email(stripe_receipt_email_payload(entry, receipt_url, recipient),
-                                f"manual-stripe-receipt-{token}")
+            send_site_email(entrant_receipt_payload(entry, intent, recipient, order=order),
+                            f"manual-gmn-receipt-{token}")
         except (URLError, ValueError):
             app.logger.warning("Staging receipt email delivery failed")
-            flash("One or more receipts could not be sent. Retry from this page.")
+            flash("The GetMyNumber receipt could not be sent. Retry from this page.")
         else:
             session.pop("entry_receipt_confirmation", None)
-            flash("Receipt emails sent." if choice == "both" else "Receipt email sent.")
+            flash("GetMyNumber receipt email sent.")
             return entries_redirect(entries_url)
     else:
         token = uuid4().hex
@@ -8315,17 +8297,17 @@ def entry_receipts(area, slug, entry_id):
       <form method="post" class="row">
         <input type="hidden" name="token" value="{{ token }}">
         <button class="btn" name="receipt" value="gmn">Send GetMyNumber receipt</button>
-        {% if can_send_stripe %}
-          <button class="pill" name="receipt" value="stripe">Send Stripe receipt link</button>
-          <button class="pill" name="receipt" value="both">Send both</button>
-        {% else %}
-          <p class="muted">A Stripe receipt link is unavailable for this payment.</p>
+        {% if stripe_payment_url %}
+          <a class="pill" href="{{ stripe_payment_url }}" target="_blank" rel="noopener noreferrer">Open payment in Stripe</a>
         {% endif %}
         <a class="pill" href="{{ next_url }}">Back to entries</a>
       </form>
+      {% if stripe_payment_url %}
+        <p class="muted">To email the official receipt, open the payment in Stripe and choose Send receipt under Receipt history.</p>
+      {% endif %}
     </div>
     """, title="Send receipts", charity=charity, entry=entry, recipient=recipient, order=order,
-        can_send_stripe=can_send_stripe, token=token, next_url=next_url), 200, {"Cache-Control": "no-store"}
+        stripe_payment_url=stripe_payment_url, token=token, next_url=next_url), 200, {"Cache-Control": "no-store"}
 
 
 def entries_redirect(entries_url):
