@@ -8363,24 +8363,69 @@ def entry_receipts(area, slug, entry_id):
     if next_url.split("?", 1)[0] != entries_url:
         next_url = entries_url
     return render("""
-    <div class="card">
-      <h1>Send receipts</h1>
-      <p>{{ charity.name }} · Ticket #{{ entry.number }}</p>
-      {% if order %}<p>Receipts cover all {{ order.quantity }} tickets in this payment.</p>{% endif %}
-      <p>Send to {{ recipient }}</p>
-      <form method="post" class="row">
+    <style>
+      .receipt-send-page{max-width:760px;margin-inline:auto;padding:clamp(18px,4vw,32px)}
+      .receipt-send-page .admin-edit-header{margin-bottom:24px}
+      .receipt-send-page h1{font-size:clamp(23px,4vw,30px);line-height:1.2}
+      .receipt-send-page .receipt-details{
+        display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;
+        margin:0;padding:16px;background:var(--card-2);border:1px solid var(--border);border-radius:var(--radius-sm)
+      }
+      .receipt-send-page dt{font-size:13px;color:var(--muted);font-weight:700;margin-bottom:5px}
+      .receipt-send-page dd{margin:0;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+      .receipt-send-page .receipt-order-note{margin-top:12px;color:var(--muted);font-size:14px;line-height:1.5}
+      .receipt-send-page .receipt-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+      .receipt-send-page .receipt-action{
+        display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;
+        border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px
+      }
+      .receipt-send-page .receipt-action:only-child{grid-column:1/-1}
+      .receipt-send-page .receipt-action h2{margin:0;font-size:17px;line-height:1.3}
+      .receipt-send-page .receipt-action p{color:var(--muted);font-size:14px;line-height:1.55;flex:1}
+      .receipt-send-page .receipt-action .btn{width:100%;min-height:44px;text-align:center;font-weight:700}
+      @media(max-width:560px){
+        .receipt-send-page .receipt-details,.receipt-send-page .receipt-actions{grid-template-columns:1fr}
+        .receipt-send-page .admin-edit-header{margin-bottom:18px}
+        .receipt-send-page .receipt-actions{margin-top:18px;gap:12px}
+      }
+    </style>
+    <header class="admin-edit-header">
+      <div>
+        <h1>Send receipts</h1>
+        <p class="muted">{{ charity.name }} · Ticket #{{ entry.number }}</p>
+      </div>
+      <a class="pill" href="{{ next_url }}">← Back to entries</a>
+    </header>
+
+    <dl class="receipt-details">
+      <div>
+        <dt>Amount paid</dt>
+        <dd>£{{ paid_amount }}</dd>
+      </div>
+      <div>
+        <dt>Send to</dt>
+        <dd>{{ recipient }}</dd>
+      </div>
+    </dl>
+    {% if order %}<p class="receipt-order-note">Each receipt covers all {{ order.quantity }} tickets in this payment.</p>{% endif %}
+
+    <div class="receipt-actions">
+      <form method="post" class="receipt-action" data-safe-submit>
         <input type="hidden" name="token" value="{{ token }}">
-        <button class="btn" name="receipt" value="gmn">Send GetMyNumber receipt</button>
-        {% if stripe_payment_url %}
-          <a class="pill" href="{{ stripe_payment_url }}" target="_blank" rel="noopener noreferrer">Open payment in Stripe</a>
-        {% endif %}
-        <a class="pill" href="{{ next_url }}">Back to entries</a>
+        <h2>GetMyNumber receipt</h2>
+        <p>Email the campaign receipt with the payment amount and ticket numbers.</p>
+        <button class="btn" type="submit" name="receipt" value="gmn">Send GetMyNumber receipt</button>
       </form>
       {% if stripe_payment_url %}
-        <p class="muted">To email the official receipt, open the payment in Stripe and choose Send receipt under Receipt history.</p>
+        <section class="receipt-action">
+          <h2>Official Stripe receipt</h2>
+          <p>In Stripe, choose <strong>Receipt history → Send receipt</strong> to email the official receipt.</p>
+          <a class="btn outline" href="{{ stripe_payment_url }}" target="_blank" rel="noopener noreferrer">Open payment in Stripe ↗</a>
+        </section>
       {% endif %}
     </div>
-    """, title="Send receipts", charity=charity, entry=entry, recipient=recipient, order=order,
+    """, title="Send receipts", page_class="receipt-send-page", charity=charity, entry=entry,
+        recipient=recipient, paid_amount=format_pounds(stripe_field(intent, "amount_received")), order=order,
         stripe_payment_url=stripe_payment_url, token=token, next_url=next_url), 200, {"Cache-Control": "no-store"}
 
 
