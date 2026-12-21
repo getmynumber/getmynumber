@@ -8377,7 +8377,7 @@ def entry_receipts(area, slug, entry_id):
       .receipt-send-page .receipt-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
       .receipt-send-page .receipt-action{
         display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;
-        border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px
+        border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;margin:0
       }
       .receipt-send-page .receipt-action:only-child{grid-column:1/-1}
       .receipt-send-page .receipt-action h2{margin:0;font-size:17px;line-height:1.3}
