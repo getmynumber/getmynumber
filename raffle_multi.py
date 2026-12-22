@@ -1741,7 +1741,7 @@ LAYOUT = """
     .nav{min-height:48px}
     .nav .nav-links{display:none}
   }
-  .nav .wordmark{font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
+  .nav .wordmark{color:var(--text);font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
   .nav .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
   .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:1rem;text-decoration:none}
