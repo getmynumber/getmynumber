@@ -1753,7 +1753,8 @@ LAYOUT = """
   #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
   @media(max-width:640px){
-    .campaign-gallery-page{margin-inline:-8px;padding-inline:10px}
+    .campaign-gallery-page,.page-legal{margin-inline:-8px}
+    .campaign-gallery-page{padding-inline:10px}
     .tiles-grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px}
     .tiles-grid > .cause-tile:last-child:nth-child(2n + 1){grid-column:2 / span 2}
     .cause-tile{
