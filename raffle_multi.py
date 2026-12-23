@@ -1771,7 +1771,7 @@ LAYOUT = """
     .nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
     .nav .logo{justify-self:start}
   }
-  @media(min-width:821px) and (max-width:1060px){
+  @media(min-width:821px) and (max-width:1080px){
     .nav{padding-inline:8px}
     .nav .nav-links{gap:1px}
     .nav .nav-links a,.nav .nav-partner,.nav .nav-links .campaign-picker-trigger{padding-inline:6px;font-size:13px}
