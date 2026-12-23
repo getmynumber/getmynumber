@@ -282,6 +282,7 @@ class Charity(db.Model):
     campaign_status = db.Column(db.String(20), nullable=False, default="live")    
     hold_amount_pence = db.Column(db.Integer, nullable=False, default=20000)
     fixed_price_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    hide_ticket_sales = db.Column(db.Boolean, nullable=False, default=False)
     fixed_ticket_price_pence = db.Column(db.Integer, nullable=False, default=0)
     is_sold_out = db.Column(db.Boolean, nullable=False, default=False)
     is_coming_soon = db.Column(db.Boolean, nullable=False, default=False)
@@ -1646,8 +1647,6 @@ LAYOUT = """
      Legal pages (Terms/Privacy)
      ========================= */
   .card.page-legal{
-    max-width:76ch;
-    margin-inline:auto;
     padding:clamp(20px, 5vw, 42px);
     text-align:left;
     line-height:1.65;
@@ -1730,7 +1729,13 @@ LAYOUT = """
   @media (min-width:701px) and (max-width:850px){
     .nav .nav-links a{padding-inline:8px;font-size:14px}
   }
-  .nav-menu summary{list-style:none;cursor:pointer;padding:10px;font-size:22px}
+  .nav-menu summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px}
+  .nav-menu-icon{display:grid;gap:4px;width:20px;transition:transform var(--transition-fast)}
+  .nav-menu-icon span{height:2px;background:currentColor;border-radius:2px}
+  .nav-menu[open] .nav-menu-icon{transform:rotate(90deg)}
+  @media (prefers-reduced-motion:reduce){
+    .nav-menu-icon{transition:none}
+  }
   .nav-menu summary::-webkit-details-marker{display:none}
   .nav-menu > div{position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;box-shadow:var(--shadow)}
   .nav-menu > div a{display:block;padding:9px 10px;color:var(--text);border-radius:8px}
@@ -1920,17 +1925,19 @@ LAYOUT = """
          <a class="logo" href="{{ url_for('home') }}">
            <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
-          {% macro main_nav_links() %}
+          {% macro main_nav_links(in_menu=False) %}
             <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
             <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
             <a href="{{ url_for('contact') }}">Contact Us</a>
-            <a href="{{ url_for('admin_charities') }}">Admin</a>
-            <a href="{{ url_for('partner_login') }}">Partner</a>
+            {% if in_menu %}<a href="{{ url_for('admin_charities') }}">Admin</a>{% endif %}
+            <a href="{{ url_for('partner_login') }}">Partner Log In</a>
           {% endmacro %}
           <div class="nav-links">{{ main_nav_links() }}</div>
           <details class="nav-menu">
-            <summary aria-label="Menu">☰</summary>
-            <div>{{ main_nav_links() }}</div>
+            <summary aria-label="Menu">
+              <span class="nav-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+            </summary>
+            <div>{{ main_nav_links(in_menu=True) }}</div>
           </details>
        </nav>
      <div class="wrap">
@@ -2080,7 +2087,7 @@ def render(body, **ctx):
     # - wide: homepage + admin/partner pages
     # - narrow: public flow pages like /<slug>, /<slug>/authorise, /<slug>/reveal, etc
     layout_mode = "layout-wide"
-    if not (path in ("/", "/past-campaigns") or path.startswith("/admin") or path.startswith("/partner")):
+    if not (path in ("/", "/past-campaigns", "/terms", "/privacy") or path.startswith("/admin") or path.startswith("/partner")):
         layout_mode = "layout-narrow"
     ctx.setdefault("layout_mode", layout_mode)
 
@@ -2461,11 +2468,11 @@ HOW_IT_WORKS = """
           <div class="step-icon">🏷️</div>
           <div>
             <div class="step-label">Step 4</div>
-            <div class="step-title">Continue to Stripe</div>
+            <div class="step-title">Continue to Checkout</div>
           </div>
         </div>
         <div class="step-body">
-          For <strong>fixed-price campaigns</strong>, Stripe charges the total for the tickets you’ve selected. For <strong>variable-price campaigns</strong>, Stripe places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.
+          For fixed-price campaigns, you pay the total for the tickets you’ve selected at GetMyNumber checkout. For variable-price campaigns, GetMyNumber places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.
         </div>
       </div>
 
@@ -2491,10 +2498,13 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, Stripe releases the unused amount. Your bank may take time to update the pending amount.
+          Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, GetMyNumber releases the unused amount. Your bank may take time to update the pending amount.
         </div>
       </div>
     </div>
+    <p class="muted section-subtitle homepage-copy" style="margin-top:16px;text-align:center;">
+      All card payments are processed through Stripe. GetMyNumber does not store entrants’ full card details.
+    </p>
 """
 
 
@@ -2513,6 +2523,12 @@ def fixed_ticket_price_label(charity):
     if not charity.fixed_price_enabled or (charity.fixed_ticket_price_pence or 0) < 100:
         return None
     return "£" + format_pounds(charity.fixed_ticket_price_pence).removesuffix(".00")
+
+
+def campaign_progress_fill(charity, status, actual_pct):
+    if charity.hide_ticket_sales:
+        return 25
+    return 100 if status == "sold_out" else actual_pct
 
 
 def campaign_tiles(charities):
@@ -2536,7 +2552,10 @@ def campaign_tiles(charities):
             "prizes": _parse_prizes(charity.prizes_json or ""),
             "fixed_ticket_price": fixed_ticket_price_label(charity),
             "winner_name": charity.winner_name,
-            "pct": 100 if status == "sold_out" else round((total - remaining) * 100 / total) if total > 0 else 0,
+            "pct": campaign_progress_fill(
+                charity, status, round((total - remaining) * 100 / total) if total > 0 else 0
+            ),
+            "hide_ticket_sales": charity.hide_ticket_sales,
             "status": status,
         }
 
@@ -2573,7 +2592,7 @@ CAMPAIGN_TILE = """
 
         <div class="tile-progress">
           <div class="muted">Tickets Sold</div>
-          <div class="progress-track">
+          <div class="progress-track"{% if t.hide_ticket_sales %} aria-hidden="true"{% endif %}>
             <div class="progress-fill" style="width: {{ t.pct }}%;"></div>
           </div>
         </div>
@@ -2612,13 +2631,13 @@ def home():
       </p>
     </div>
 
-    <h2 class="section-title">Current Campaigns</h2>
+    <h2 class="section-title">Live Campaigns</h2>
     <div class="tiles-grid">
       {% for t in tiles_current %}
         {{ render_campaign_tile(t) }}
       {% else %}      
         <p class="muted homepage-copy" style="text-align:center;">
-          There are no current campaigns.
+          There are no live campaigns.
         </p>
       {% endfor %}
     </div>
@@ -2687,7 +2706,7 @@ def terms():
     body = """
     <header>
       <h1 class="legal-heading">Get My Number Website Terms and Conditions</h1>
-      <p class="muted legal-date">Last updated: 1 February 2026</p>
+      <p class="muted legal-date">Last updated: 23 December 2026</p>
     </header>
 
     <hr class="legal-divider">
@@ -2745,9 +2764,9 @@ def terms():
       8. We may by notice on Our Website (and/or by email if you have provided an email address) extend the closing date of any campaign. We may also cancel a campaign at any time. If we cancel a campaign, we will notify entrants via Our Website and/or by email.</p>
 
       <p><strong>Eligibility:</strong><br>
-      9. Our campaigns are open those of or over 18 years old.<br>
+      9. To enter any campaign, you must be aged 18 or over and reside in Great Britain (England, Scotland or Wales).<br>
       10. We may refuse entry and/or void an entry at our discretion.<br>
-      11. We may require proof of age and identity. If you do not provide this, your entry may be void and you may forfeit the prize.</p>
+      11. We may require proof of age, identity and residence. If you do not provide it, your entry may be void and you may forfeit the prize.</p>
 
       <p>12. You may enter via one of these routes:-<br>
       <br>
@@ -2785,7 +2804,7 @@ def terms():
       <strong>Postal Entry Requirements</strong><br>
       If a campaign offers a free postal entry route, you may enter by post without making any donation. To enter by post:<br><br>
 
-      1. Ensure you are eligible to enter (including being aged 18+, unless the campaign page states otherwise).<br>
+      1. Ensure you meet the campaign eligibility requirements in clause 9.<br>
       2. Send one unenclosed postcard per entry by ordinary first-class or second-class post to the address published on the campaign authorisation page (the “Postal Entry Address”). For convenience, this is typically shown on the authorisation page before you proceed to Stripe.<br>
       3. Your postcard must clearly state:<br>
       • The campaign name<br>
@@ -3047,15 +3066,12 @@ def charity_page(slug):
     total = charity.max_number
     remaining = len(available_numbers(charity))
     remaining_banner = None
-    if not is_blocked:
-        if remaining <= 0:
-            remaining_banner = None  # sold_out banner will handle this
-        elif remaining <= 10:
-            remaining_banner = f"Only {remaining} ticket{'s' if remaining != 1 else ''} left"
+    if not is_blocked and not charity.hide_ticket_sales and 0 < remaining <= 10:
+        remaining_banner = f"Only {remaining} ticket{'s' if remaining != 1 else ''} left"
 
     taken = total - remaining
     pct = int((taken / total) * 100) if total else 0
-    progress_pct = 100 if status == "sold_out" else pct
+    progress_pct = campaign_progress_fill(charity, status, pct)
     draw_iso = draw_deadline.isoformat() if draw_deadline else None
 
     step_current, step_total = flow_step_meta(charity, "details")
@@ -3249,12 +3265,14 @@ def charity_page(slug):
           <div style="font-weight:900;letter-spacing:.08em;font-size:14px;opacity:.85;">
             Tickets Claimed
           </div>
-          <div style="font-weight:800;font-size:14px;">
-            {{ taken }} / {{ total }} ({{ pct }}%)
-          </div>
+          {% if not charity.hide_ticket_sales %}
+            <div style="font-weight:800;font-size:14px;">
+              {{ taken }} / {{ total }} ({{ pct }}%)
+            </div>
+          {% endif %}
         </div>
 
-        <div class="progress" style="margin-top:10px">
+        <div class="progress" style="margin-top:10px"{% if charity.hide_ticket_sales %} aria-hidden="true"{% endif %}>
           <i style="width:{{ progress_pct }}%"></i>
         </div>
       </div>
@@ -3780,53 +3798,17 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
 
 
 def flow_step_meta(charity, page_key: str):
-    """
-    Centralised step numbering for the public flow.
+    """Treat the entry review and embedded payment form as one checkout step."""
+    steps = ["details"]
+    if charity.skill_enabled:
+        steps.append("skill")
+    steps.append("checkout")
+    if not charity.fixed_price_enabled:
+        steps.append("reveal")
+    steps.append("confirmed")
+    current = steps.index(page_key) + 1 if page_key in steps else None
+    return current, len(steps)
 
-    Keys:
-      - details      (campaign page form)
-      - skill        (skill gate page)
-      - authorise    (authorise hold page)
-      - reveal       (hold-success / reveal number page)
-      - confirmed    (final confirmed donation page)
-    """
-    skill_on = bool(getattr(charity, "skill_enabled", False))
-    fixed_on = bool(getattr(charity, "fixed_price_enabled", False))
-
-    # Fixed-price flow has fewer pages (no reveal page)
-    if fixed_on:
-        total = 4 if skill_on else 3
-
-        steps_no_skill = {
-            "details":   1,
-            "authorise": 2,
-            "confirmed": 3,
-        }
-        steps_skill = {
-            "details":   1,
-            "skill":     2,
-            "authorise": 3,
-            "confirmed": 4,
-        }
-    else:
-        total = 5 if skill_on else 4
-
-        steps_no_skill = {
-            "details":   1,
-            "authorise": 2,
-            "reveal":    3,
-            "confirmed": 4,
-        }
-        steps_skill = {
-            "details":   1,
-            "skill":     2,
-            "authorise": 3,
-            "reveal":    4,
-            "confirmed": 5,
-        }
-
-    current = (steps_skill if skill_on else steps_no_skill).get(page_key)
-    return current, total
 
 def flow_progress_pct(charity, page_key: str):
     current, total = flow_step_meta(charity, page_key)
@@ -3918,7 +3900,7 @@ def authorise_hold(slug):
                 )
         button_text = "Continue to Card Authorisation"
 
-    step_current, step_total = flow_step_meta(charity, "authorise")
+    step_current, step_total = flow_step_meta(charity, "checkout")
 
     body = """
     <div class="hero">
@@ -3989,7 +3971,7 @@ def authorise_hold(slug):
         stripe_checkout_preconnect=True,
         step_current=step_current,
         step_total=step_total,
-        flow_progress_pct=flow_progress_pct(charity, "authorise"),
+        flow_progress_pct=flow_progress_pct(charity, "checkout"),
         title=(f"{charity.name} – Checkout" if getattr(charity, "fixed_price_enabled", False) else "Authorise hold")
     )
 
@@ -4253,7 +4235,7 @@ def embedded_payment(slug):
     if not checkout.client_secret:
         abort(409)
 
-    step_current, step_total = flow_step_meta(charity, "authorise")
+    step_current, step_total = flow_step_meta(charity, "checkout")
     body = """
     <style>
       .payment-layout .wrap{max-width:650px}
@@ -4306,7 +4288,7 @@ def embedded_payment(slug):
         client_secret=checkout.client_secret, stripe_checkout_preconnect=True,
         layout_mode="layout-narrow payment-layout", page_class="embedded-payment-card",
         step_current=step_current, step_total=step_total,
-        flow_progress_pct=flow_progress_pct(charity, "authorise"),
+        flow_progress_pct=flow_progress_pct(charity, "checkout"),
     ), 200, {"Cache-Control": "no-store", "Referrer-Policy": "same-origin"}
 
 
@@ -5894,7 +5876,7 @@ def continue_without_donating(entry_id):
 
     # If already marked paid, just show the final page
     if getattr(entry, "paid", False):
-        step_current, step_total = flow_step_meta(charity, "confirm")
+        step_current, step_total = flow_step_meta(charity, "confirmed")
         body = """
         <div class="hero">
           <h1>Thank you — you’re all set</h1>
@@ -5909,7 +5891,7 @@ def continue_without_donating(entry_id):
             entry=entry,
             step_current=step_current,
             step_total=step_total,
-            flow_progress_pct=flow_progress_pct(charity, "confirm"),
+            flow_progress_pct=flow_progress_pct(charity, "confirmed"),
         )
 
     try:
@@ -5929,7 +5911,7 @@ def continue_without_donating(entry_id):
         flash("We couldn't release the hold automatically. Please contact support.")
         return redirect(checkout_url("hold_success", slug=charity.slug))
 
-    step_current, step_total = flow_step_meta(charity, "confirm")
+    step_current, step_total = flow_step_meta(charity, "confirmed")
     body = """
     <div class="hero">
       <h1>Thank you — you’re all set</h1>
@@ -5944,7 +5926,7 @@ def continue_without_donating(entry_id):
         entry=entry,
         step_current=step_current,
         step_total=step_total,
-        flow_progress_pct=flow_progress_pct(charity, "confirm"),
+        flow_progress_pct=flow_progress_pct(charity, "confirmed"),
     )
 
 @app.route("/stripe/webhook", methods=["POST"])
@@ -6041,12 +6023,21 @@ def charity_receipt_html(body, *, include_support=False, campaign_logo_url=None,
         + "</p>"
         for block in body.split("\n\n")
     )
-    campaign_logo_row = ""
-    if campaign_logo_url:
-        campaign_logo_row = (
-            '<tr><td align="center" style="padding:0 0 20px;">'
-            f'<img src="{escape(campaign_logo_url, quote=True)}" alt="{escape(campaign_name, quote=True)} logo"'
-            ' width="144" style="width:144px;max-width:100%;height:auto;display:block;"></td></tr>'
+    campaign_header = ""
+    if campaign_name:
+        campaign_logo_cell = ""
+        if campaign_logo_url:
+            campaign_logo_cell = (
+                '<td valign="middle" style="padding-right:10px;">'
+                f'<img src="{escape(campaign_logo_url, quote=True)}" alt="" width="52"'
+                ' style="width:52px;height:auto;display:block;"></td>'
+            )
+        campaign_header = (
+            '<tr><td align="center" style="padding:0 0 22px;">'
+            '<table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0">'
+            f'<tr>{campaign_logo_cell}<td valign="middle"'
+            ' style="font-size:18px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;">'
+            f'{escape(campaign_name)}</td></tr></table></td></tr>'
         )
     if include_support:
         address = escape(CONTACT_EMAIL, quote=True)
@@ -6062,7 +6053,7 @@ def charity_receipt_html(body, *, include_support=False, campaign_logo_url=None,
           <tr><td align="center" style="padding:0 0 24px;font-size:24px;font-weight:900;letter-spacing:-0.45px;">
             Get<span style="color:#00b8a9;">My</span>Number
           </td></tr>
-          {campaign_logo_row}<tr><td align="left" style="font-size:16px;">{paragraphs}</td></tr>
+          {campaign_header}<tr><td align="left" style="font-size:16px;">{paragraphs}</td></tr>
         </table>
       </td></tr>
     </table>
@@ -6163,16 +6154,15 @@ def entrant_receipt_payload(entry, intent, recipient, *, order=None):
     if receipt_logo_source(charity):
         logo_url = url_for("campaign_receipt_logo", slug=charity.slug, _external=True, _scheme="https")
     body = (
-        f"{message}\n\n"
-        f"Campaign: {entry.charity.name}\n"
         f"Amount paid: £{format_pounds(amount)}\n"
         f"{label}: {', '.join(str(number) for number in tickets)}"
     )
     return {
         "to": [recipient],
         "subject": f"GetMyNumber test receipt · {entry.charity.name}",
-        "text": f"GetMyNumber\n\nTest payment receipt\n\n{body}\n\nGetMyNumber support: {CONTACT_EMAIL}",
-        "html": charity_receipt_html(f"Test payment receipt\n\n{body}", include_support=True,
+        "text": (f"GetMyNumber\n{charity.name}\n\nTest payment receipt\n\n{message}\n\n"
+                 f"{body}\n\nGetMyNumber support: {CONTACT_EMAIL}"),
+        "html": charity_receipt_html(f"Test payment receipt\n\n{message}\n\n{body}", include_support=True,
                                     campaign_logo_url=logo_url, campaign_name=charity.name),
     }
 
@@ -6230,7 +6220,10 @@ def donation_success(slug):
       </div>
     </div>
     """
-    return render(body, charity=charity, num=num, name=name, flow_progress_pct=flow_progress_pct(charity, "confirmed"), title=charity.name)
+    step_current, step_total = flow_step_meta(charity, "confirmed")
+    return render(body, charity=charity, num=num, name=name, title=charity.name,
+                  step_current=step_current, step_total=step_total,
+                  flow_progress_pct=flow_progress_pct(charity, "confirmed"))
 
 # ====== ADMIN (env guarded) ===================================================
 
@@ -6790,6 +6783,7 @@ def edit_charity(slug):
         charity.continue_without_donating_enabled = bool(request.form.get("continue_without_donating_enabled"))
         charity.earmark_enabled = bool(request.form.get("earmark_enabled"))
         charity.show_in_past = bool(request.form.get("show_in_past"))
+        charity.hide_ticket_sales = bool(request.form.get("hide_ticket_sales"))
         charity.partner_dashboard_enabled = bool(request.form.get("partner_dashboard_enabled"))
         charity.campaign_terms_enabled = bool(request.form.get("campaign_terms_enabled"))
         charity.campaign_terms_html = clean_campaign_terms(request.form.get("campaign_terms_html", ""))
@@ -6892,6 +6886,10 @@ def edit_charity(slug):
         <input name="donation_url" value="{{ charity.donation_url or '' }}">
       </label>
       <label>Max number <input type="number" name="max_number" value="{{ charity.max_number }}" min="1"></label>
+      <label><input type="checkbox" name="hide_ticket_sales" {% if charity.hide_ticket_sales %}checked{% endif %}>
+        Hide ticket sales figures from the public
+      </label>
+      <p class="muted">The homepage and campaign page show a quarter-filled bar. Actual figures stay visible in the entries dashboard.</p>
       <label>Draw date &amp; time (optional)
         <input type="datetime-local" name="draw_at" value="{{ draw_value }}">
       </label>
@@ -8982,6 +8980,7 @@ def migrate_campaign_features():
             "charity_receipt_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
             "charity_receipt_email": "VARCHAR(254)",
             "entrant_receipt_message": "TEXT",
+            "hide_ticket_sales": "BOOLEAN NOT NULL DEFAULT FALSE",
         },
         "entry": {
             "donation_amount_pence": "INTEGER",
