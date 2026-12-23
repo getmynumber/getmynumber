@@ -1767,11 +1767,11 @@ LAYOUT = """
 
   .nav{min-height:60px}
   .nav-menu{position:relative}
-  @media(min-width:821px){
+  @media(min-width:881px){
     .nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
     .nav .logo{justify-self:start}
   }
-  @media(min-width:821px) and (max-width:1080px){
+  @media(min-width:881px) and (max-width:1140px){
     .nav{padding-inline:8px}
     .nav .nav-links{gap:1px}
     .nav .nav-links a,.nav .nav-partner,.nav .nav-links .campaign-picker-trigger{padding-inline:6px;font-size:13px}
@@ -1821,7 +1821,7 @@ LAYOUT = """
   .campaign-picker-status:not(:empty){margin:4px 0 10px}
   a[href^="mailto:"]{overflow-wrap:anywhere}
   .footer .footer-email,.footer .footer-copyright{color:inherit;font:inherit}
-  @media(max-width:820px){
+  @media(max-width:880px){
     .nav{min-height:48px}
     .nav .nav-links,.nav .nav-partner{display:none}
     .nav-menu{position:static}
@@ -1834,6 +1834,23 @@ LAYOUT = """
   .nav .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
   .hero.archive-heading{align-items:center}
+  .faq-list{display:grid;gap:10px;max-width:800px;margin:20px auto 0}
+  .faq-item{border:1px solid var(--border);border-radius:12px;background:var(--card)}
+  .faq-item summary{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:14px 16px;border-radius:12px;list-style:none;cursor:pointer;font-weight:700
+  }
+  .faq-item summary::-webkit-details-marker{display:none}
+  .faq-item summary:hover,.faq-item[open] summary{background:var(--bg-soft)}
+  .faq-item summary:focus-visible{outline:2px solid #087a73;outline-offset:2px}
+  .faq-chevron{
+    flex:0 0 9px;height:9px;border:solid #087a73;border-width:0 2px 2px 0;
+    transform:rotate(45deg);margin:0 4px 4px
+  }
+  .faq-item[open] .faq-chevron{transform:rotate(225deg);margin-bottom:0}
+  .faq-answer{padding:14px 16px 16px;line-height:1.6}
+  .faq-answer p + p{margin-top:10px}
+  .faq-answer a{color:#087a73;text-decoration:underline;text-underline-offset:3px}
   .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:1rem;text-decoration:none}
   #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
@@ -2073,6 +2090,7 @@ LAYOUT = """
             <a href="{{ url_for('home', _anchor='live-campaigns') }}">Live Campaigns</a>
             <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
             <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+            <a href="{{ url_for('faqs') }}">FAQs</a>
             <a href="{{ url_for('contact') }}">Contact Us</a>
           {% endmacro %}
           <div class="nav-links">{{ main_nav_links() }}</div>
@@ -9526,6 +9544,84 @@ def healthz():
 @app.route("/how-it-works", methods=["GET"])
 def how_it_works():
     return render(HOW_IT_WORKS, title="How it works", heading_tag="h1")
+
+
+@app.get("/faqs")
+def faqs():
+    body = """
+    {% macro question(title) %}
+      <details class="faq-item">
+        <summary><span>{{ title }}</span><span class="faq-chevron" aria-hidden="true"></span></summary>
+        <div class="faq-answer">{{ caller() }}</div>
+      </details>
+    {% endmacro %}
+
+    <div class="hero archive-heading">
+      <h1>FAQs</h1>
+    </div>
+    <div class="faq-list">
+      {% call question('What is GetMyNumber, and how do I enter?') %}
+        <p>GetMyNumber helps charities raise funds through prize campaigns. Choose a campaign from
+          <a href="{{ url_for('home', _anchor='live-campaigns') }}">Live Campaigns</a>, enter your name, email address and phone number, then follow the instructions on the campaign page.</p>
+      {% endcall %}
+      {% call question('Who can enter?') %}
+        <p>You must be 18 or over and live in Great Britain (England, Scotland or Wales).
+          Check the <a href="{{ url_for('terms') }}">GetMyNumber Terms</a> and the campaign page for any additional eligibility rules.</p>
+      {% endcall %}
+      {% call question('Why am I being asked a multiple-choice question?') %}
+        <p>Some campaigns include a skill question. Where one is required, you’ll need to answer correctly before continuing.</p>
+      {% endcall %}
+      {% call question('Can I get more than one ticket or choose my own numbers?') %}
+        <p>If the campaign allows multiple tickets, you’ll see a quantity selector on the entry form. Ticket numbers are assigned at random.</p>
+      {% endcall %}
+      {% call question('Can I enter for free by post?') %}
+        <p>If the campaign offers free postal entry, follow the instructions for that campaign. Your entry must arrive before the closing date and time.
+          A valid postal entry has the same chance of winning as a paid entry.</p>
+      {% endcall %}
+      {% call question('What’s the difference between fixed-price and variable-price campaigns?') %}
+        <p>In a fixed-price campaign, each ticket costs the amount shown before checkout, and your numbers appear on the confirmation page.
+          Your number does not influence the price you pay.</p>
+        <p>In a variable-price campaign, you authorise a temporary card hold and then reveal your number.
+          The number that is revealed to you is the price you pay. For example, if you reveal number 27, you pay £27.</p>
+        <p>The maximum donation per ticket is the highest ticket number in the campaign. For example, if there are 250 tickets numbered 1 to 250,
+          the maximum donation is £250 per ticket.</p>
+      {% endcall %}
+      {% call question('Why is there a pending amount on my card?') %}
+        <p>A pending amount can be the temporary hold you authorised at checkout in a variable-price campaign.
+          If the final charge is lower than the hold, the unused amount is released. Your bank may take time to update what you see.</p>
+      {% endcall %}
+      {% call question('Can I change my donation amount?') %}
+        <p>It depends on the campaign. If you can change your donation amount, you’ll see that option before you confirm your entry.</p>
+      {% endcall %}
+      {% call question('Who handles my card details?') %}
+        <p>Stripe securely processes all card payments. GetMyNumber does not store your full card details.</p>
+      {% endcall %}
+      {% call question('Can I cancel my paid entry?') %}
+        <p>Refunds are handled under the campaign’s terms. If you think you were charged incorrectly or charged twice,
+          use <a href="{{ url_for('contact') }}">Contact Us</a>.</p>
+      {% endcall %}
+      {% call question('How do I know my entry is confirmed, and will I get a receipt?') %}
+        <p>The confirmation page shows that your entry is complete and lists your ticket number(s). You may also receive a Stripe payment receipt.
+          If you need a copy or can’t find your confirmation, use <a href="{{ url_for('contact') }}">Contact Us</a> with the campaign name and the email address you entered.</p>
+      {% endcall %}
+      {% call question('What should I do if checkout stops or I’m unsure whether I paid?') %}
+        <p>If your bank shows a charge or a pending amount and you haven’t seen a confirmation, use <a href="{{ url_for('contact') }}">Contact Us</a> before trying again.
+          Include the campaign name, the email address you entered and the approximate time of checkout.</p>
+      {% endcall %}
+      {% call question('When is the draw, and how is the winner chosen?') %}
+        <p>Check the campaign page for the draw date and any instructions about how to watch or check the result.
+          The winner is selected at random from eligible entries received before the closing date and time.</p>
+      {% endcall %}
+      {% call question('What happens if a campaign is extended or cancelled?') %}
+        <p>Check the campaign page for the latest information. If a campaign is cancelled, GetMyNumber will notify entrants through the website or by email.</p>
+      {% endcall %}
+      {% call question('How is my personal information used?') %}
+        <p>We use your details to administer your entry and contact you about the campaign.
+          Our <a href="{{ url_for('privacy') }}">Privacy Policy</a> explains what we collect and when we may share it with the campaign organiser or payment provider.</p>
+      {% endcall %}
+    </div>
+    """
+    return render(body, title="FAQs")
 
 
 @app.errorhandler(404)
