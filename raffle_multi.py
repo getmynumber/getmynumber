@@ -691,6 +691,21 @@ LAYOUT = """
   .homepage-copy,
   .hero .homepage-copy{font-size:1rem}
 
+  .home-intro.home-intro-featured{
+    gap:14px;
+    padding:clamp(28px,5vw,66px) clamp(10px,3vw,35px) clamp(22px,3.6vw,42px);
+    margin-bottom:18px;
+  }
+  .home-intro-featured h1.section-title{
+    font-size:clamp(1.9rem,5.6vw,4rem);line-height:1.08;letter-spacing:-.055em;
+    margin:0;text-wrap:balance
+  }
+  .home-intro-featured h1 span{color:#087a73}
+  .home-intro-featured .homepage-copy{max-width:56ch;line-height:1.65;text-wrap:balance}
+  @media(max-width:480px){
+    .home-intro.home-intro-featured{gap:11px;padding-top:25px;padding-bottom:18px;margin-bottom:13px}
+  }
+
   .payment-note{
     display:flex;
     align-items:center;
@@ -1830,8 +1845,10 @@ LAYOUT = """
   @media(max-width:600px){
     .nav-menu > div{right:12px}
   }
-  .nav .wordmark{color:var(--text);font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
-  .nav .wordmark span{color:var(--brand)}
+  .wordmark,.nav .wordmark{
+    color:var(--text);font-size:20px;font-weight:900;letter-spacing:-.45px;line-height:1;white-space:nowrap
+  }
+  .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
   .hero.archive-heading{align-items:center}
   .faq-list{display:grid;gap:28px;max-width:800px;margin:20px auto 0}
@@ -2826,8 +2843,9 @@ def home():
     tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past))
 
     body = CAMPAIGN_TILE + """
-    <div class="hero home-section-intro home-intro">
-      <h1 class="section-title">Choose a Charity to Support</h1>
+    <div class="hero home-section-intro home-intro home-intro-featured">
+      <strong class="wordmark" aria-hidden="true">Get<span>My</span>Number</strong>
+      <h1 class="section-title">Choose a Charity <span>to Support</span></h1>
       <p class="muted section-subtitle homepage-copy">
         Your contributions matter. Selecting a charity campaign below ensures your donation supports a cause you believe in
       </p>
