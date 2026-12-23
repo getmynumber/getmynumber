@@ -1871,6 +1871,7 @@ LAYOUT = """
   .campaign-identity img{width:52px;height:52px;flex:0 0 52px;border-radius:14px;border:1px solid var(--border);object-fit:cover}
   .campaign-identity .campaign-name{margin:0;font-size:clamp(20px,4vw,26px);font-weight:800;line-height:1.15;overflow-wrap:anywhere;min-width:0}
   .contact-fields label{display:grid;gap:4px;min-width:0}
+  .contact-fields > label{align-self:stretch;grid-template-rows:auto 1fr}
   .contact-fields input,.contact-fields textarea{width:100%;box-sizing:border-box}
   .contact-fields textarea{min-height:180px;resize:vertical}
   @media(max-width:600px){.contact-fields{grid-template-columns:minmax(0,1fr)}}
