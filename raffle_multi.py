@@ -2541,7 +2541,7 @@ HOW_IT_WORKS = """
     </div>
     <p class="homepage-copy payment-note">
       <span class="payment-note-lock" aria-hidden="true"></span>
-      <span>Stripe securely processes all card payments, and GetMyNumber does not store your full card details</span>
+      <span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span>
     </p>
 """
 
