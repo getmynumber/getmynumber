@@ -690,14 +690,11 @@ LAYOUT = """
     display:flex;
     align-items:center;
     justify-content:center;
-    gap:12px;
+    gap:10px;
     max-width:780px;
-    margin:20px auto 0;
-    padding:12px 16px;
-    background:var(--bg-soft);
-    border:1px solid var(--border);
-    border-radius:var(--radius-sm);
+    margin:18px auto 0;
     color:var(--text);
+    font-size:.875rem;
     line-height:1.5;
   }
   .payment-note-lock{
@@ -1771,7 +1768,7 @@ LAYOUT = """
   .nav-menu summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px}
   .nav-menu-icon{display:grid;gap:4px;width:20px;transition:transform var(--transition-fast)}
   .nav-menu-icon span{height:2px;background:currentColor;border-radius:2px}
-  .nav-menu[open] .nav-menu-icon{transform:rotate(90deg)}
+  .nav-menu[open] .nav-menu-icon{transform:rotate(-90deg)}
   @media (prefers-reduced-motion:reduce){
     .nav-menu-icon{transition:none}
   }
