@@ -2743,7 +2743,7 @@ def past_campaigns():
     body = CAMPAIGN_TILE + """
       <header class="hero archive-heading">
         <h1 class="section-title">GetMyNumber Past Campaigns</h1>
-        <p class="muted section-subtitle">
+        <p class="muted section-subtitle homepage-copy">
           GetMyNumber is proud to have supported these charities. If you’re thinking of running a campaign,
           <a href="#contact-us">contact us</a> and the GetMyNumber team will be happy to help.
         </p>
