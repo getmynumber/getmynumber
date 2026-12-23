@@ -1766,7 +1766,8 @@ LAYOUT = """
     .nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
     .nav .logo{justify-self:start}
   }
-  @media(min-width:701px) and (max-width:850px){
+  @media(min-width:701px) and (max-width:950px){
+    .nav{padding-inline:8px}
     .nav .nav-links{gap:1px}
     .nav .nav-links a,.nav .nav-partner{padding-inline:6px;font-size:13px}
   }
