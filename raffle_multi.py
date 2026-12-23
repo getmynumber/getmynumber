@@ -693,17 +693,18 @@ LAYOUT = """
 
   .home-intro.home-intro-featured{
     gap:14px;
-    padding:clamp(28px,5vw,66px) clamp(10px,3vw,35px) clamp(22px,3.6vw,42px);
-    margin-bottom:18px;
+    padding:clamp(28px,5vw,66px) clamp(10px,3vw,35px) clamp(16.5px,2.7vw,31.5px);
+    margin-bottom:13.5px;
   }
   .home-intro-featured h1.section-title{
     font-size:clamp(1.9rem,5.6vw,4rem);line-height:1.08;letter-spacing:-.055em;
     margin:0;text-wrap:balance
   }
-  .home-intro-featured h1 span{color:#087a73}
+  .home-intro-featured h1 span{color:var(--brand)}
   .home-intro-featured .homepage-copy{max-width:56ch;line-height:1.65;text-wrap:balance}
   @media(max-width:480px){
-    .home-intro.home-intro-featured{gap:11px;padding-top:25px;padding-bottom:18px;margin-bottom:13px}
+    .home-intro.home-intro-featured{gap:11px;padding-top:25px;padding-bottom:13.5px;margin-bottom:9.75px}
+    .home-intro-featured h1.section-title{font-size:clamp(1.12rem,5.7vw,1.45rem)}
   }
 
   .payment-note{
@@ -2844,7 +2845,6 @@ def home():
 
     body = CAMPAIGN_TILE + """
     <div class="hero home-section-intro home-intro home-intro-featured">
-      <strong class="wordmark" aria-hidden="true">Get<span>My</span>Number</strong>
       <h1 class="section-title">Choose a Charity <span>to Support</span></h1>
       <p class="muted section-subtitle homepage-copy">
         Your contributions matter. Selecting a charity campaign below ensures your donation supports a cause you believe in
