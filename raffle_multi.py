@@ -1873,8 +1873,11 @@ LAYOUT = """
   .contact-fields label{display:grid;gap:4px;min-width:0}
   .contact-fields > label{align-self:stretch;grid-template-rows:auto 1fr}
   .contact-fields input,.contact-fields textarea{width:100%;box-sizing:border-box}
-  .contact-fields textarea{min-height:180px;resize:vertical}
-  @media(max-width:600px){.contact-fields{grid-template-columns:minmax(0,1fr)}}
+  .contact-fields textarea{height:100%;min-height:180px;resize:vertical}
+  @media(max-width:600px){
+    .contact-fields{grid-template-columns:minmax(0,1fr)}
+    .contact-fields textarea{height:auto}
+  }
 
   .entry-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .entry-filter{display:flex;justify-content:flex-start;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:10px 0 14px}
