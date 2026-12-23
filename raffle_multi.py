@@ -966,14 +966,15 @@ LAYOUT = """
   padding-top:0px;
 }
 
-  .nav-links{
+  .nav-links,.nav-actions{
     display:flex;
-    margin-left:auto;
-    gap:4px;
     align-items:center;
   }
 
-  .nav-links a{
+  .nav-links{gap:4px}
+  .nav-actions{justify-content:flex-end}
+
+  .nav-links a,.nav-partner{
     color:var(--muted);
     padding:10px 16px;
     border-radius:999px;
@@ -984,10 +985,9 @@ LAYOUT = """
 
   @media (max-width:420px){
     .nav{flex-wrap:wrap;column-gap:6px}
-    .nav-links a{padding-inline:6px;font-size:14px}
   }
 
-  .nav-links a:hover{
+  .nav-links a:hover,.nav-partner:hover{
     border-color:var(--border);
     color:var(--text);
     background:rgba(0,184,169,0.06);
@@ -1762,8 +1762,13 @@ LAYOUT = """
 
   .nav{position:relative;z-index:60;min-height:60px}
   .nav-menu{position:relative}
-  @media (min-width:701px) and (max-width:850px){
-    .nav .nav-links a{padding-inline:8px;font-size:14px}
+  @media(min-width:701px){
+    .nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+    .nav .logo{justify-self:start}
+  }
+  @media(min-width:701px) and (max-width:850px){
+    .nav .nav-links{gap:1px}
+    .nav .nav-links a,.nav .nav-partner{padding-inline:6px;font-size:13px}
   }
   .nav-menu summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px}
   .nav-menu-icon{display:grid;gap:4px;width:20px;transition:transform var(--transition-fast)}
@@ -1777,10 +1782,15 @@ LAYOUT = """
   .nav-menu > div a{display:block;padding:9px 10px;color:var(--text);border-radius:8px}
   .nav-menu > div a:hover,.nav-menu > div a:focus-visible{background:var(--bg-soft)}
   a[href^="mailto:"]{overflow-wrap:anywhere}
-  .footer .footer-email{color:inherit;font:inherit}
+  .footer .footer-email,.footer .footer-copyright{color:inherit;font:inherit}
   @media(max-width:700px){
     .nav{min-height:48px}
-    .nav .nav-links{display:none}
+    .nav .nav-links,.nav .nav-partner{display:none}
+    .nav-menu{position:static}
+    .nav-menu > div{width:47%;min-width:0;right:24px}
+  }
+  @media(max-width:600px){
+    .nav-menu > div{right:12px}
   }
   .nav .wordmark{color:var(--text);font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
   .nav .wordmark span{color:var(--brand)}
@@ -1929,7 +1939,7 @@ LAYOUT = """
    <script>
      document.addEventListener("click", event => {
        if (event.target instanceof Element && event.target.closest(".nav")
-           && !event.target.closest(".nav-menu a")) return;
+           && !event.target.closest(".nav a")) return;
        document.querySelectorAll(".nav .nav-menu[open]").forEach(menu => {
          menu.open = false;
        });
@@ -1962,20 +1972,25 @@ LAYOUT = """
          <a class="logo" href="{{ url_for('home') }}">
            <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
-          {% macro main_nav_links(in_menu=False) %}
-            <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+          {% macro main_nav_links() %}
+            <a href="{{ url_for('home', _anchor='live-campaigns') }}">Live Campaigns</a>
             <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
+            <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
             <a href="{{ url_for('contact') }}">Contact Us</a>
-            {% if in_menu %}<a href="{{ url_for('admin_charities') }}">Admin</a>{% endif %}
-            <a href="{{ url_for('partner_login') }}">Partner Log In</a>
           {% endmacro %}
           <div class="nav-links">{{ main_nav_links() }}</div>
-          <details class="nav-menu">
-            <summary aria-label="Menu">
-              <span class="nav-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
-            </summary>
-            <div>{{ main_nav_links(in_menu=True) }}</div>
-          </details>
+          <div class="nav-actions">
+            <a class="nav-partner" href="{{ url_for('partner_login') }}">Partner Log In</a>
+            <details class="nav-menu">
+              <summary aria-label="Menu">
+                <span class="nav-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+              </summary>
+              <div>
+                {{ main_nav_links() }}
+                <a href="{{ url_for('partner_login') }}">Partner Log In</a>
+              </div>
+            </details>
+          </div>
        </nav>
      <div class="wrap">
 
@@ -2008,7 +2023,7 @@ LAYOUT = """
     <footer class="footer" style="margin-top:18px">
       <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center">
         <div style="flex-basis:100%">
-          <div>© {{ datetime.utcnow().year }} Get My Number. All rights reserved.</div>
+          <div><a class="footer-copyright" href="{{ url_for('admin_charities') }}">© {{ datetime.utcnow().year }} GetMyNumber</a>. All rights reserved.</div>
           <div class="footer-contact">Contact: <a class="footer-email" href="mailto:{{ contact_email }}">{{ contact_email }}</a></div>
         </div>
         <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
@@ -2665,11 +2680,11 @@ def home():
     <div class="hero home-section-intro home-intro">
       <h1 class="section-title">Choose a Charity to Support</h1>
       <p class="muted section-subtitle homepage-copy">
-        Your contribution matters, and selecting a charity below ensures your ticket donation supports a cause you believe in
+        Your contributions matter. Selecting a charity campaign below ensures your donation supports a cause you believe in
       </p>
     </div>
 
-    <h2 class="section-title">Live Campaigns</h2>
+    <h2 class="section-title" id="live-campaigns" tabindex="-1">Live Campaigns</h2>
     <div class="tiles-grid">
       {% for t in tiles_current %}
         {{ render_campaign_tile(t) }}
