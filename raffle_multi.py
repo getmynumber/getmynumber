@@ -686,6 +686,45 @@ LAYOUT = """
   .homepage-copy,
   .hero .homepage-copy{font-size:1rem}
 
+  .payment-note{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+    max-width:780px;
+    margin:20px auto 0;
+    padding:12px 16px;
+    background:var(--bg-soft);
+    border:1px solid var(--border);
+    border-radius:var(--radius-sm);
+    color:var(--text);
+    line-height:1.5;
+  }
+  .payment-note-lock{
+    position:relative;
+    flex:0 0 16px;
+    height:13px;
+    margin-top:5px;
+    border:2px solid #00796f;
+    border-radius:3px;
+  }
+  .payment-note-lock::before{
+    content:"";
+    position:absolute;
+    width:9px;
+    height:8px;
+    left:50%;
+    top:-8px;
+    transform:translateX(-50%);
+    border:2px solid #00796f;
+    border-bottom:0;
+    border-radius:6px 6px 0 0;
+  }
+  @media(max-width:640px){
+    .payment-note{align-items:flex-start}
+    .payment-note-lock{margin-top:7px}
+  }
+
   .campaign-gallery-page{container-type:inline-size}
   .tiles-grid{
     display:grid;
@@ -2420,7 +2459,7 @@ HOW_IT_WORKS = """
     <div class="hero" style="text-align:center;align-items:center;">
       <{{ heading_tag }} class="section-title" id="how-it-works" tabindex="-1">How Get My Number Works</{{ heading_tag }}>
       <p class="muted section-subtitle homepage-copy">
-        Choose a charity campaign and follow the steps below.
+        Choose a charity campaign and follow the steps below
       </p>
     </div>
 
@@ -2503,8 +2542,9 @@ HOW_IT_WORKS = """
         </div>
       </div>
     </div>
-    <p class="muted section-subtitle homepage-copy" style="margin-top:16px;text-align:center;">
-      All card payments are processed through Stripe. GetMyNumber does not store entrants’ full card details.
+    <p class="homepage-copy payment-note">
+      <span class="payment-note-lock" aria-hidden="true"></span>
+      <span>Stripe securely processes all card payments, and GetMyNumber does not store your full card details</span>
     </p>
 """
 
@@ -2628,7 +2668,7 @@ def home():
     <div class="hero home-section-intro home-intro">
       <h1 class="section-title">Choose a Charity to Support</h1>
       <p class="muted section-subtitle homepage-copy">
-        Your contribution matters. Select a charity below to ensure your ticket donation supports a cause you believe in.
+        Your contribution matters, and selecting a charity below ensures your ticket donation supports a cause you believe in
       </p>
     </div>
 
@@ -2638,7 +2678,7 @@ def home():
         {{ render_campaign_tile(t) }}
       {% else %}      
         <p class="muted homepage-copy" style="text-align:center;">
-          There are no live campaigns.
+          There are no live campaigns
         </p>
       {% endfor %}
     </div>
@@ -2656,7 +2696,7 @@ def home():
         {% for t in tiles_past %}
           {{ render_campaign_tile(t) }}
         {% else %}
-          <p class="muted archive-heading homepage-copy">There are no past campaigns to display.</p>
+          <p class="muted archive-heading homepage-copy">There are no past campaigns to display</p>
         {% endfor %}
       </div>
 
