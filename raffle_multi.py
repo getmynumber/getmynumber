@@ -9552,7 +9552,7 @@ def how_it_works():
 def faqs():
     body = """
     {% macro question(title) %}
-      <details class="faq-item">
+      <details class="faq-item" name="site-faq">
         <summary><span>{{ title }}</span><span class="faq-chevron" aria-hidden="true"></span></summary>
         <div class="faq-answer">{{ caller() }}</div>
       </details>
