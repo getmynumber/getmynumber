@@ -468,6 +468,8 @@ LAYOUT = """
 
   *{box-sizing:border-box;margin:0;padding:0}
 
+  html{scroll-padding-top:72px}
+
   html,body{
     min-height:100%;
     font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -492,9 +494,9 @@ LAYOUT = """
   }
 
   .nav{
-    position:static;
-    top:auto;
-    z-index:20;
+    position:sticky;
+    top:0;
+    z-index:60;
     display:flex;
     align-items:center;
     justify-content:space-between;
@@ -1760,7 +1762,7 @@ LAYOUT = """
     opacity:0.6;
   }
 
-  .nav{position:relative;z-index:60;min-height:60px}
+  .nav{min-height:60px}
   .nav-menu{position:relative}
   @media(min-width:701px){
     .nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
@@ -1796,6 +1798,7 @@ LAYOUT = """
   .nav .wordmark{color:var(--text);font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
   .nav .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
+  .hero.archive-heading{align-items:center}
   .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:1rem;text-decoration:none}
   #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
