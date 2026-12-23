@@ -486,6 +486,9 @@ LAYOUT = """
     transition:color var(--transition-fast), opacity var(--transition-fast);
   }
   a:hover{color:var(--brand-2);}
+  a:focus:not(:focus-visible){outline:none}
+  a:focus-visible{outline:2px solid #087a73;outline-offset:3px}
+  :is(#live-campaigns,#how-it-works,#contact-us):focus{outline:none}
 
   .wrap{
     max-width:1100px;
@@ -976,7 +979,7 @@ LAYOUT = """
   .nav-links{gap:4px}
   .nav-actions{justify-content:flex-end}
 
-  .nav-links a,.nav-partner{
+  .nav-links a,.nav-partner,.nav-links .campaign-picker-trigger{
     color:var(--muted);
     padding:10px 16px;
     border-radius:999px;
@@ -989,7 +992,7 @@ LAYOUT = """
     .nav{flex-wrap:wrap;column-gap:6px}
   }
 
-  .nav-links a:hover,.nav-partner:hover{
+  .nav-links a:hover,.nav-partner:hover,.nav-links .campaign-picker-trigger:hover{
     border-color:var(--border);
     color:var(--text);
     background:rgba(0,184,169,0.06);
@@ -1764,14 +1767,14 @@ LAYOUT = """
 
   .nav{min-height:60px}
   .nav-menu{position:relative}
-  @media(min-width:701px){
+  @media(min-width:821px){
     .nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
     .nav .logo{justify-self:start}
   }
-  @media(min-width:701px) and (max-width:950px){
+  @media(min-width:821px) and (max-width:1060px){
     .nav{padding-inline:8px}
     .nav .nav-links{gap:1px}
-    .nav .nav-links a,.nav .nav-partner{padding-inline:6px;font-size:13px}
+    .nav .nav-links a,.nav .nav-partner,.nav .nav-links .campaign-picker-trigger{padding-inline:6px;font-size:13px}
   }
   .nav-menu summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px}
   .nav-menu-icon{display:grid;gap:4px;width:20px;transition:transform var(--transition-fast)}
@@ -1782,11 +1785,43 @@ LAYOUT = """
   }
   .nav-menu summary::-webkit-details-marker{display:none}
   .nav-menu > div{position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;box-shadow:var(--shadow)}
-  .nav-menu > div a{display:block;padding:9px 10px;color:var(--text);border-radius:8px}
-  .nav-menu > div a:hover,.nav-menu > div a:focus-visible{background:var(--bg-soft)}
+  .campaign-picker-trigger{background:none;font:inherit;cursor:pointer}
+  .campaign-picker-trigger:focus-visible,.campaign-picker-close:focus-visible{
+    outline:2px solid #087a73;outline-offset:3px
+  }
+  .nav-menu > div a,.nav-menu .campaign-picker-trigger{
+    display:block;padding:9px 10px;color:var(--text);border-radius:8px
+  }
+  .nav-menu .campaign-picker-trigger{width:100%;border:0;text-align:left}
+  .nav-menu > div :is(a,.campaign-picker-trigger):hover,
+  .nav-menu > div :is(a,.campaign-picker-trigger):focus-visible{background:var(--bg-soft)}
+  .campaign-picker{
+    width:min(580px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;
+    padding:22px;color:var(--text);background:var(--card);
+    border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)
+  }
+  .campaign-picker::backdrop{background:rgba(18,49,61,.5)}
+  .campaign-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .campaign-picker-heading h2{margin:0}
+  .campaign-picker-close{
+    background:var(--bg-soft);color:var(--text);font:inherit;border:1px solid var(--border);
+    border-radius:999px;padding:5px 11px;cursor:pointer
+  }
+  .campaign-picker-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));gap:10px}
+  .campaign-picker-card{
+    display:flex;align-items:center;gap:10px;min-width:0;padding:10px;
+    color:var(--text);background:var(--card-2);border:1px solid var(--border);border-radius:12px;
+    font-weight:700;overflow-wrap:anywhere
+  }
+  .campaign-picker-card:hover{background:var(--bg-soft);color:var(--text)}
+  .campaign-picker-card img,.campaign-picker-mark{
+    width:40px;height:40px;flex:none;object-fit:contain;border-radius:8px;background:var(--bg-soft)
+  }
+  .campaign-picker-mark{display:grid;place-items:center;color:#087a73}
+  .campaign-picker-status:not(:empty){margin:4px 0 10px}
   a[href^="mailto:"]{overflow-wrap:anywhere}
   .footer .footer-email,.footer .footer-copyright{color:inherit;font:inherit}
-  @media(max-width:700px){
+  @media(max-width:820px){
     .nav{min-height:48px}
     .nav .nav-links,.nav .nav-partner{display:none}
     .nav-menu{position:static}
@@ -1947,11 +1982,63 @@ LAYOUT = """
    <script>
      document.addEventListener("click", event => {
        if (event.target instanceof Element && event.target.closest(".nav")
-           && !event.target.closest(".nav a")) return;
+           && !event.target.closest(".nav a,.campaign-picker-trigger")) return;
        document.querySelectorAll(".nav .nav-menu[open]").forEach(menu => {
          menu.open = false;
        });
      }, true);
+     document.addEventListener("click", async event => {
+       if (!(event.target instanceof Element)) return;
+       const dialog = document.getElementById("campaign-picker");
+       if (event.target.closest(".campaign-picker-close") || event.target === dialog) {
+         dialog.close();
+         return;
+       }
+       const trigger = event.target.closest(".campaign-picker-trigger");
+       if (!trigger || dialog.open) return;
+       const menu = trigger.closest(".nav-menu");
+       const focusTarget = menu ? menu.querySelector("summary") : trigger;
+       const request = new AbortController();
+       dialog.addEventListener("close", () => {
+         request.abort();
+         focusTarget.focus({preventScroll: true});
+       }, {once: true});
+
+       const status = dialog.querySelector(".campaign-picker-status");
+       const cards = dialog.querySelector(".campaign-picker-cards");
+       status.textContent = "Loading live campaigns…";
+       cards.replaceChildren();
+       dialog.showModal();
+       try {
+         const response = await fetch(dialog.dataset.url, {cache: "no-store", signal: request.signal});
+         if (!response.ok) throw new Error("Unable to load campaigns");
+         const campaigns = await response.json();
+         if (!dialog.open || request.signal.aborted) return;
+         for (const campaign of campaigns) {
+           const card = document.createElement("a");
+           card.className = "campaign-picker-card";
+           card.href = campaign.url;
+           const artwork = document.createElement(campaign.logo ? "img" : "span");
+           if (campaign.logo) {
+             artwork.src = campaign.logo;
+             artwork.alt = "";
+           } else {
+             artwork.className = "campaign-picker-mark";
+             artwork.setAttribute("aria-hidden", "true");
+             artwork.textContent = "♥";
+           }
+           const name = document.createElement("span");
+           name.textContent = campaign.name;
+           card.append(artwork, name);
+           cards.append(card);
+         }
+         status.textContent = campaigns.length ? "" : "There are no live campaigns at the moment";
+       } catch {
+         if (dialog.open && !request.signal.aborted) {
+           status.textContent = "Live campaigns couldn’t load. Close this window and try again.";
+         }
+       }
+     });
      document.addEventListener("submit", function(event) {
        const form = event.target;
        if (event.defaultPrevented || form.target === "_blank" || form.method !== "post") return;
@@ -1981,6 +2068,8 @@ LAYOUT = """
            <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
           {% macro main_nav_links() %}
+            <button type="button" class="campaign-picker-trigger" aria-haspopup="dialog"
+                    aria-controls="campaign-picker">Enter Campaign</button>
             <a href="{{ url_for('home', _anchor='live-campaigns') }}">Live Campaigns</a>
             <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
             <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
@@ -2000,6 +2089,15 @@ LAYOUT = """
             </details>
           </div>
        </nav>
+       <dialog id="campaign-picker" class="campaign-picker" aria-labelledby="campaign-picker-title"
+               data-url="{{ url_for('live_campaign_choices') }}">
+         <div class="campaign-picker-heading">
+           <h2 id="campaign-picker-title">Enter Campaign</h2>
+           <button type="button" class="campaign-picker-close" autofocus>Close</button>
+         </div>
+         <p class="muted campaign-picker-status" role="status"></p>
+         <div class="campaign-picker-cards"></div>
+       </dialog>
      <div class="wrap">
 
        {% if flow_progress_pct is defined and flow_progress_pct is not none %}
@@ -2675,6 +2773,29 @@ CAMPAIGN_TILE = """
 """
 
 
+@app.get("/campaigns/live/choices")
+def live_campaign_choices():
+    charities = (
+        Charity.query.filter_by(show_in_past=False, campaign_status="live")
+        .order_by(Charity.home_rank.asc(), Charity.name.asc())
+        .all()
+    )
+    choices = []
+    for charity in charities:
+        if (charity.is_sold_out or charity.is_coming_soon
+                or campaign_draw_ended(campaign_draw_deadline(charity))
+                or not available_numbers(charity)
+                or (charity.slug == "checkout-qa" and staging_checkout_qa_enabled())):
+            continue
+        choices.append({
+            "name": charity.name,
+            "url": url_for("charity_page", slug=charity.slug),
+            "logo": url_for("campaign_receipt_logo", slug=charity.slug)
+            if receipt_logo_source(charity) else None,
+        })
+    return jsonify(choices)
+
+
 @app.route("/")
 def home():
     charities = Charity.query.order_by(Charity.home_rank.asc(), Charity.name.asc()).all()
@@ -2745,7 +2866,7 @@ def past_campaigns():
         <h1 class="section-title">GetMyNumber Past Campaigns</h1>
         <p class="muted section-subtitle homepage-copy">
           GetMyNumber is proud to have supported these charities. If you’re thinking of running a campaign,
-          <a href="#contact-us">contact us</a> and the GetMyNumber team will be happy to help.
+          <a href="#contact-us">Contact Us</a> and the GetMyNumber team will be happy to help.
         </p>
       </header>
       <div class="tiles-grid">
