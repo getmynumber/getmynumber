@@ -702,9 +702,11 @@ LAYOUT = """
   }
   .home-intro-featured h1 span{color:var(--brand)}
   .home-intro-featured .homepage-copy{max-width:56ch;line-height:1.65;text-wrap:balance}
+  @media(max-width:600px){
+    .home-intro-featured h1.section-title{font-size:min(2.1rem,calc(8vw - 6px));white-space:nowrap}
+  }
   @media(max-width:480px){
     .home-intro.home-intro-featured{gap:11px;padding-top:25px;padding-bottom:13.5px;margin-bottom:9.75px}
-    .home-intro-featured h1.section-title{font-size:clamp(1.12rem,5.7vw,1.45rem)}
   }
 
   .payment-note{
