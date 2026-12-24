@@ -270,6 +270,7 @@ class Charity(db.Model):
     campaign_status = db.Column(db.String(20), nullable=False, default="live")    
     hold_amount_pence = db.Column(db.Integer, nullable=False, default=20000)
     fixed_price_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    hide_ticket_sales = db.Column(db.Boolean, nullable=False, default=False)
     fixed_ticket_price_pence = db.Column(db.Integer, nullable=False, default=0)
     is_sold_out = db.Column(db.Boolean, nullable=False, default=False)
     is_coming_soon = db.Column(db.Boolean, nullable=False, default=False)
@@ -447,6 +448,8 @@ LAYOUT = """
 
   *{box-sizing:border-box;margin:0;padding:0}
 
+  html{scroll-padding-top:72px}
+
   html,body{
     min-height:100%;
     font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -463,6 +466,9 @@ LAYOUT = """
     transition:color var(--transition-fast), opacity var(--transition-fast);
   }
   a:hover{color:var(--brand-2);}
+  a:focus:not(:focus-visible){outline:none}
+  a:focus-visible{outline:2px solid #087a73;outline-offset:3px}
+  :is(#live-campaigns,#how-it-works,#contact-us):focus{outline:none}
 
   .wrap{
     max-width:1100px;
@@ -471,9 +477,9 @@ LAYOUT = """
   }
 
   .nav{
-    position:static;
-    top:auto;
-    z-index:20;
+    position:sticky;
+    top:0;
+    z-index:60;
     display:flex;
     align-items:center;
     justify-content:space-between;
@@ -664,6 +670,60 @@ LAYOUT = """
   .home-intro + .section-title{margin-top:0}
   .homepage-copy,
   .hero .homepage-copy{font-size:1rem}
+
+  .home-intro.home-intro-featured{
+    gap:14px;
+    padding:clamp(28px,5vw,66px) clamp(10px,3vw,35px) clamp(16.5px,2.7vw,31.5px);
+    margin-bottom:13.5px;
+  }
+  .home-intro-featured h1.section-title{
+    font-size:clamp(1.9rem,5.6vw,4rem);line-height:1.08;letter-spacing:-.055em;
+    margin:0;text-wrap:balance
+  }
+  .home-intro-featured h1 span{color:var(--brand)}
+  .home-intro-featured .homepage-copy{max-width:56ch;line-height:1.65;text-wrap:balance}
+  @media(max-width:600px){
+    .home-intro-featured h1.section-title{font-size:min(2.1rem,calc(8vw - 6px));white-space:nowrap}
+  }
+  @media(max-width:480px){
+    .home-intro.home-intro-featured{gap:11px;padding-top:25px;padding-bottom:13.5px;margin-bottom:9.75px}
+  }
+
+  .payment-note{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    max-width:780px;
+    margin:18px auto 0;
+    color:var(--text);
+    font-size:.875rem;
+    line-height:1.5;
+  }
+  .payment-note-lock{
+    position:relative;
+    flex:0 0 16px;
+    height:13px;
+    margin-top:5px;
+    border:2px solid #00796f;
+    border-radius:3px;
+  }
+  .payment-note-lock::before{
+    content:"";
+    position:absolute;
+    width:9px;
+    height:8px;
+    left:50%;
+    top:-8px;
+    transform:translateX(-50%);
+    border:2px solid #00796f;
+    border-bottom:0;
+    border-radius:6px 6px 0 0;
+  }
+  @media(max-width:640px){
+    .payment-note{align-items:flex-start}
+    .payment-note-lock{margin-top:7px}
+  }
 
   .campaign-gallery-page{container-type:inline-size}
   .tiles-grid{
@@ -909,14 +969,15 @@ LAYOUT = """
   padding-top:0px;
 }
 
-  .nav-links{
+  .nav-links,.nav-actions{
     display:flex;
-    margin-left:auto;
-    gap:4px;
     align-items:center;
   }
 
-  .nav-links a{
+  .nav-links{gap:4px}
+  .nav-actions{justify-content:flex-end}
+
+  .nav-links a,.nav-partner,.nav-links .campaign-picker-trigger{
     color:var(--muted);
     padding:10px 16px;
     border-radius:999px;
@@ -927,10 +988,9 @@ LAYOUT = """
 
   @media (max-width:420px){
     .nav{flex-wrap:wrap;column-gap:6px}
-    .nav-links a{padding-inline:6px;font-size:14px}
   }
 
-  .nav-links a:hover{
+  .nav-links a:hover,.nav-partner:hover,.nav-links .campaign-picker-trigger:hover{
     border-color:var(--border);
     color:var(--text);
     background:rgba(0,184,169,0.06);
@@ -1626,8 +1686,6 @@ LAYOUT = """
      Legal pages (Terms/Privacy)
      ========================= */
   .card.page-legal{
-    max-width:76ch;
-    margin-inline:auto;
     padding:clamp(20px, 5vw, 42px);
     text-align:left;
     line-height:1.65;
@@ -1705,30 +1763,102 @@ LAYOUT = """
     opacity:0.6;
   }
 
-  .nav{position:relative;z-index:60;min-height:60px}
+  .nav{min-height:60px}
   .nav-menu{position:relative}
-  @media (min-width:701px) and (max-width:850px){
-    .nav .nav-links a{padding-inline:8px;font-size:14px}
+  @media(min-width:881px){
+    .nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+    .nav .logo{justify-self:start}
   }
-  .nav-menu summary{list-style:none;cursor:pointer;padding:10px;font-size:22px}
+  @media(min-width:881px) and (max-width:1140px){
+    .nav{padding-inline:8px}
+    .nav .nav-links{gap:1px}
+    .nav .nav-links a,.nav .nav-partner,.nav .nav-links .campaign-picker-trigger{padding-inline:6px;font-size:13px}
+  }
+  .nav-menu summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px}
+  .nav-menu-icon{display:grid;gap:4px;width:20px;transition:transform var(--transition-fast)}
+  .nav-menu-icon span{height:2px;background:currentColor;border-radius:2px}
+  .nav-menu[open] .nav-menu-icon{transform:rotate(-90deg)}
+  @media (prefers-reduced-motion:reduce){
+    .nav-menu-icon{transition:none}
+  }
   .nav-menu summary::-webkit-details-marker{display:none}
   .nav-menu > div{position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;box-shadow:var(--shadow)}
-  .nav-menu > div a{display:block;padding:9px 10px;color:var(--text);border-radius:8px}
-  .nav-menu > div a:hover,.nav-menu > div a:focus-visible{background:var(--bg-soft)}
-  a[href^="mailto:"]{overflow-wrap:anywhere}
-  .footer .footer-email{color:inherit;font:inherit}
-  @media(max-width:700px){
-    .nav{min-height:48px}
-    .nav .nav-links{display:none}
+  .campaign-picker-trigger{background:none;font:inherit;cursor:pointer}
+  .campaign-picker-trigger:focus-visible,.campaign-picker-close:focus-visible{
+    outline:2px solid #087a73;outline-offset:3px
   }
-  .nav .wordmark{font-size:20px;font-weight:900;letter-spacing:-.45px;white-space:nowrap}
-  .nav .wordmark span{color:var(--brand)}
+  .nav-menu > div a,.nav-menu .campaign-picker-trigger{
+    display:block;padding:9px 10px;color:var(--text);border-radius:8px
+  }
+  .nav-menu .campaign-picker-trigger{width:100%;border:0;text-align:left}
+  .nav-menu > div :is(a,.campaign-picker-trigger):hover,
+  .nav-menu > div :is(a,.campaign-picker-trigger):focus-visible{background:var(--bg-soft)}
+  .campaign-picker{
+    width:min(580px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;
+    padding:22px;color:var(--text);background:var(--card);
+    border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)
+  }
+  .campaign-picker::backdrop{background:rgba(18,49,61,.5)}
+  .campaign-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .campaign-picker-heading h2{margin:0}
+  .campaign-picker-close{
+    background:var(--bg-soft);color:var(--text);font:inherit;border:1px solid var(--border);
+    border-radius:999px;padding:5px 11px;cursor:pointer
+  }
+  .campaign-picker-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));gap:10px}
+  .campaign-picker-card{
+    display:flex;align-items:center;gap:10px;min-width:0;padding:10px;
+    color:var(--text);background:var(--card-2);border:1px solid var(--border);border-radius:12px;
+    font-weight:700;overflow-wrap:anywhere
+  }
+  .campaign-picker-card:hover{background:var(--bg-soft);color:var(--text)}
+  .campaign-picker-card img,.campaign-picker-mark{
+    width:40px;height:40px;flex:none;object-fit:contain;border-radius:8px;background:var(--bg-soft)
+  }
+  .campaign-picker-mark{display:grid;place-items:center;color:#087a73}
+  .campaign-picker-status:not(:empty){margin:4px 0 10px}
+  a[href^="mailto:"]{overflow-wrap:anywhere}
+  .footer .footer-email,.footer .footer-copyright{color:inherit;font:inherit}
+  @media(max-width:880px){
+    .nav{min-height:48px}
+    .nav .nav-links,.nav .nav-partner{display:none}
+    .nav-menu{position:static}
+    .nav-menu > div{width:47%;min-width:0;right:24px}
+  }
+  @media(max-width:600px){
+    .nav-menu > div{right:12px}
+  }
+  .wordmark,.nav .wordmark{
+    color:var(--text);font-size:20px;font-weight:900;letter-spacing:-.45px;line-height:1;white-space:nowrap
+  }
+  .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
+  .hero.archive-heading{align-items:center}
+  .faq-list{display:grid;gap:28px;max-width:800px;margin:20px auto 0}
+  .faq-section{display:grid;gap:10px}
+  .faq-section h2{margin:0 0 2px}
+  .faq-item{border:1px solid var(--border);border-radius:12px;background:var(--card)}
+  .faq-item summary{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:14px 16px;border-radius:12px;list-style:none;cursor:pointer;font-weight:700
+  }
+  .faq-item summary::-webkit-details-marker{display:none}
+  .faq-item summary:hover,.faq-item[open] summary{background:var(--bg-soft)}
+  .faq-item summary:focus-visible{outline:2px solid #087a73;outline-offset:2px}
+  .faq-chevron{
+    flex:0 0 9px;height:9px;border:solid #087a73;border-width:0 2px 2px 0;
+    transform:rotate(45deg);margin:0 4px 4px
+  }
+  .faq-item[open] .faq-chevron{transform:rotate(225deg);margin-bottom:0}
+  .faq-answer{padding:14px 16px 16px;line-height:1.6}
+  .faq-answer p + p{margin-top:10px}
+  .faq-answer a{color:#087a73;text-decoration:underline;text-underline-offset:3px}
   .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:1rem;text-decoration:none}
   #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
   @media(max-width:640px){
-    .campaign-gallery-page{margin-inline:-8px;padding-inline:10px}
+    .campaign-gallery-page,.page-legal{margin-inline:-8px}
+    .campaign-gallery-page{padding-inline:10px}
     .tiles-grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px}
     .tiles-grid > .cause-tile:last-child:nth-child(2n + 1){grid-column:2 / span 2}
     .cause-tile{
@@ -1798,9 +1928,13 @@ LAYOUT = """
   .campaign-identity img{width:52px;height:52px;flex:0 0 52px;border-radius:14px;border:1px solid var(--border);object-fit:cover}
   .campaign-identity .campaign-name{margin:0;font-size:clamp(20px,4vw,26px);font-weight:800;line-height:1.15;overflow-wrap:anywhere;min-width:0}
   .contact-fields label{display:grid;gap:4px;min-width:0}
+  .contact-fields > label{align-self:stretch;grid-template-rows:auto 1fr}
   .contact-fields input,.contact-fields textarea{width:100%;box-sizing:border-box}
-  .contact-fields textarea{min-height:180px;resize:vertical}
-  @media(max-width:600px){.contact-fields{grid-template-columns:minmax(0,1fr)}}
+  .contact-fields textarea{height:100%;min-height:180px;resize:vertical}
+  @media(max-width:600px){
+    .contact-fields{grid-template-columns:minmax(0,1fr)}
+    .contact-fields textarea{height:auto}
+  }
 
   .entry-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .entry-filter{display:flex;justify-content:flex-start;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:10px 0 14px}
@@ -1867,11 +2001,63 @@ LAYOUT = """
    <script>
      document.addEventListener("click", event => {
        if (event.target instanceof Element && event.target.closest(".nav")
-           && !event.target.closest(".nav-menu a")) return;
+           && !event.target.closest(".nav a,.campaign-picker-trigger")) return;
        document.querySelectorAll(".nav .nav-menu[open]").forEach(menu => {
          menu.open = false;
        });
      }, true);
+     document.addEventListener("click", async event => {
+       if (!(event.target instanceof Element)) return;
+       const dialog = document.getElementById("campaign-picker");
+       if (event.target.closest(".campaign-picker-close") || event.target === dialog) {
+         dialog.close();
+         return;
+       }
+       const trigger = event.target.closest(".campaign-picker-trigger");
+       if (!trigger || dialog.open) return;
+       const menu = trigger.closest(".nav-menu");
+       const focusTarget = menu ? menu.querySelector("summary") : trigger;
+       const request = new AbortController();
+       dialog.addEventListener("close", () => {
+         request.abort();
+         focusTarget.focus({preventScroll: true});
+       }, {once: true});
+
+       const status = dialog.querySelector(".campaign-picker-status");
+       const cards = dialog.querySelector(".campaign-picker-cards");
+       status.textContent = "Loading live campaigns…";
+       cards.replaceChildren();
+       dialog.showModal();
+       try {
+         const response = await fetch(dialog.dataset.url, {cache: "no-store", signal: request.signal});
+         if (!response.ok) throw new Error("Unable to load campaigns");
+         const campaigns = await response.json();
+         if (!dialog.open || request.signal.aborted) return;
+         for (const campaign of campaigns) {
+           const card = document.createElement("a");
+           card.className = "campaign-picker-card";
+           card.href = campaign.url;
+           const artwork = document.createElement(campaign.logo ? "img" : "span");
+           if (campaign.logo) {
+             artwork.src = campaign.logo;
+             artwork.alt = "";
+           } else {
+             artwork.className = "campaign-picker-mark";
+             artwork.setAttribute("aria-hidden", "true");
+             artwork.textContent = "♥";
+           }
+           const name = document.createElement("span");
+           name.textContent = campaign.name;
+           card.append(artwork, name);
+           cards.append(card);
+         }
+         status.textContent = campaigns.length ? "" : "There are no live campaigns at the moment";
+       } catch {
+         if (dialog.open && !request.signal.aborted) {
+           status.textContent = "Live campaigns couldn’t load. Close this window and try again.";
+         }
+       }
+     });
      document.addEventListener("submit", function(event) {
        const form = event.target;
        if (event.defaultPrevented || form.target === "_blank" || form.method !== "post") return;
@@ -1901,18 +2087,37 @@ LAYOUT = """
            <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
           {% macro main_nav_links() %}
-            <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+            <button type="button" class="campaign-picker-trigger" aria-haspopup="dialog"
+                    aria-controls="campaign-picker">Enter Campaign</button>
+            <a href="{{ url_for('home', _anchor='live-campaigns') }}">Live Campaigns</a>
             <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
+            <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+            <a href="{{ url_for('faqs') }}">FAQs</a>
             <a href="{{ url_for('contact') }}">Contact Us</a>
-            <a href="{{ url_for('admin_charities') }}">Admin</a>
-            <a href="{{ url_for('partner_login') }}">Partner</a>
           {% endmacro %}
           <div class="nav-links">{{ main_nav_links() }}</div>
-          <details class="nav-menu">
-            <summary aria-label="Menu">☰</summary>
-            <div>{{ main_nav_links() }}</div>
-          </details>
+          <div class="nav-actions">
+            <a class="nav-partner" href="{{ url_for('partner_login') }}">Partner Log In</a>
+            <details class="nav-menu">
+              <summary aria-label="Menu">
+                <span class="nav-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+              </summary>
+              <div>
+                {{ main_nav_links() }}
+                <a href="{{ url_for('partner_login') }}">Partner Log In</a>
+              </div>
+            </details>
+          </div>
        </nav>
+       <dialog id="campaign-picker" class="campaign-picker" aria-labelledby="campaign-picker-title"
+               data-url="{{ url_for('live_campaign_choices') }}">
+         <div class="campaign-picker-heading">
+           <h2 id="campaign-picker-title">Enter Campaign</h2>
+           <button type="button" class="campaign-picker-close" autofocus>Close</button>
+         </div>
+         <p class="muted campaign-picker-status" role="status"></p>
+         <div class="campaign-picker-cards"></div>
+       </dialog>
      <div class="wrap">
 
        {% if flow_progress_pct is defined and flow_progress_pct is not none %}
@@ -1944,7 +2149,7 @@ LAYOUT = """
     <footer class="footer" style="margin-top:18px">
       <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center">
         <div style="flex-basis:100%">
-          <div>© {{ datetime.utcnow().year }} Get My Number. All rights reserved.</div>
+          <div><a class="footer-copyright" href="{{ url_for('admin_charities') }}">© {{ datetime.utcnow().year }} GetMyNumber</a>. All rights reserved.</div>
           <div class="footer-contact">Contact: <a class="footer-email" href="mailto:{{ contact_email }}">{{ contact_email }}</a></div>
         </div>
         <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
@@ -2059,7 +2264,7 @@ def render(body, **ctx):
     # - wide: homepage + admin/partner pages
     # - narrow: public flow pages like /<slug>, /<slug>/authorise, /<slug>/reveal, etc
     layout_mode = "layout-wide"
-    if not (path in ("/", "/past-campaigns") or path.startswith("/admin") or path.startswith("/partner")):
+    if not (path in ("/", "/past-campaigns", "/terms", "/privacy") or path.startswith("/admin") or path.startswith("/partner")):
         layout_mode = "layout-narrow"
     ctx.setdefault("layout_mode", layout_mode)
 
@@ -2391,7 +2596,7 @@ HOW_IT_WORKS = """
     <div class="hero" style="text-align:center;align-items:center;">
       <{{ heading_tag }} class="section-title" id="how-it-works" tabindex="-1">How Get My Number Works</{{ heading_tag }}>
       <p class="muted section-subtitle homepage-copy">
-        Choose a charity campaign and follow the steps below.
+        Choose a charity campaign and follow the steps below
       </p>
     </div>
 
@@ -2440,11 +2645,11 @@ HOW_IT_WORKS = """
           <div class="step-icon">🏷️</div>
           <div>
             <div class="step-label">Step 4</div>
-            <div class="step-title">Continue to Stripe</div>
+            <div class="step-title">Continue to Checkout</div>
           </div>
         </div>
         <div class="step-body">
-          For <strong>fixed-price campaigns</strong>, Stripe charges the total for the tickets you’ve selected. For <strong>variable-price campaigns</strong>, Stripe places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.
+          For fixed-price campaigns, you pay the total for the tickets you’ve selected at GetMyNumber checkout. For variable-price campaigns, GetMyNumber places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.
         </div>
       </div>
 
@@ -2470,10 +2675,14 @@ HOW_IT_WORKS = """
           </div>
         </div>
         <div class="step-body">
-          Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, Stripe releases the unused amount. Your bank may take time to update the pending amount.
+          Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, GetMyNumber releases the unused amount. Your bank may take time to update the pending amount.
         </div>
       </div>
     </div>
+    <p class="homepage-copy payment-note">
+      <span class="payment-note-lock" aria-hidden="true"></span>
+      <span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span>
+    </p>
 """
 
 
@@ -2492,6 +2701,12 @@ def fixed_ticket_price_label(charity):
     if not charity.fixed_price_enabled or (charity.fixed_ticket_price_pence or 0) < 100:
         return None
     return "£" + format_pounds(charity.fixed_ticket_price_pence).removesuffix(".00")
+
+
+def campaign_progress_fill(charity, status, actual_pct):
+    if charity.hide_ticket_sales:
+        return 25
+    return 100 if status == "sold_out" else actual_pct
 
 
 def campaign_tiles(charities):
@@ -2515,7 +2730,10 @@ def campaign_tiles(charities):
             "prizes": _parse_prizes(charity.prizes_json or ""),
             "fixed_ticket_price": fixed_ticket_price_label(charity),
             "winner_name": charity.winner_name,
-            "pct": 100 if status == "sold_out" else round((total - remaining) * 100 / total) if total > 0 else 0,
+            "pct": campaign_progress_fill(
+                charity, status, round((total - remaining) * 100 / total) if total > 0 else 0
+            ),
+            "hide_ticket_sales": charity.hide_ticket_sales,
             "status": status,
         }
 
@@ -2552,7 +2770,7 @@ CAMPAIGN_TILE = """
 
         <div class="tile-progress">
           <div class="muted">Tickets Sold</div>
-          <div class="progress-track">
+          <div class="progress-track"{% if t.hide_ticket_sales %} aria-hidden="true"{% endif %}>
             <div class="progress-fill" style="width: {{ t.pct }}%;"></div>
           </div>
         </div>
@@ -2574,27 +2792,53 @@ CAMPAIGN_TILE = """
 """
 
 
+@app.get("/campaigns/live/choices")
+def live_campaign_choices():
+    charities = (
+        Charity.query.filter_by(show_in_past=False, campaign_status="live")
+        .order_by(Charity.home_rank.asc(), Charity.name.asc())
+        .all()
+    )
+    choices = []
+    for charity in charities:
+        if (charity.is_sold_out or charity.is_coming_soon
+                or campaign_draw_ended(campaign_draw_deadline(charity))
+                or not available_numbers(charity)
+                or charity.slug == "checkout-qa"):
+            continue
+        choices.append({
+            "name": charity.name,
+            "url": url_for("charity_page", slug=charity.slug),
+            "logo": url_for("campaign_receipt_logo", slug=charity.slug)
+            if receipt_logo_source(charity) else None,
+        })
+    return jsonify(choices)
+
+
 @app.route("/")
 def home():
     charities = Charity.query.order_by(Charity.home_rank.asc(), Charity.name.asc()).all()
-    tiles_current = list(campaign_tiles(c for c in charities if not c.show_in_past))
-    tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past))
+    tiles_current = list(campaign_tiles(
+        c for c in charities if not c.show_in_past
+        and c.slug != "checkout-qa"
+    ))
+    tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past and c.slug != "checkout-qa"))
 
     body = CAMPAIGN_TILE + """
-    <div class="hero home-section-intro home-intro">
-      <h1 class="section-title">Choose a Charity to Support</h1>
+    <div class="hero home-section-intro home-intro home-intro-featured">
+      <h1 class="section-title">Choose a Charity <span>to Support</span></h1>
       <p class="muted section-subtitle homepage-copy">
-        Your contribution matters. Select a charity below to ensure your ticket donation supports a cause you believe in.
+        Your contributions matter. Selecting a charity campaign below ensures your donation supports a cause you believe in
       </p>
     </div>
 
-    <h2 class="section-title">Current Campaigns</h2>
+    <h2 class="section-title" id="live-campaigns" tabindex="-1">Live Campaigns</h2>
     <div class="tiles-grid">
       {% for t in tiles_current %}
         {{ render_campaign_tile(t) }}
       {% else %}      
         <p class="muted homepage-copy" style="text-align:center;">
-          There are no current campaigns.
+          There are no live campaigns
         </p>
       {% endfor %}
     </div>
@@ -2612,7 +2856,7 @@ def home():
         {% for t in tiles_past %}
           {{ render_campaign_tile(t) }}
         {% else %}
-          <p class="muted archive-heading homepage-copy">There are no past campaigns to display.</p>
+          <p class="muted archive-heading homepage-copy">There are no past campaigns to display</p>
         {% endfor %}
       </div>
 
@@ -2633,15 +2877,15 @@ def home():
 
 @app.route("/past-campaigns", methods=["GET", "POST"])
 def past_campaigns():
-    charities = Charity.query.filter_by(show_in_past=True).order_by(
+    charities = Charity.query.filter_by(show_in_past=True).filter(Charity.slug != "checkout-qa").order_by(
         Charity.home_rank.asc(), Charity.name.asc()
     ).all()
     body = CAMPAIGN_TILE + """
       <header class="hero archive-heading">
         <h1 class="section-title">GetMyNumber Past Campaigns</h1>
-        <p class="muted section-subtitle">
+        <p class="muted section-subtitle homepage-copy">
           GetMyNumber is proud to have supported these charities. If you’re thinking of running a campaign,
-          <a href="#contact-us">contact us</a> and the GetMyNumber team will be happy to help.
+          <a href="#contact-us">Contact Us</a> and the GetMyNumber team will be happy to help.
         </p>
       </header>
       <div class="tiles-grid">
@@ -2663,7 +2907,7 @@ def terms():
     body = """
     <header>
       <h1 class="legal-heading">Get My Number Website Terms and Conditions</h1>
-      <p class="muted legal-date">Last updated: 1 February 2026</p>
+      <p class="muted legal-date">Last updated: 23 December 2026</p>
     </header>
 
     <hr class="legal-divider">
@@ -2721,9 +2965,9 @@ def terms():
       8. We may by notice on Our Website (and/or by email if you have provided an email address) extend the closing date of any campaign. We may also cancel a campaign at any time. If we cancel a campaign, we will notify entrants via Our Website and/or by email.</p>
 
       <p><strong>Eligibility:</strong><br>
-      9. Our campaigns are open those of or over 18 years old.<br>
+      9. To enter any campaign, you must be aged 18 or over and reside in Great Britain (England, Scotland or Wales).<br>
       10. We may refuse entry and/or void an entry at our discretion.<br>
-      11. We may require proof of age and identity. If you do not provide this, your entry may be void and you may forfeit the prize.</p>
+      11. We may require proof of age, identity and residence. If you do not provide it, your entry may be void and you may forfeit the prize.</p>
 
       <p>12. You may enter via one of these routes:-<br>
       <br>
@@ -2761,7 +3005,7 @@ def terms():
       <strong>Postal Entry Requirements</strong><br>
       If a campaign offers a free postal entry route, you may enter by post without making any donation. To enter by post:<br><br>
 
-      1. Ensure you are eligible to enter (including being aged 18+, unless the campaign page states otherwise).<br>
+      1. Ensure you meet the campaign eligibility requirements in clause 9.<br>
       2. Send one unenclosed postcard per entry by ordinary first-class or second-class post to the address published on the campaign authorisation page (the “Postal Entry Address”). For convenience, this is typically shown on the authorisation page before you proceed to Stripe.<br>
       3. Your postcard must clearly state:<br>
       • The campaign name<br>
@@ -2856,6 +3100,25 @@ def privacy():
     </section>
     """
     return render(body, title="Privacy", page_class="page-legal")
+
+def receipt_logo_source(charity):
+    logo = charity.logo_data or (KEHILLA_LOGO_DATA_URI if charity.slug == "thekehilla" else "")
+    return re.fullmatch(r"data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=\s]+)", logo or "")
+
+
+@app.get("/campaign-logo/<slug>")
+def campaign_receipt_logo(slug):
+    charity = get_charity_or_404(slug)
+    source = receipt_logo_source(charity)
+    if not source:
+        abort(404)
+    mime_type, encoded = source.groups()
+    try:
+        raw = base64.b64decode("".join(encoded.split()), validate=True)
+    except ValueError:
+        abort(404)
+    return send_file(io.BytesIO(raw), mimetype=mime_type, max_age=3600)
+
 
 @app.route("/site-logo.png")
 def site_logo_png():
@@ -3023,15 +3286,12 @@ def charity_page(slug):
     total = charity.max_number
     remaining = len(available_numbers(charity))
     remaining_banner = None
-    if not is_blocked:
-        if remaining <= 0:
-            remaining_banner = None  # sold_out banner will handle this
-        elif remaining <= 10:
-            remaining_banner = f"Only {remaining} ticket{'s' if remaining != 1 else ''} left"
+    if not is_blocked and not charity.hide_ticket_sales and 0 < remaining <= 10:
+        remaining_banner = f"Only {remaining} ticket{'s' if remaining != 1 else ''} left"
 
     taken = total - remaining
     pct = int((taken / total) * 100) if total else 0
-    progress_pct = 100 if status == "sold_out" else pct
+    progress_pct = campaign_progress_fill(charity, status, pct)
     draw_iso = draw_deadline.isoformat() if draw_deadline else None
 
     step_current, step_total = flow_step_meta(charity, "details")
@@ -3225,12 +3485,14 @@ def charity_page(slug):
           <div style="font-weight:900;letter-spacing:.08em;font-size:14px;opacity:.85;">
             Tickets Claimed
           </div>
-          <div style="font-weight:800;font-size:14px;">
-            {{ taken }} / {{ total }} ({{ pct }}%)
-          </div>
+          {% if not charity.hide_ticket_sales %}
+            <div style="font-weight:800;font-size:14px;">
+              {{ taken }} / {{ total }} ({{ pct }}%)
+            </div>
+          {% endif %}
         </div>
 
-        <div class="progress" style="margin-top:10px">
+        <div class="progress" style="margin-top:10px"{% if charity.hide_ticket_sales %} aria-hidden="true"{% endif %}>
           <i style="width:{{ progress_pct }}%"></i>
         </div>
       </div>
@@ -6507,6 +6769,7 @@ def edit_charity(slug):
         charity.continue_without_donating_enabled = bool(request.form.get("continue_without_donating_enabled"))
         charity.earmark_enabled = bool(request.form.get("earmark_enabled"))
         charity.show_in_past = bool(request.form.get("show_in_past"))
+        charity.hide_ticket_sales = bool(request.form.get("hide_ticket_sales"))
         charity.partner_dashboard_enabled = bool(request.form.get("partner_dashboard_enabled"))
         charity.campaign_terms_enabled = bool(request.form.get("campaign_terms_enabled"))
         charity.campaign_terms_html = clean_campaign_terms(request.form.get("campaign_terms_html", ""))
@@ -6609,6 +6872,10 @@ def edit_charity(slug):
         <input name="donation_url" value="{{ charity.donation_url or '' }}">
       </label>
       <label>Max number <input type="number" name="max_number" value="{{ charity.max_number }}" min="1"></label>
+      <label><input type="checkbox" name="hide_ticket_sales" {% if charity.hide_ticket_sales %}checked{% endif %}>
+        Hide ticket sales figures from the public
+      </label>
+      <p class="muted">The homepage and campaign page show a quarter-filled bar. Actual figures stay visible in the entries dashboard.</p>
       <label>Draw date &amp; time (optional)
         <input type="datetime-local" name="draw_at" value="{{ draw_value }}">
       </label>
@@ -8539,6 +8806,7 @@ def migrate_campaign_features():
             "max_tickets_per_order": "INTEGER NOT NULL DEFAULT 1",
             "charity_receipt_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
             "charity_receipt_email": "VARCHAR(254)",
+            "hide_ticket_sales": "BOOLEAN NOT NULL DEFAULT FALSE",
         },
         "entry": {
             "donation_amount_pence": "INTEGER",
@@ -8778,6 +9046,100 @@ def healthz():
 @app.route("/how-it-works", methods=["GET"])
 def how_it_works():
     return render(HOW_IT_WORKS, title="How it works", heading_tag="h1")
+
+
+@app.get("/faqs")
+def faqs():
+    body = """
+    {% macro question(title) %}
+      <details class="faq-item" name="site-faq">
+        <summary><span>{{ title }}</span><span class="faq-chevron" aria-hidden="true"></span></summary>
+        <div class="faq-answer">{{ caller() }}</div>
+      </details>
+    {% endmacro %}
+
+    <div class="hero archive-heading">
+      <h1>Frequently Asked Questions</h1>
+    </div>
+    <div class="faq-list">
+      <section class="faq-section" aria-labelledby="faq-getting-started">
+        <h2 id="faq-getting-started">Getting started</h2>
+        {% call question('What is GetMyNumber, and how do I enter?') %}
+          <p>GetMyNumber helps charities raise funds through prize campaigns. Choose a campaign from
+            <a href="{{ url_for('home', _anchor='live-campaigns') }}">Live Campaigns</a>, enter your name, email address and phone number, then follow the instructions on the campaign page.</p>
+        {% endcall %}
+        {% call question('Who can enter?') %}
+          <p>You must be 18 or over and live in Great Britain (England, Scotland or Wales).
+            Check the <a href="{{ url_for('terms') }}">GetMyNumber Terms</a> and the campaign page for any additional eligibility rules.</p>
+        {% endcall %}
+        {% call question('Why am I being asked a multiple-choice question?') %}
+          <p>Some campaigns include a skill question. Where one is required, you’ll need to answer correctly before continuing.</p>
+        {% endcall %}
+        {% call question('Can I get more than one ticket or choose my own numbers?') %}
+          <p>If the campaign allows multiple tickets, you’ll see a quantity selector on the entry form. Ticket numbers are assigned at random.</p>
+        {% endcall %}
+        {% call question('Can I enter for free by post?') %}
+          <p>If the campaign offers free postal entry, follow the instructions for that campaign. Your entry must arrive before the closing date and time.
+            A valid postal entry has the same chance of winning as a paid entry.</p>
+        {% endcall %}
+      </section>
+      <section class="faq-section" aria-labelledby="faq-payments">
+        <h2 id="faq-payments">Checkout and payments</h2>
+        {% call question('What’s the difference between fixed-price and variable-price campaigns?') %}
+          <p>In a fixed-price campaign, each ticket costs the amount shown before checkout, and your numbers appear on the confirmation page.
+            Your number does not influence the price you pay.</p>
+          <p>In a variable-price campaign, you authorise a temporary card hold and then reveal your number.
+            The number that is revealed to you is the price you pay. For example, if you reveal number 27, you pay £27.</p>
+          <p>The maximum donation per ticket is the highest ticket number in the campaign. For example, if there are 250 tickets numbered 1 to 250,
+            the maximum donation is £250 per ticket.</p>
+        {% endcall %}
+        {% call question('Why is there a pending amount on my card?') %}
+          <p>A pending amount can be the temporary hold you authorised at checkout in a variable-price campaign.
+            If the final charge is lower than the hold, the unused amount is released. Your bank may take time to update what you see.</p>
+        {% endcall %}
+        {% call question('Can I change my donation amount?') %}
+          <p>It depends on the campaign. If you can change your donation amount, you’ll see that option before you confirm your entry.</p>
+        {% endcall %}
+        {% call question('Who handles my card details?') %}
+          <p>Stripe securely processes all card payments. GetMyNumber does not store your full card details.</p>
+        {% endcall %}
+        {% call question('Can I cancel my paid entry?') %}
+          <p>Refunds are handled under the campaign’s terms. If you think you were charged incorrectly or charged twice,
+            use <a href="{{ url_for('contact') }}">Contact Us</a>.</p>
+        {% endcall %}
+      </section>
+      <section class="faq-section" aria-labelledby="faq-confirmation">
+        <h2 id="faq-confirmation">Confirmation and the draw</h2>
+        {% call question('How do I know my entry is confirmed, and will I get a receipt?') %}
+          <p>The confirmation page shows that your entry is complete and lists your ticket number(s). You may also receive a Stripe payment receipt.
+            If you need a copy or can’t find your confirmation, use <a href="{{ url_for('contact') }}">Contact Us</a> with the campaign name and the email address you entered.</p>
+        {% endcall %}
+        {% call question('What should I do if checkout stops or I’m unsure whether I paid?') %}
+          <p>If your bank shows a charge or a pending amount and you haven’t seen a confirmation, use <a href="{{ url_for('contact') }}">Contact Us</a> before trying again.
+            Include the campaign name, the email address you entered and the approximate time of checkout.</p>
+        {% endcall %}
+        {% call question('When is the draw, and how is the winner chosen?') %}
+          <p>Check the campaign page for the draw date and any instructions about how to watch or check the result.
+            The winner is selected at random from eligible entries received before the closing date and time.</p>
+        {% endcall %}
+        {% call question('What happens if a campaign is extended or cancelled?') %}
+          <p>Check the campaign page for the latest information. If a campaign is cancelled, GetMyNumber will notify entrants through the website or by email.</p>
+        {% endcall %}
+      </section>
+      <section class="faq-section" aria-labelledby="faq-privacy-hosting">
+        <h2 id="faq-privacy-hosting">Privacy and hosting</h2>
+        {% call question('How is my personal information used?') %}
+          <p>We use your details to administer your entry and contact you about the campaign.
+            Our <a href="{{ url_for('privacy') }}">Privacy Policy</a> explains what we collect and when we may share it with the campaign organiser or payment provider.</p>
+        {% endcall %}
+        {% call question('How can my charity host a campaign?') %}
+          <p>Use <a href="{{ url_for('contact') }}">Contact Us</a> to tell us about your charity, what you’re raising funds for and when you’d like to run the campaign.
+            The GetMyNumber team can talk you through the setup.</p>
+        {% endcall %}
+      </section>
+    </div>
+    """
+    return render(body, title="Frequently Asked Questions")
 
 
 @app.errorhandler(404)
