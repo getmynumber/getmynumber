@@ -987,7 +987,7 @@ LAYOUT = """
   .nav-links{gap:4px}
   .nav-actions{justify-content:flex-end}
 
-  .nav-links a,.nav-partner,.nav-links .campaign-picker-trigger{
+  .nav-links a,.nav .nav-partner,.nav-links .campaign-picker-trigger{
     color:var(--muted);
     padding:10px 16px;
     border-radius:999px;
@@ -1717,7 +1717,6 @@ LAYOUT = """
     line-height:1.65;
   }
 
-  .page-legal .legal-date{font-size:.875rem}
 
   .page-legal .legal-content{
     display:grid;
@@ -1820,7 +1819,7 @@ LAYOUT = """
     border-color:var(--border);
     border-radius:999px;
   }
-  .nav-menu > div .nav-menu-partner{display:inline-flex;margin:4px 0 2px}
+  .nav-menu > div .nav-menu-partner{display:inline-flex;margin:4px 0 2px;font-size:inherit;line-height:inherit}
   .nav-menu > div :is(a,.campaign-picker-trigger):hover,
   .nav-menu > div :is(a,.campaign-picker-trigger):focus-visible{background:var(--bg-soft)}
   .campaign-picker{
@@ -2941,7 +2940,6 @@ def terms():
     body = """
     <header class="hero page-intro">
       <h1 class="page-title">Get My Number Website <span>Terms and Conditions</span></h1>
-      <p class="muted legal-date">Last updated: 23 December 2026</p>
     </header>
 
     <hr class="legal-divider">
@@ -3080,7 +3078,6 @@ def privacy():
     body = """
     <header class="hero page-intro">
       <h1 class="page-title">Privacy <span>Policy</span></h1>
-      <p class="muted legal-date">Last updated: 1 February 2026</p>
     </header>
 
     <hr class="legal-divider">
