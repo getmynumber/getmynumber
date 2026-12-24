@@ -465,7 +465,7 @@ LAYOUT = """
     text-decoration:none;
     transition:color var(--transition-fast), opacity var(--transition-fast);
   }
-  a:hover{color:var(--brand-2);}
+  a:hover{color:var(--brand);}
   a:focus:not(:focus-visible){outline:none}
   a:focus-visible{outline:2px solid #087a73;outline-offset:3px}
   :is(#live-campaigns,#how-it-works,#contact-us):focus{outline:none}
@@ -671,40 +671,34 @@ LAYOUT = """
   .homepage-copy,
   .hero .homepage-copy{font-size:1rem}
 
-  .home-intro.home-intro-featured{
+  .hero.page-intro{
+    align-items:center;
+    text-align:center;
     gap:14px;
     padding:clamp(28px,5vw,66px) clamp(10px,3vw,35px) clamp(16.5px,2.7vw,31.5px);
     margin-bottom:13.5px;
   }
-  .home-intro-featured h1.section-title{
-    font-size:clamp(1.9rem,5.6vw,4rem);line-height:1.08;letter-spacing:-.055em;
-    margin:0;text-wrap:balance
-  }
-  .home-intro-featured h1 span{color:var(--brand)}
-  .home-intro-featured .homepage-copy{max-width:56ch;line-height:1.65;text-wrap:balance}
-  @media(max-width:600px){
-    .home-intro-featured h1.section-title{font-size:min(2.1rem,calc(8vw - 6px));white-space:nowrap}
-  }
+  .page-intro .homepage-copy{max-width:56ch;line-height:1.65;text-wrap:balance}
   @media(max-width:480px){
-    .home-intro.home-intro-featured{gap:11px;padding-top:25px;padding-bottom:13.5px;margin-bottom:9.75px}
+    .hero.page-intro{gap:11px;padding-top:25px;padding-bottom:13.5px;margin-bottom:9.75px}
   }
 
   .payment-note{
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    gap:10px;
     max-width:780px;
     margin:18px auto 0;
     color:var(--text);
     font-size:.875rem;
     line-height:1.5;
+    text-align:center;
+    text-wrap:balance;
   }
   .payment-note-lock{
     position:relative;
-    flex:0 0 16px;
+    display:inline-block;
+    width:16px;
     height:13px;
-    margin-top:5px;
+    margin-inline-end:6px;
+    vertical-align:-2px;
     border:2px solid #00796f;
     border-radius:3px;
   }
@@ -719,10 +713,6 @@ LAYOUT = """
     border:2px solid #00796f;
     border-bottom:0;
     border-radius:6px 6px 0 0;
-  }
-  @media(max-width:640px){
-    .payment-note{align-items:flex-start}
-    .payment-note-lock{margin-top:7px}
   }
 
   .campaign-gallery-page{container-type:inline-size}
@@ -977,7 +967,7 @@ LAYOUT = """
   .nav-links{gap:4px}
   .nav-actions{justify-content:flex-end}
 
-  .nav-links a,.nav-partner,.nav-links .campaign-picker-trigger{
+  .nav-links a,.nav .nav-partner,.nav-links .campaign-picker-trigger{
     color:var(--muted);
     padding:10px 16px;
     border-radius:999px;
@@ -1025,6 +1015,22 @@ LAYOUT = """
     margin:0;
     font-size:26px;
     letter-spacing:0.01em;
+  }
+
+  h1.page-title{
+    margin:0;
+    font-family:inherit;
+    font-size:clamp(1.9rem,5.6vw,4rem);
+    font-weight:700;
+    line-height:1.08;
+    letter-spacing:-.055em;
+    text-align:center;
+    text-wrap:balance;
+  }
+  .page-title span{color:var(--brand)}
+  @media(max-width:600px){
+    h1.page-title{font-size:min(2.1rem,calc(8vw - 6px))}
+    .home-intro-featured .page-title{white-space:nowrap}
   }
 
   .hero p{
@@ -1686,20 +1692,11 @@ LAYOUT = """
      Legal pages (Terms/Privacy)
      ========================= */
   .card.page-legal{
-    padding:clamp(20px, 5vw, 42px);
+    padding:24px clamp(20px, 5vw, 42px) clamp(20px, 5vw, 42px);
     text-align:left;
     line-height:1.65;
   }
 
-  .page-legal .legal-heading{
-    margin:0;
-    color:var(--text);
-    font-size:clamp(1.65rem, 4vw, 2.3rem);
-    letter-spacing:-.025em;
-    line-height:1.2;
-  }
-
-  .page-legal .legal-date{margin:8px 0 0;font-size:.875rem}
 
   .page-legal .legal-content{
     display:grid;
@@ -1736,6 +1733,7 @@ LAYOUT = """
     margin:20px 0;
   }
 
+  .page-legal .page-intro + .legal-divider{margin-top:0}
   .page-legal .legal-content .legal-divider{margin:8px 0 0}
 
   /* Legal breadcrumb row */
@@ -1782,7 +1780,11 @@ LAYOUT = """
     .nav-menu-icon{transition:none}
   }
   .nav-menu summary::-webkit-details-marker{display:none}
-  .nav-menu > div{position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;box-shadow:var(--shadow)}
+  .nav-menu > div{
+    position:absolute;z-index:50;top:calc(100% + 4px);right:0;min-width:165px;
+    max-height:calc(100dvh - 72px);overflow-y:auto;background:#fff;border:1px solid var(--border);
+    border-radius:12px;padding:6px;box-shadow:var(--shadow);
+  }
   .campaign-picker-trigger{background:none;font:inherit;cursor:pointer}
   .campaign-picker-trigger:focus-visible,.campaign-picker-close:focus-visible{
     outline:2px solid #087a73;outline-offset:3px
@@ -1791,6 +1793,13 @@ LAYOUT = """
     display:block;padding:9px 10px;color:var(--text);border-radius:8px
   }
   .nav-menu .campaign-picker-trigger{width:100%;border:0;text-align:left}
+  .nav .nav-partner.pill,
+  .nav-menu > div .nav-menu-partner{
+    color:var(--text);
+    border-color:var(--border);
+    border-radius:999px;
+  }
+  .nav-menu > div .nav-menu-partner{display:inline-flex;margin:4px 0 2px;font-size:inherit;line-height:inherit}
   .nav-menu > div :is(a,.campaign-picker-trigger):hover,
   .nav-menu > div :is(a,.campaign-picker-trigger):focus-visible{background:var(--bg-soft)}
   .campaign-picker{
@@ -1818,7 +1827,8 @@ LAYOUT = """
   .campaign-picker-mark{display:grid;place-items:center;color:#087a73}
   .campaign-picker-status:not(:empty){margin:4px 0 10px}
   a[href^="mailto:"]{overflow-wrap:anywhere}
-  .footer .footer-email,.footer .footer-copyright{color:inherit;font:inherit}
+  .footer .footer-copyright{color:inherit;font:inherit}
+  .footer .footer-email{color:var(--brand);font:inherit}
   @media(max-width:880px){
     .nav{min-height:48px}
     .nav .nav-links,.nav .nav-partner{display:none}
@@ -1834,7 +1844,7 @@ LAYOUT = """
   .wordmark span{color:var(--brand)}
   .archive-heading{text-align:center;margin-bottom:12px}
   .hero.archive-heading{align-items:center}
-  .faq-list{display:grid;gap:28px;max-width:800px;margin:20px auto 0}
+  .faq-list{display:grid;gap:28px;max-width:800px;margin:0 auto}
   .faq-section{display:grid;gap:10px}
   .faq-section h2{margin:0 0 2px}
   .faq-item{border:1px solid var(--border);border-radius:12px;background:var(--card)}
@@ -1852,7 +1862,7 @@ LAYOUT = """
   .faq-item[open] .faq-chevron{transform:rotate(225deg);margin-bottom:0}
   .faq-answer{padding:14px 16px 16px;line-height:1.6}
   .faq-answer p + p{margin-top:10px}
-  .faq-answer a{color:#087a73;text-decoration:underline;text-underline-offset:3px}
+  .faq-answer a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
   .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:1rem;text-decoration:none}
   #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
@@ -1896,7 +1906,7 @@ LAYOUT = """
     line-height:1.2;
   }
   .archive-contact{border-top:1px solid var(--border);margin-top:24px;padding-top:20px}
-  .archive-heading a:not(.btn){color:#087a73;font-weight:650}
+  .archive-heading a:not(.btn){color:var(--brand);font-weight:650;text-decoration:underline;text-underline-offset:3px}
   .admin-edit-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
   .admin-edit-header p{margin-top:4px}
   .admin-edit-form{display:grid;gap:16px}
@@ -2097,14 +2107,16 @@ LAYOUT = """
           {% endmacro %}
           <div class="nav-links">{{ main_nav_links() }}</div>
           <div class="nav-actions">
-            <a class="nav-partner" href="{{ url_for('partner_login') }}">Partner Log In</a>
+            <a class="nav-partner pill" href="{{ url_for('partner_login') }}">Partner Log In</a>
             <details class="nav-menu">
               <summary aria-label="Menu">
                 <span class="nav-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
               </summary>
               <div>
                 {{ main_nav_links() }}
-                <a href="{{ url_for('partner_login') }}">Partner Log In</a>
+                <a href="{{ url_for('terms') }}">Terms and Conditions</a>
+                <a href="{{ url_for('privacy') }}">Privacy</a>
+                <a class="nav-menu-partner pill" href="{{ url_for('partner_login') }}">Partner Log In</a>
               </div>
             </details>
           </div>
@@ -2681,7 +2693,7 @@ HOW_IT_WORKS = """
     </div>
     <p class="homepage-copy payment-note">
       <span class="payment-note-lock" aria-hidden="true"></span>
-      <span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span>
+      Stripe securely processes all Card Payments. GetMyNumber does not store card details
     </p>
 """
 
@@ -2825,8 +2837,8 @@ def home():
     tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past and c.slug != "checkout-qa"))
 
     body = CAMPAIGN_TILE + """
-    <div class="hero home-section-intro home-intro home-intro-featured">
-      <h1 class="section-title">Choose a Charity <span>to Support</span></h1>
+    <div class="hero page-intro home-section-intro home-intro home-intro-featured">
+      <h1 class="page-title">Choose a Charity <span>to Support</span></h1>
       <p class="muted section-subtitle homepage-copy">
         Your contributions matter. Selecting a charity campaign below ensures your donation supports a cause you believe in
       </p>
@@ -2881,8 +2893,8 @@ def past_campaigns():
         Charity.home_rank.asc(), Charity.name.asc()
     ).all()
     body = CAMPAIGN_TILE + """
-      <header class="hero archive-heading">
-        <h1 class="section-title">GetMyNumber Past Campaigns</h1>
+      <header class="hero page-intro archive-heading">
+        <h1 class="page-title">GetMyNumber <span>Past Campaigns</span></h1>
         <p class="muted section-subtitle homepage-copy">
           GetMyNumber is proud to have supported these charities. If you’re thinking of running a campaign,
           <a href="#contact-us">Contact Us</a> and the GetMyNumber team will be happy to help.
@@ -2905,9 +2917,8 @@ def past_campaigns():
 @app.route("/terms")
 def terms():
     body = """
-    <header>
-      <h1 class="legal-heading">Get My Number Website Terms and Conditions</h1>
-      <p class="muted legal-date">Last updated: 23 December 2026</p>
+    <header class="hero page-intro">
+      <h1 class="page-title">Get My Number Website <span>Terms and Conditions</span></h1>
     </header>
 
     <hr class="legal-divider">
@@ -3044,9 +3055,8 @@ def terms():
 @app.route("/privacy")
 def privacy():
     body = """
-    <header>
-      <h1 class="legal-heading">Privacy Policy</h1>
-      <p class="muted legal-date">Last updated: 1 February 2026</p>
+    <header class="hero page-intro">
+      <h1 class="page-title">Privacy <span>Policy</span></h1>
     </header>
 
     <hr class="legal-divider">
@@ -8983,8 +8993,10 @@ def contact_form_page(body, title, **context):
 
     return render(body + """
     <section id="contact-us"{% if archive %} class="archive-contact"{% endif %}>
-    {% if archive %}<h2 class="contact-title">Contact Us</h2>{% else %}<h1 class="contact-title">Contact Us</h1>{% endif %}
-    <p>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+    <header{% if not archive %} class="hero page-intro"{% endif %}>
+      {% if archive %}<h2 class="contact-title">Contact Us</h2>{% else %}<h1 class="page-title">Contact <span>Us</span></h1>{% endif %}
+      <p{% if not archive %} class="homepage-copy"{% endif %}>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+    </header>
     {% if error %}<p class="badge warn" role="alert">{{ error }}</p>{% endif %}
     <form action="{{ url_for(request.endpoint, _anchor='contact-us') }}" method="post" class="stack">
       <input type="hidden" name="token" value="{{ token }}">
@@ -9058,9 +9070,9 @@ def faqs():
       </details>
     {% endmacro %}
 
-    <div class="hero archive-heading">
-      <h1>Frequently Asked Questions</h1>
-    </div>
+    <header class="hero page-intro">
+      <h1 class="page-title">Frequently Asked <span>Questions</span></h1>
+    </header>
     <div class="faq-list">
       <section class="faq-section" aria-labelledby="faq-getting-started">
         <h2 id="faq-getting-started">Getting started</h2>
