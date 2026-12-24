@@ -485,7 +485,7 @@ LAYOUT = """
     text-decoration:none;
     transition:color var(--transition-fast), opacity var(--transition-fast);
   }
-  a:hover{color:var(--brand-2);}
+  a:hover{color:var(--brand);}
   a:focus:not(:focus-visible){outline:none}
   a:focus-visible{outline:2px solid #087a73;outline-offset:3px}
   :is(#live-campaigns,#how-it-works,#contact-us):focus{outline:none}
@@ -696,35 +696,27 @@ LAYOUT = """
     padding:clamp(28px,5vw,66px) clamp(10px,3vw,35px) clamp(16.5px,2.7vw,31.5px);
     margin-bottom:13.5px;
   }
-  .home-intro-featured h1.section-title{
-    font-size:clamp(1.9rem,5.6vw,4rem);line-height:1.08;letter-spacing:-.055em;
-    margin:0;text-wrap:balance
-  }
-  .home-intro-featured h1 span{color:var(--brand)}
   .home-intro-featured .homepage-copy{max-width:56ch;line-height:1.65;text-wrap:balance}
-  @media(max-width:600px){
-    .home-intro-featured h1.section-title{font-size:min(2.1rem,calc(8vw - 6px));white-space:nowrap}
-  }
   @media(max-width:480px){
     .home-intro.home-intro-featured{gap:11px;padding-top:25px;padding-bottom:13.5px;margin-bottom:9.75px}
   }
 
   .payment-note{
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    gap:10px;
     max-width:780px;
     margin:18px auto 0;
     color:var(--text);
     font-size:.875rem;
     line-height:1.5;
+    text-align:center;
+    text-wrap:balance;
   }
   .payment-note-lock{
     position:relative;
-    flex:0 0 16px;
+    display:inline-block;
+    width:16px;
     height:13px;
-    margin-top:5px;
+    margin-inline-end:6px;
+    vertical-align:-2px;
     border:2px solid #00796f;
     border-radius:3px;
   }
@@ -739,10 +731,6 @@ LAYOUT = """
     border:2px solid #00796f;
     border-bottom:0;
     border-radius:6px 6px 0 0;
-  }
-  @media(max-width:640px){
-    .payment-note{align-items:flex-start}
-    .payment-note-lock{margin-top:7px}
   }
 
   .campaign-gallery-page{container-type:inline-size}
@@ -1045,6 +1033,22 @@ LAYOUT = """
     margin:0;
     font-size:26px;
     letter-spacing:0.01em;
+  }
+
+  h1.page-title{
+    margin:0;
+    font-family:inherit;
+    font-size:clamp(1.9rem,5.6vw,4rem);
+    font-weight:700;
+    line-height:1.08;
+    letter-spacing:-.055em;
+    text-align:center;
+    text-wrap:balance;
+  }
+  .page-title span{color:var(--brand)}
+  @media(max-width:600px){
+    h1.page-title{font-size:min(2.1rem,calc(8vw - 6px))}
+    .home-intro-featured .page-title{white-space:nowrap}
   }
 
   .hero p{
@@ -1711,14 +1715,6 @@ LAYOUT = """
     line-height:1.65;
   }
 
-  .page-legal .legal-heading{
-    margin:0;
-    color:var(--text);
-    font-size:clamp(1.65rem, 4vw, 2.3rem);
-    letter-spacing:-.025em;
-    line-height:1.2;
-  }
-
   .page-legal .legal-date{margin:8px 0 0;font-size:.875rem}
 
   .page-legal .legal-content{
@@ -1838,7 +1834,8 @@ LAYOUT = """
   .campaign-picker-mark{display:grid;place-items:center;color:#087a73}
   .campaign-picker-status:not(:empty){margin:4px 0 10px}
   a[href^="mailto:"]{overflow-wrap:anywhere}
-  .footer .footer-email,.footer .footer-copyright{color:inherit;font:inherit}
+  .footer .footer-copyright{color:inherit;font:inherit}
+  .footer .footer-email{color:var(--brand);font:inherit}
   @media(max-width:880px){
     .nav{min-height:48px}
     .nav .nav-links,.nav .nav-partner{display:none}
@@ -1872,7 +1869,7 @@ LAYOUT = """
   .faq-item[open] .faq-chevron{transform:rotate(225deg);margin-bottom:0}
   .faq-answer{padding:14px 16px 16px;line-height:1.6}
   .faq-answer p + p{margin-top:10px}
-  .faq-answer a{color:#087a73;text-decoration:underline;text-underline-offset:3px}
+  .faq-answer a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
   .home-section-intro .archive-action{margin-top:2px;padding:7px 12px;font-size:1rem;text-decoration:none}
   #past-tiles{margin-top:18px}
   .tiles-grid > .muted{grid-column:1 / -1}
@@ -1916,7 +1913,7 @@ LAYOUT = """
     line-height:1.2;
   }
   .archive-contact{border-top:1px solid var(--border);margin-top:24px;padding-top:20px}
-  .archive-heading a:not(.btn){color:#087a73;font-weight:650}
+  .archive-heading a:not(.btn){color:var(--brand);font-weight:650;text-decoration:underline;text-underline-offset:3px}
   .admin-edit-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
   .admin-edit-header p{margin-top:4px}
   .admin-edit-form{display:grid;gap:16px}
@@ -1942,7 +1939,8 @@ LAYOUT = """
   .contact-trap{position:absolute;left:-10000px}
   .contact-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:start}
   .contact-details{display:grid;gap:10px;min-width:0}
-  .contact-title{margin-bottom:12px}
+  .contact-title,
+  h1.contact-title{margin-bottom:12px}
   .campaign-identity{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 16px;text-align:center}
   .campaign-identity-main{margin:6px 0 0}
   .campaign-identity img{width:52px;height:52px;flex:0 0 52px;border-radius:14px;border:1px solid var(--border);object-fit:cover}
@@ -2702,7 +2700,7 @@ HOW_IT_WORKS = """
     </div>
     <p class="homepage-copy payment-note">
       <span class="payment-note-lock" aria-hidden="true"></span>
-      <span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span>
+      Stripe securely processes all Card Payments. GetMyNumber does not store card details
     </p>
 """
 
@@ -2847,7 +2845,7 @@ def home():
 
     body = CAMPAIGN_TILE + """
     <div class="hero home-section-intro home-intro home-intro-featured">
-      <h1 class="section-title">Choose a Charity <span>to Support</span></h1>
+      <h1 class="page-title">Choose a Charity <span>to Support</span></h1>
       <p class="muted section-subtitle homepage-copy">
         Your contributions matter. Selecting a charity campaign below ensures your donation supports a cause you believe in
       </p>
@@ -2903,7 +2901,7 @@ def past_campaigns():
     ).all()
     body = CAMPAIGN_TILE + """
       <header class="hero archive-heading">
-        <h1 class="section-title">GetMyNumber Past Campaigns</h1>
+        <h1 class="page-title">GetMyNumber <span>Past Campaigns</span></h1>
         <p class="muted section-subtitle homepage-copy">
           GetMyNumber is proud to have supported these charities. If you’re thinking of running a campaign,
           <a href="#contact-us">Contact Us</a> and the GetMyNumber team will be happy to help.
@@ -2927,7 +2925,7 @@ def past_campaigns():
 def terms():
     body = """
     <header>
-      <h1 class="legal-heading">Get My Number Website Terms and Conditions</h1>
+      <h1 class="page-title">Get My Number Website <span>Terms and Conditions</span></h1>
       <p class="muted legal-date">Last updated: 23 December 2026</p>
     </header>
 
@@ -3066,7 +3064,7 @@ def terms():
 def privacy():
     body = """
     <header>
-      <h1 class="legal-heading">Privacy Policy</h1>
+      <h1 class="page-title">Privacy <span>Policy</span></h1>
       <p class="muted legal-date">Last updated: 1 February 2026</p>
     </header>
 
@@ -9503,7 +9501,7 @@ def contact_form_page(body, title, **context):
 
     return render(body + """
     <section id="contact-us"{% if archive %} class="archive-contact"{% endif %}>
-    {% if archive %}<h2 class="contact-title">Contact Us</h2>{% else %}<h1 class="contact-title">Contact Us</h1>{% endif %}
+    {% if archive %}<h2 class="contact-title">Contact Us</h2>{% else %}<h1 class="page-title contact-title">Contact <span>Us</span></h1>{% endif %}
     <p>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
     {% if error %}<p class="badge warn" role="alert">{{ error }}</p>{% endif %}
     <form action="{{ url_for(request.endpoint, _anchor='contact-us') }}" method="post" class="stack">
@@ -9579,7 +9577,7 @@ def faqs():
     {% endmacro %}
 
     <div class="hero archive-heading">
-      <h1>Frequently Asked Questions</h1>
+      <h1 class="page-title">Frequently Asked <span>Questions</span></h1>
     </div>
     <div class="faq-list">
       <section class="faq-section" aria-labelledby="faq-getting-started">
