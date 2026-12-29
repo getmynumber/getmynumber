@@ -2695,6 +2695,35 @@ body.live-dashboard-page,#main.live-dashboard-card,#main .live-board:fullscreen{
 #main.live-dashboard-card{width:100%;max-width:none;box-shadow:none;border:0}
 @media(max-width:720px){body[data-entrant-theme] #main .flow .campaign-poster.has-poster{max-width:390px;margin-inline:auto}}
 
+
+:root{--site-bar-color:#d7e9e8;--live-section-color:#f4f6f2}
+body .site-preview-header,body .footer{background:var(--site-bar-color)}
+body .site-preview-header{border-bottom-color:var(--site-bar-color)}
+body #main .left-ticket-overlay{position:absolute;left:0;z-index:0;pointer-events:none}
+body[data-entrant-theme=home] #main .ed-hero{overflow:visible}
+body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:1}
+body[data-screen=admin_charities]:has(#main>.manage-layout),body[data-screen=admin_charities] #main:has(>.manage-layout){background:var(--live-section-color)}
+body[data-screen=admin_charities] #main .manage-panel{background:#fff}
+body:is([data-screen=admin_charities],[data-screen=partner_login]) .wrap>#main>.page-intro{margin-top:0;border-top:0}
+body[data-entrant-theme] #main .journey-heading h1{max-width:none}
+body[data-entrant-theme] #main .journey-heading .journey-logo{align-self:center;justify-self:start}
+body #main .archive-tile .tile-body .campaign-tile-title{display:flex;align-items:center;gap:8px;min-width:0}
+body #main .campaign-tile-title>span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+body #main .campaign-tile-logo{position:static;flex:0 0 auto;width:clamp(23px,4vw,30px);height:clamp(23px,4vw,30px);object-fit:contain}
+body:is([data-screen=admin_charity_entries],[data-screen=partner_entries]) #main .ops>aside{background:var(--live-section-color)}
+#main .entries-topline{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 12px}
+#main .entries-top-actions{justify-content:flex-end;gap:5px}
+#main .entries-table-panel .entry-search{margin:0}
+#main .entries-table-panel .entry-search-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+#main .entries-table-panel .entry-search-fields label{min-width:0}
+#main .entries-table-panel .entry-search-fields input{min-width:0;width:100%}
+#main .entries-table-panel :is(.entries-topline,.entry-toolbar,.entry-bulk-actions,.entry-import-disclosure) .btn{border-radius:6px}
+#main .entries-table-panel .entry-records-table tr[hidden]{display:none}
+@media(max-width:350px){
+  #main .entries-topline{grid-template-columns:minmax(0,1fr)}
+  #main .entries-top-actions{justify-content:flex-start}
+}
+
 </style>{% endraw %}
 </head>
    {% set design_page = {"home":"home","live_campaigns":"live","past_campaigns":"past","how_it_works":"how","faqs":"faqs","contact":"contact","terms":"terms","privacy":"privacy","charity_page":"entry","skill_gate":"question","authorise_hold":"checkout","embedded_payment":"checkout","hold_success":"reveal","ticket_order_finish":"reveal","success":"confirm","automatic_confirmation":"confirm","no_donation_done":"confirm","continue_without_donating":"confirm","confirm_payment":"confirm","donation_success":"confirm"}.get(request.endpoint) %}
@@ -2827,7 +2856,7 @@ body.live-dashboard-page,#main.live-dashboard-card,#main .live-board:fullscreen{
        document.addEventListener('cut', function (e) { e.preventDefault(); });
      })();
    </script>
-{% if design_page %}{% raw %}<script>
+{% if design_page %}{% if design_page != "home" %}{% raw %}<script>
 const homepageTicketRatios = new Map();
 function homepageTicketFrame(width){
   const frames=[[320,2737.66,323.72],[360,2726.67,323.72],[390,2771.09,332.11],[430,2800.56,349.03],[600,3003.31,406.33],[720,3040.70,424.53],[900,2869.09,463.27],[1280,3192.09,598.45],[1440,3314.84,655.42],[1920,3336.34,672.41]];
@@ -2838,7 +2867,8 @@ function homepageTicketFrame(width){
 }
 function drawArtwork(canvas,id){
  const theme={"id":"04_Coral_and_Ink","label":"Coral & Ink","note":"Bright coral in the burst, deep blue below","confetti":["#de624a","#de624a","#033744","#632631","#f2e5dd"],"panel":"#dcecef","tiles":["#f2e5dd","#ecd0c4","#dcecef"],"trim":"#a3442c","ticket":"#033744","wheel":["#033744","#397080","#de624a"],"style":"burst"};
- const ctx=canvas.getContext('2d'), rect=canvas.getBoundingClientRect();
+ let ctx=canvas.getContext('2d');
+ const rect=canvas.getBoundingClientRect();
  if(!ctx||!rect.width||!rect.height)return;
  const W=rect.width,H=rect.height, dpr=Math.min(devicePixelRatio||1,2);
  canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -2898,7 +2928,7 @@ function drawArtwork(canvas,id){
  function drawTicketTrail(){
    const origin = Math.max(170,Math.min(340,W*.23));
    const span = Math.max(690,Math.min(1500,W*.97));
-   const slots = [ .32, .49, .13, .45, .76, .69 ];
+   const slots = [ .32, .515, .13, .45, .76, .69 ];
    const spectrumBottom = homepageTicketFrame(W).hero + W*.102;
    config.tickets.forEach(([x,depth,size],i)=>{
      if(x>.8){
@@ -2906,7 +2936,30 @@ function drawArtwork(canvas,id){
        const start = Math.max(origin + slots[0]*span,spectrumBottom + W*.075);
        paintTicket(i,x,depthFromFirst,size,start,start+span);
      }else{
-       paintTicket(i,x,slots[i],size,origin,origin+span);
+       if (i!==2 || !hero) {
+         paintTicket(i,x,slots[i],size,origin,origin+span);
+         return;
+       }
+       // Place this one stub above the hero veil, below the heading.
+       const section=canvas.parentNode.querySelector(".ed-hero");
+       let overlay=section.querySelector(".left-ticket-overlay");
+       if(!overlay){
+         overlay=document.createElement("canvas");
+         overlay.className="left-ticket-overlay";
+         overlay.setAttribute("aria-hidden","true");
+         section.prepend(overlay);
+       }
+       const width=Math.ceil(W*.2), height=Math.ceil(W*size+40);
+       const top=Math.round(origin+slots[i]*span-height/2);
+       Object.assign(overlay.style,{top:top+"px",width:width+"px",height:height+"px"});
+       overlay.width=Math.ceil(width*dpr);overlay.height=Math.ceil(height*dpr);
+       const base=ctx;
+       ctx=overlay.getContext("2d");
+       if(ctx){
+         ctx.setTransform(dpr,0,0,dpr,0,-top*dpr);
+         paintTicket(i,x,slots[i],size,origin,origin+span);
+       }
+       ctx=base;
      }
    });
    canvas.dataset.ticketCount=String(config.tickets.length);
@@ -3011,7 +3064,7 @@ function drawArtwork(canvas,id){
   drawTicketTrail();
 
 }
-const getMyNumberHome = document.querySelector("#main") || document.querySelector(".wrap > .card");
+const getMyNumberHome = document.querySelector("#main");
 if(!getMyNumberHome.querySelector(".ed-hero"))getMyNumberHome.classList.add("public-ticket-layer");
 const getMyNumberScene = document.createElement("canvas");
 getMyNumberScene.className = getMyNumberHome.querySelector(".ed-hero") ? "scene" : "scene ticket-scene";
@@ -3019,8 +3072,9 @@ getMyNumberScene.setAttribute("aria-hidden", "true");
 getMyNumberHome.prepend(getMyNumberScene);
 const repaintHome = () => drawArtwork(getMyNumberScene, 4);
 repaintHome();
-new ResizeObserver(repaintHome).observe(getMyNumberHome);
-</script>
+let scheduled;
+new ResizeObserver(()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(repaintHome);}).observe(getMyNumberHome);
+</script>{% endraw %}{% endif %}{% raw %}
 <script>
 (() => {
   const grids = [...document.querySelectorAll("#main .archive-grid, #main .campaign-grid")];
@@ -3698,7 +3752,7 @@ def home():
 {% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
 {% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
-<h3>{{ t.name }}</h3>
+<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ url_for('campaign_receipt_logo', slug=t.slug) }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
@@ -3708,6 +3762,225 @@ def home():
 <section class="ed-hero"><div class="shell ed-head"><h1>Choose a charity <span>to support</span></h1>
 <div class="cluster home-intro-actions editorial-actions"><a class="btn" href="{{ url_for('live_campaigns') }}">Live Campaigns</a><a class="btn alt" href="{{ url_for('how_it_works') }}">How It Works</a></div>
 <div class="ed-summary"><p class="lede"><span>Your contributions matter. Select a charity</span> <span>campaign and support a cause you believe in.</span></p></div></div></section>
+<script data-home-artwork>
+const homepageTicketRatios = new Map();
+function homepageTicketFrame(width){
+  const frames=[[320,2737.66,323.72],[360,2726.67,323.72],[390,2771.09,332.11],[430,2800.56,349.03],[600,3003.31,406.33],[720,3040.70,424.53],[900,2869.09,463.27],[1280,3192.09,598.45],[1440,3314.84,655.42],[1920,3336.34,672.41]];
+  const hi=frames.findIndex(f=>f[0]>=width);
+  if(hi<=0){const [,height,hero]=hi<0?frames.at(-1):frames[0];return {height,hero};}
+  const a=frames[hi-1],b=frames[hi],t=(width-a[0])/(b[0]-a[0]);
+  return {height:a[1]+(b[1]-a[1])*t,hero:a[2]+(b[2]-a[2])*t};
+}
+function drawArtwork(canvas,id){
+ const theme={"id":"04_Coral_and_Ink","label":"Coral & Ink","note":"Bright coral in the burst, deep blue below","confetti":["#de624a","#de624a","#033744","#632631","#f2e5dd"],"panel":"#dcecef","tiles":["#f2e5dd","#ecd0c4","#dcecef"],"trim":"#a3442c","ticket":"#033744","wheel":["#033744","#397080","#de624a"],"style":"burst"};
+ let ctx=canvas.getContext('2d');
+ const rect=canvas.getBoundingClientRect();
+ if(!ctx||!rect.width||!rect.height)return;
+ const W=rect.width,H=rect.height, dpr=Math.min(devicePixelRatio||1,2);
+ canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ const hero=(canvas.parentNode.querySelector('.ed-hero')?.getBoundingClientRect().height||0);
+ const teal='#007a6b',deep='#06493e',night='#112f3b',lime='#b9dc68',orange='#f7a94b',plum='#6457a0',peach='#f1a480',mint='#9bddd0',cream='#fcf3db',sky='#71bac9';
+ let seed=42+id*814;
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const y=(v)=>hero*v;
+ const X=(v)=>W*v;
+ function local(x,yp,rotation,draw){ctx.save();ctx.translate(X(x),yp);ctx.rotate(rotation);draw();ctx.restore();}
+ function stage(a,b){
+  const g=ctx.createLinearGradient(0,0,W,hero);g.addColorStop(0,a);g.addColorStop(1,b);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,hero+1);
+ }
+ function blob(x,yp,rx,ry,a,b='#ffffff00',alpha=1){
+  ctx.save();ctx.translate(X(x),yp);ctx.scale(rx*W,ry*W);
+  const g=ctx.createRadialGradient(0,0,.12,0,0,1);
+  g.addColorStop(0,a);g.addColorStop(1,b);
+  ctx.globalAlpha=alpha;ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ function numeral(word,x,yp,scale,colour,{alpha=1,outline=false,rotation=0,face='Georgia'}={}){
+  local(x,yp,rotation,()=>{
+   ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=(face==='Georgia'?'italic 500 ':'900 ')+Math.round(X(scale))+'px '+face;
+   if(outline){ctx.strokeStyle=colour;ctx.lineWidth=X(.0021);ctx.strokeText(word,0,0);}
+   else{ctx.fillStyle=colour;ctx.fillText(word,0,0);}
+  });
+ }
+ function ticket(x,yp,scale,rotate,c1,c2,number='',alpha=1,numberOffset=-.108,backing=null){
+  local(x,yp,rotate,()=>{
+   const w=W*scale,h=w*.48;ctx.globalAlpha=alpha;
+   const p=new Path2D();p.moveTo(-w*.5,-h*.5);p.lineTo(w*.5,-h*.5);p.lineTo(w*.5,-h*.10);p.quadraticCurveTo(w*.42,0,w*.5,h*.10);p.lineTo(w*.5,h*.5);p.lineTo(-w*.5,h*.5);p.lineTo(-w*.5,h*.10);p.quadraticCurveTo(-w*.42,0,-w*.5,-h*.1);p.closePath();
+   if(backing){ctx.globalAlpha=1;ctx.fillStyle=backing;ctx.fill(p);ctx.globalAlpha=alpha;}
+   ctx.shadowColor='#133d3c40';ctx.shadowBlur=18;ctx.shadowOffsetY=13;ctx.fillStyle=c1;ctx.fill(p);
+   ctx.shadowColor='transparent';ctx.strokeStyle=c2;ctx.lineWidth=2;ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(w*.27,-h*.47);ctx.lineTo(w*.27,h*.47);ctx.stroke();ctx.setLineDash([]);
+   ctx.strokeStyle=c2;ctx.lineWidth=1.3;ctx.strokeRect(-w*.44,-h*.37,w*.65,h*.74);
+   ctx.fillStyle=c2;ctx.font='italic 500 '+Math.round(w*.21)+'px Georgia';ctx.textBaseline='middle';ctx.textAlign='center';const bounds=ctx.measureText(number), inset=w*.026;
+   const minX=-w*.44+inset+bounds.actualBoundingBoxLeft;
+   const maxX=w*.21-inset-bounds.actualBoundingBoxRight;
+   ctx.fillText(number,Math.max(minX,Math.min(maxX,w*numberOffset)),0);
+  });
+ }
+ const config={"id":"03_Ticket_Trail","label":"Ticket Trail","note":"Numbered ticket stubs lead down the page","hero":"quiet","wheels":[[-0.07,0.31,0.24],[1.07,0.79,0.24]],"tickets":[[0.957,0.17,0.226],[0.992,0.31,0.233],[-0.012,0.61,0.242],[0.003,0.79,0.213],[-0.018,0.93,0.176],[0.963,0.417,0.202]],"clusters":[[0.94,0.24,12,0.18],[0.03,0.64,13,0.18],[0.95,0.9,11,0.18]]};
+ const primary=theme.wheel[0];
+  const formats=[
+    [-.22,theme.tiles[1],primary,'41',.54],
+    [.23,theme.ticket,'#faf3eb','27',.43],
+    [.21,theme.ticket,'#faf3eb','82',.33],
+    [-.23,theme.tiles[1],primary,'41',.69],
+    [.15,theme.tiles[0],primary,'27',.49],
+    [-.16,theme.tiles[0],primary,'64',.55],
+  ];
+ function paintTicket(index,x,depth,scale,heroHeight,pageHeight){
+   const [rotation,c1,c2,number,alpha]=formats[index];
+   const letteringOffset=x<.1?Math.min(.102,((.066*scale)-x)/scale):-.108;
+   ticket(x,heroHeight+(pageHeight-heroHeight)*depth,scale,rotation,c1,c2,number,alpha,letteringOffset,index===2?'#f4f6f2':null);
+ }
+ function drawTicketTrail(){
+   const origin = Math.max(170,Math.min(340,W*.23));
+   const span = Math.max(690,Math.min(1500,W*.97));
+   const slots = [ .32, .515, .13, .45, .76, .69 ];
+   const spectrumBottom = homepageTicketFrame(W).hero + W*.102;
+   config.tickets.forEach(([x,depth,size],i)=>{
+     if(x>.8){
+       const depthFromFirst = slots[i] - slots[0];
+       const start = Math.max(origin + slots[0]*span,spectrumBottom + W*.075);
+       paintTicket(i,x,depthFromFirst,size,start,start+span);
+     }else{
+       if (i!==2 || !hero) {
+         paintTicket(i,x,slots[i],size,origin,origin+span);
+         return;
+       }
+       // Place this one stub above the hero veil, below the heading.
+       const section=canvas.parentNode.querySelector(".ed-hero");
+       let overlay=section.querySelector(".left-ticket-overlay");
+       if(!overlay){
+         overlay=document.createElement("canvas");
+         overlay.className="left-ticket-overlay";
+         overlay.setAttribute("aria-hidden","true");
+         section.prepend(overlay);
+       }
+       const width=Math.ceil(W*.2), height=Math.ceil(W*size+40);
+       const top=Math.round(origin+slots[i]*span-height/2);
+       Object.assign(overlay.style,{top:top+"px",width:width+"px",height:height+"px"});
+       overlay.width=Math.ceil(width*dpr);overlay.height=Math.ceil(height*dpr);
+       const base=ctx;
+       ctx=overlay.getContext("2d");
+       if(ctx){
+         ctx.setTransform(dpr,0,0,dpr,0,-top*dpr);
+         paintTicket(i,x,slots[i],size,origin,origin+span);
+       }
+       ctx=base;
+     }
+   });
+   canvas.dataset.ticketCount=String(config.tickets.length);
+   document.documentElement.dataset.artworkVerified="true";
+ }
+ if(!hero){drawTicketTrail();return;}
+ homepageTicketRatios.set(Math.round(W),{hero,height:H});
+ function star(x,yp,s,col,alpha=1,rotation=0){
+  local(x,yp,rotation,()=>{
+   const r=W*s;ctx.globalAlpha=alpha;ctx.fillStyle=col;ctx.beginPath();
+   ctx.moveTo(0,-r);ctx.quadraticCurveTo(r*.12,-r*.12,r,0);ctx.quadraticCurveTo(r*.12,r*.12,0,r);ctx.quadraticCurveTo(-r*.12,r*.12,-r,0);ctx.quadraticCurveTo(-r*.12,-r*.12,0,-r);ctx.fill();
+  });
+ }
+ function ribbon(points,width,a,b,alpha=1){
+  const p=new Path2D();p.moveTo(X(points[0]),points[1]);
+  for(let i=2;i<points.length;i+=6)p.bezierCurveTo(X(points[i]),points[i+1],X(points[i+2]),points[i+3],X(points[i+4]),points[i+5]);
+  const g=ctx.createLinearGradient(0,points[1],W,points.at(-1));g.addColorStop(0,a);g.addColorStop(1,b);
+  ctx.save();ctx.globalAlpha=alpha;ctx.lineWidth=X(width);ctx.lineCap='round';ctx.strokeStyle=g;ctx.shadowColor='#193e4430';ctx.shadowOffsetY=11;ctx.shadowBlur=24;ctx.stroke(p);
+  ctx.shadowColor='transparent';ctx.lineWidth=1.5;ctx.strokeStyle='#ffffffbb';ctx.setLineDash([6,6]);ctx.stroke(p);ctx.restore();
+ }
+ function burst(cx,yp,n,r,start,end,colors,magnify=1,alpha=1){
+  for(let i=0;i<n;i++){
+   const ang=start+(end-start)*rand(), distance=r*(.19+rand()*.85);
+   const x=cx+Math.cos(ang)*distance, py=yp+X(Math.sin(ang)*distance*.75);
+   const size=(.002+rand()*.006)*magnify, col=colors[i%colors.length];
+   if(i%9===0){star(x,py,size*2,col,alpha,ang);continue;}
+   local(x,py,ang,()=>{ctx.fillStyle=col;ctx.globalAlpha=alpha;ctx.beginPath();ctx.roundRect(-X(size),-X(size*.4),X(size*2),X(size*.8),X(size*.3));ctx.fill();});
+  }
+ }
+ function orbit(cx,yp,rx,ry,tone,tilt){
+  local(cx,yp,tilt,()=>{ctx.strokeStyle=tone;ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(0,0,X(rx),X(ry),0,0,Math.PI*2);ctx.stroke();});
+ }
+ function tile(x,yp,s,col,shape,rotation=0){
+  local(x,yp,rotation,()=>{
+   const size=W*s;ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(-size/2,-size/2,size,size,Math.round(size*.10));ctx.fill();
+   ctx.fillStyle='#ffffffaa';ctx.strokeStyle='#ffffffb8';ctx.lineWidth=2;
+   if(shape===0){
+    ctx.beginPath();ctx.arc(-size*.12,-size*.10,size*.16,0,Math.PI*2);ctx.arc(size*.12,-size*.10,size*.16,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.moveTo(-size*.27,-size*.08);ctx.quadraticCurveTo(-size*.17,size*.14,0,size*.24);ctx.quadraticCurveTo(size*.17,size*.14,size*.27,-size*.08);ctx.fill();
+   }else if(shape===1){
+    ctx.beginPath();for(let r=1;r<4;r++)ctx.arc(0,size*.19,size*r*.1,Math.PI,0,false);ctx.stroke();
+   }else{
+    ctx.font='italic 500 '+Math.round(size*.50)+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('№',0,0);
+   }
+  });
+ }
+ function disc(cx,yp,r,colour,alpha,inner=.58,div=36){
+  local(cx,yp,-.08,()=>{
+   ctx.globalAlpha=alpha;
+   for(let i=0;i<div;i++){
+    const a=2*Math.PI*i/div,b=2*Math.PI*(i+1)/div-.021;
+    ctx.beginPath();ctx.arc(0,0,X(r),a,b);ctx.arc(0,0,X(r*inner),b,a,true);ctx.closePath();
+    ctx.fillStyle=Array.isArray(colour)?colour[i%colour.length]:colour;ctx.fill();
+   }
+  });
+ }
+ function rails(colors){
+  const lower=H-hero;
+  burst(.94,hero+lower*.19,22,.29,1.7,4.9,colors,.8,.39);
+  burst(.02,hero+lower*.55,18,.25,-1.3,1.1,colors,.75,.42);
+  burst(.97,hero+lower*.83,21,.24,1.55,4.8,colors,.8,.39);
+ }
+ const lower=Math.max(H-hero,W*2.04);
+
+
+
+ {
+ const colours=["#f4f6f2","#f4f6f2","#f4f6f2"];
+
+  const headings=['Live Campaigns','Coming Soon','Past Campaigns'];
+  const sections=[...canvas.parentNode.children].filter(node=>node.tagName==='SECTION');
+  const rect=canvas.getBoundingClientRect();
+  for(const [i,label] of headings.entries()){
+    const section=sections.find(n=>n.querySelector('.section-head h2')?.textContent.trim()===label);
+    if(!section)continue;
+    const top=section.getBoundingClientRect().top-rect.top;
+    const next=section.nextElementSibling;
+    if(!next)continue;
+    const bottom=next.getBoundingClientRect().top-rect.top;
+    if(bottom<=top)continue;
+    ctx.fillStyle=colours[i];
+    ctx.fillRect(0,top,W,bottom-top);
+  }
+
+ }
+ const hubX=W<=720?.908:0.875,outer=0.415,hubY=hero+X(0.102)-X(outer);
+ stage(...["#f4f6f2","#d9e8e7"]);
+ blob(hubX,hubY,.51,.41,'#dbe8e9dc','#dbe8e900',.92);
+
+ const [,secondary,third]=theme.wheel;
+ disc(hubX,hubY,outer,[primary,'#83aca6',secondary,'#b6cfca',third,'#bcdbd7',primary,'#b9d3cf'],.215,.76,40);
+ disc(hubX,hubY,.245*outer/.33,[primary,third,'#9fbeb9'],.185,.67,40);
+ orbit(hubX,hubY,outer,outer,'#f7fcfc9c',0);
+ orbit(hubX,hubY,.164*outer/.33,.164*outer/.33,'#f6fcfc80',0);
+ numeral('№',hubX,hubY,.123*outer/.33,primary,{rotation:-.10,alpha:.19});
+
+ ctx.restore();
+
+
+ seed=42+8*814;
+
+  drawTicketTrail();
+
+}
+const getMyNumberHome = document.querySelector("#main");
+if(!getMyNumberHome.querySelector(".ed-hero"))getMyNumberHome.classList.add("public-ticket-layer");
+const getMyNumberScene = document.createElement("canvas");
+getMyNumberScene.className = getMyNumberHome.querySelector(".ed-hero") ? "scene" : "scene ticket-scene";
+getMyNumberScene.setAttribute("aria-hidden", "true");
+getMyNumberHome.prepend(getMyNumberScene);
+const repaintHome = () => drawArtwork(getMyNumberScene, 4);
+repaintHome();
+let scheduled;
+new ResizeObserver(()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(repaintHome);}).observe(getMyNumberHome);
+</script>
 <section class="shell section" id="live-campaigns" tabindex="-1"><div class="section-head"><div><h2>Live Campaigns</h2><p class="muted live-section-intro">Choose a cause to take part in.</p></div></div>
 {% if available %}<div class="grid campaign-grid">{% for t in available %}{{ showcase(t) }}{% endfor %}</div>{% else %}<div class="live-strip"><div><strong>There are no live campaigns</strong></div><a class="btn alt" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a></div>{% endif %}</section>
 {% if upcoming %}<section class="shell section"><div class="section-head"><h2>Coming Soon</h2></div><div class="grid campaign-grid">{% for t in upcoming %}{{ showcase(t) }}{% endfor %}</div></section>{% endif %}
@@ -3745,7 +4018,7 @@ def live_campaigns():
 {% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
 {% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
-<h3>{{ t.name }}</h3>
+<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ url_for('campaign_receipt_logo', slug=t.slug) }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
@@ -3774,7 +4047,7 @@ def past_campaigns():
 {% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
 {% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
-<h3>{{ t.name }}</h3>
+<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ url_for('campaign_receipt_logo', slug=t.slug) }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
@@ -8585,12 +8858,27 @@ def admin_charity_entries(slug):
       <div>Tickets sold<strong>{{ inventory.sold }}</strong></div>
       <div>Tickets left<strong>{{ inventory.available|length }}</strong></div>
     </div>
-<div class="panel stack entries-table-panel"><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=earmark) }}">All</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a></div><div class="cluster">{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}<a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a>      {% if area == 'admin' or charity.partner_dashboard_enabled %}
+<div class="panel stack entries-table-panel"><div class="entries-topline"><details class="entry-search">
+  <summary class="btn small alt">Search Entries</summary>
+  <div class="entry-search-fields">
+    <label>Name<input type="search" data-entry-search="name" autocomplete="off"></label>
+    <label>Email<input type="search" data-entry-search="email" autocomplete="off"></label>
+    <label>Phone<input type="search" data-entry-search="phone" autocomplete="off" inputmode="tel"></label>
+    <label>Ticket number<input type="search" data-entry-search="number" autocomplete="off" inputmode="numeric"></label>
+  </div>
+  <p class="muted entry-search-result" role="status" hidden></p>
+</details><div class="cluster entries-top-actions"><a class="btn small alt"
+         href="{{ url_for('admin_charity_entries_csv',
+                          slug=charity.slug,
+                          filter=request.args.get('filter',''),
+                          earmark=earmark) }}">
+        Download Entries
+      </a><a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a></div></div><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=earmark) }}">All</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}</div><div class="cluster">      {% if area == 'admin' or charity.partner_dashboard_enabled %}
         <a class="btn small alt" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
       {% endif %}</div></div>
 
     <details class="entry-import-disclosure">
-      <summary class="pill">Import CSV</summary>
+      <summary class="btn small alt">Import CSV</summary>
     <form method="post" class="entry-import"
           action="{{ url_for('admin_charity_entries_import_csv', slug=charity.slug) }}"
           enctype="multipart/form-data"
@@ -8634,15 +8922,8 @@ def admin_charity_entries(slug):
 
     <form method="post" action="{{ url_for('admin_bulk_entries', slug=charity.slug, next=request.full_path) }}">
       <div class="cluster entry-bulk-actions">
-<a class="btn small alt"
-         href="{{ url_for('admin_charity_entries_csv',
-                          slug=charity.slug,
-                          filter=request.args.get('filter',''),
-                          earmark=earmark) }}">
-        Download Entries
-      </a>
-        <button class="pill" type="submit" name="action" value="mark_paid">Mark selected paid</button>
-        <button class="pill" type="submit" name="action" value="mark_unpaid">Unmark</button>
+        <button class="btn small alt" type="submit" name="action" value="mark_paid">Mark selected paid</button>
+        <button class="btn small alt" type="submit" name="action" value="mark_unpaid">Unmark</button>
         <button class="btn danger small" type="submit" name="action" value="delete"
                 onclick="return confirm('Delete selected entries?')">Delete</button>
       </div>
@@ -8652,7 +8933,7 @@ def admin_charity_entries(slug):
       <table class="records-table entry-records-table" role="table">
         <thead role="rowgroup">
           <tr role="row">
-            <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"></label></th>
+            <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" ></label></th>
             <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Phone</th>{% if earmark_values %}<th scope="col" role="columnheader">Earmark</th>{% endif %}
 	    <th scope="col" role="columnheader">Number</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Paid</th><th scope="col" role="columnheader">Actions</th>
           </tr>
@@ -8695,7 +8976,55 @@ def admin_charity_entries(slug):
         </tbody>
       </table>
       </div>
-    </form></div>
+    </form><script>
+(() => {
+  const panel = document.querySelector(".entries-table-panel");
+  const search = panel.querySelector(".entry-search");
+  const controls = [...search.querySelectorAll("[data-entry-search]")];
+  const rows = [...panel.querySelectorAll(".entry-records-table tbody tr")];
+  const master = panel.querySelector(".entry-records-table thead input[type=checkbox]");
+  const result = search.querySelector(".entry-search-result");
+  const text = value => value.trim().toLowerCase();
+  const digits = value => value.replace(/[^0-9]/g, "");
+  const phone = value => digits(value).replace(/^(?:0044|44)(?=[0-9]{10}$)/, "0");
+  const cells = {name:"Name", email:"Email", phone:"Phone", number:"Number"};
+  function update() {
+    const terms = controls.map(input => [input.dataset.entrySearch, text(input.value)]).filter(([,value]) => value);
+    let shown = 0;
+    for (const row of rows) {
+      const matches = terms.every(([key,value]) => {
+        const cell = row.querySelector('[data-label="' + cells[key] + '"]');
+        if (!cell) return false;
+        const content = cell.textContent;
+        if (key === "phone") return !!phone(value) && phone(content).includes(phone(value));
+        if (key === "number") return !!digits(value) && Number(digits(content)) === Number(digits(value));
+        return text(content).includes(value);
+      });
+      row.hidden = !matches;
+      if (matches) shown++;
+      else {
+        const checkbox = row.querySelector(".rowcb");
+        if (checkbox) checkbox.checked = false;
+      }
+    }
+    if (master) {
+      const visible = rows.filter(row => !row.hidden);
+      const selected = visible.filter(row => row.querySelector(".rowcb")?.checked).length;
+      master.checked = visible.length > 0 && selected === visible.length;
+      master.indeterminate = selected > 0 && selected < visible.length;
+    }
+    result.hidden = terms.length === 0;
+    result.textContent = shown === 1 ? "1 matching entry" : shown + " matching entries";
+  }
+  search.addEventListener("input", update);
+  master?.addEventListener("change", () => {
+    for (const row of rows) {
+      const checkbox = row.querySelector(".rowcb");
+      if (checkbox) checkbox.checked = !row.hidden && master.checked;
+    }
+  });
+})();
+</script></div>
     """
     return render(
         body,
@@ -9467,7 +9796,16 @@ def partner_entries(slug):
       <div>Tickets sold<strong>{{ inventory.sold }}</strong></div>
       <div>Tickets left<strong>{{ inventory.available|length }}</strong></div>
     </div>
-<div class="panel stack entries-table-panel"><details class="entry-search"><summary class="btn small alt">Search entries</summary><label>Ticket number, name or email<input type="search" id="entry-search" autocomplete="off"></label></details><script>document.getElementById("entry-search").addEventListener("input", function(){const term=this.value.trim().toLowerCase();document.querySelectorAll(".entry-records-table tbody tr").forEach(row=>{const values=[...row.querySelectorAll('[data-label="Name"],[data-label="Email"],[data-label="No."],[data-label="Number"]')];row.hidden=!!term&&!values.some(cell=>cell.textContent.toLowerCase().includes(term));});});</script><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a></div><div class="cluster">{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}<a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a>      {% if area == 'admin' or charity.partner_dashboard_enabled %}
+<div class="panel stack entries-table-panel"><div class="entries-topline"><details class="entry-search">
+  <summary class="btn small alt">Search Entries</summary>
+  <div class="entry-search-fields">
+    <label>Name<input type="search" data-entry-search="name" autocomplete="off"></label>
+    <label>Email<input type="search" data-entry-search="email" autocomplete="off"></label>
+    <label>Phone<input type="search" data-entry-search="phone" autocomplete="off" inputmode="tel"></label>
+    <label>Ticket number<input type="search" data-entry-search="number" autocomplete="off" inputmode="numeric"></label>
+  </div>
+  <p class="muted entry-search-result" role="status" hidden></p>
+</details><div class="cluster entries-top-actions"><a class="btn small alt" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=earmark) }}">Download Entries</a><a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a></div></div><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}</div><div class="cluster">      {% if area == 'admin' or charity.partner_dashboard_enabled %}
         <a class="btn small alt" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
       {% endif %}</div></div>
 
@@ -9494,9 +9832,8 @@ def partner_entries(slug):
 
     <form method="post" action="{{ url_for('partner_bulk_entries', slug=charity.slug, next=request.full_path) }}">
       <div class="cluster entry-bulk-actions">
-<a class="btn small alt" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=earmark) }}">Download Entries</a>
-        <button class="pill" type="submit" name="action" value="mark_paid">Mark selected paid</button>
-        <button class="pill" type="submit" name="action" value="mark_unpaid">Unmark</button>
+        <button class="btn small alt" type="submit" name="action" value="mark_paid">Mark selected paid</button>
+        <button class="btn small alt" type="submit" name="action" value="mark_unpaid">Unmark</button>
         <button class="btn danger small" type="submit" name="action" value="delete"
                 onclick="return confirm('Delete selected entries?')">Delete</button>
       </div>
@@ -9505,7 +9842,7 @@ def partner_entries(slug):
       <div class="entry-table-scroll" tabindex="0" role="region" aria-label="Campaign entries" aria-describedby="entry-table-hint">
       <table class="records-table entry-records-table" role="table">
         <thead role="rowgroup"><tr role="row">
-          <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" onclick="for(const cb of document.querySelectorAll('.rowcb')) cb.checked=this.checked"></label></th>
+          <th scope="col" role="columnheader" class="record-selection"><label><input type="checkbox" aria-label="Select all entries" ></label></th>
           <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Phone</th>{% if earmark_values %}<th scope="col" role="columnheader">Earmark</th>{% endif %}
           <th scope="col" role="columnheader">No.</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Paid</th><th scope="col" role="columnheader">Actions</th>
         </tr></thead>
@@ -9551,7 +9888,55 @@ def partner_entries(slug):
         </tbody>
       </table>
       </div>
-    </form></div>
+    </form><script>
+(() => {
+  const panel = document.querySelector(".entries-table-panel");
+  const search = panel.querySelector(".entry-search");
+  const controls = [...search.querySelectorAll("[data-entry-search]")];
+  const rows = [...panel.querySelectorAll(".entry-records-table tbody tr")];
+  const master = panel.querySelector(".entry-records-table thead input[type=checkbox]");
+  const result = search.querySelector(".entry-search-result");
+  const text = value => value.trim().toLowerCase();
+  const digits = value => value.replace(/[^0-9]/g, "");
+  const phone = value => digits(value).replace(/^(?:0044|44)(?=[0-9]{10}$)/, "0");
+  const cells = {name:"Name", email:"Email", phone:"Phone", number:"Number"};
+  function update() {
+    const terms = controls.map(input => [input.dataset.entrySearch, text(input.value)]).filter(([,value]) => value);
+    let shown = 0;
+    for (const row of rows) {
+      const matches = terms.every(([key,value]) => {
+        const cell = row.querySelector('[data-label="' + cells[key] + '"]');
+        if (!cell) return false;
+        const content = cell.textContent;
+        if (key === "phone") return !!phone(value) && phone(content).includes(phone(value));
+        if (key === "number") return !!digits(value) && Number(digits(content)) === Number(digits(value));
+        return text(content).includes(value);
+      });
+      row.hidden = !matches;
+      if (matches) shown++;
+      else {
+        const checkbox = row.querySelector(".rowcb");
+        if (checkbox) checkbox.checked = false;
+      }
+    }
+    if (master) {
+      const visible = rows.filter(row => !row.hidden);
+      const selected = visible.filter(row => row.querySelector(".rowcb")?.checked).length;
+      master.checked = visible.length > 0 && selected === visible.length;
+      master.indeterminate = selected > 0 && selected < visible.length;
+    }
+    result.hidden = terms.length === 0;
+    result.textContent = shown === 1 ? "1 matching entry" : shown + " matching entries";
+  }
+  search.addEventListener("input", update);
+  master?.addEventListener("change", () => {
+    for (const row of rows) {
+      const checkbox = row.querySelector(".rowcb");
+      if (checkbox) checkbox.checked = !row.hidden && master.checked;
+    }
+  });
+})();
+</script></div>
     """
     return render(
         body,
