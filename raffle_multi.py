@@ -2755,7 +2755,7 @@ body[data-entrant-theme] #main{position:relative;isolation:isolate;container-typ
 @media (min-width:1920px){body[data-entrant-theme] #main{--reference-hero:672.41px}}
 body[data-entrant-theme] #main{
   --trail-origin:clamp(170px,23cqw,340px);
-  --trail-span:clamp(690px,97cqw,1500px);
+  --trail-span:clamp(690px,97cqw,max(1500px,86cqw));
   --trail-right:max(calc(var(--trail-origin) + .32 * var(--trail-span)),calc(var(--reference-hero) + 17.7cqw));
 }
 body[data-entrant-theme] #main>.public-art{position:absolute;z-index:0;inset:0;overflow:clip;pointer-events:none}
@@ -2778,6 +2778,22 @@ body[data-entrant-theme] #main .art-ticket{
 .stub-low-two{--x:94.5%;--y:37%;--width:min(19cqw,33cqh)}
 .stub-low-three{--x:5%;--y:65%;--width:min(18cqw,33cqh)}
 .stub-low-four{--x:95%;--y:max(87%,calc(100% - max(48px,6cqw)));--width:min(17cqw,33cqh)}
+/* On inner pages, fit both rows of decals to the available content height. */
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main>.public-art{container-type:size}
+body[data-entrant-theme]:not([data-entrant-theme=home]) .ticket-trail-end{display:contents}
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main .art-ticket{
+  top:var(--page-y);width:min(var(--width),16cqh);
+}
+.stub-lead{--page-y:10%}
+.stub-left-two{--page-y:30%}
+.stub-left-three{--page-y:50%}
+.stub-low-one{--page-y:70%}
+.stub-low-three{--page-y:89%}
+.stub-right-one{--page-y:17%}
+.stub-right-two{--page-y:37%}
+.stub-right-three{--page-y:57%}
+.stub-low-two{--page-y:77%}
+.stub-low-four{--page-y:93%}
 body[data-entrant-theme=home] #main .ed-hero{background:linear-gradient(115deg,#f4f6f2,#d9e8e7)}
 body[data-entrant-theme=home] #main .hero-art{position:absolute;inset:0;pointer-events:none}
 .spin-spectrum{position:absolute;left:87.5%;bottom:-10.7cqw;width:102cqw;height:auto;transform:translateX(-50%);overflow:visible}
@@ -2785,6 +2801,9 @@ body[data-entrant-theme=home] #main .hero-art{position:absolute;inset:0;pointer-
 body[data-entrant-theme=home] #main .ed-hero>.stub-lead{z-index:1}
 body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
 @media(max-width:720px){
+  body[data-entrant-theme]:not([data-entrant-theme=home]) #main .art-ticket{width:min(var(--width),16cqh,36px)}
+  body[data-entrant-theme]:not([data-entrant-theme=home]) #main :is(.stub-lead,.stub-left-two,.stub-left-three,.stub-low-one,.stub-low-three){left:11px}
+  body[data-entrant-theme]:not([data-entrant-theme=home]) #main :is(.stub-right-one,.stub-right-two,.stub-right-three,.stub-low-two,.stub-low-four){left:calc(100% - 11px)}
   .spin-spectrum{left:90.8%}
   body[data-entrant-theme=home] #main .ed-hero{background:linear-gradient(130deg,#f4f6f2,#d9e8e7)}
   body #main .archive-tile .tile-description{
