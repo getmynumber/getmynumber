@@ -2629,9 +2629,45 @@ body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:10
   body .site-preview-header .nav .nav-links :is(a,.campaign-picker-trigger)::after,body .footer .foot a,body #main .ed-guide aside a{transition:none}
 }
 
+
+body #main .archive-tile .tile-art{min-height:0;aspect-ratio:1.56;position:relative;overflow:hidden}
+body #main .archive-tile .tile-art img{position:absolute;inset:-4% auto auto 50%;width:auto;max-width:none;height:108%;transform:translateX(-50%);object-fit:contain}
+body #main .archive-tile .tile-body{gap:9px}
+body #main .archive-tile .tile-body h3,body #main .archive-tile .tile-body .prize,body #main .archive-tile .tile-description{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
+body #main .archive-tile .tile-body :is(h3,.prize){block-size:2.7em;-webkit-line-clamp:2}
+body #main .archive-tile .tile-description{block-size:4.05em;-webkit-line-clamp:3}
+body[data-entrant-theme] #main .journey-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(12px,2vw,24px);align-items:center}
+body[data-entrant-theme] #main .journey-heading.has-campaign-logo{grid-template-columns:auto minmax(0,1fr)}
+body[data-entrant-theme] #main .journey-logo{display:block;width:clamp(46px,7vw,86px);height:clamp(46px,7vw,86px);object-fit:contain}
+body[data-entrant-theme] #main .journey-heading-copy{min-width:0}
+body[data-entrant-theme] #main .journey-heading h1{margin:0}
+body[data-entrant-theme] #main .journey-progress{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:6px;min-height:0;height:auto;padding:0;margin:25px 0;list-style:none;overflow:visible;border:0;border-radius:0;background:none;box-shadow:none}
+body[data-entrant-theme] #main .journey-progress li{min-width:0;border-top:3px solid var(--line);padding-top:5px;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+body[data-entrant-theme] #main .journey-progress li:is(.done,[aria-current="step"]){border-color:var(--deep);color:var(--deep)}
+body[data-entrant-theme] #main .journey-progress li[aria-current="step"]{font-weight:750}
+body[data-entrant-theme] #main .flow .campaign-poster{display:grid;min-height:250px;aspect-ratio:4/5;align-content:space-between;gap:20px;padding:25px;background:var(--entrant-blue);border-radius:5px;overflow:hidden}
+body[data-entrant-theme] #main .flow .campaign-poster.has-poster{display:block;min-height:0;aspect-ratio:auto;padding:0;background:transparent}
+body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:100%;height:auto;object-fit:contain;border-radius:5px}
+#main .journey-content .campaign-form .check{display:flex;align-items:start;gap:8px}
+#main .journey-content .campaign-form .check input,#main .journey-content .question-form .answer input{margin:0;accent-color:var(--deep)}
+#main .journey-content .campaign-form .check input{margin-top:4px}
+#main .journey-content .question-form .answer-grid{grid-template-columns:repeat(var(--answer-columns,2),minmax(0,1fr))}
+#main .journey-content .question-form .answer{min-width:0;min-height:66px}
+#main .journey-content .question-image{display:block;width:min(100%,360px);height:auto;margin-inline:auto;border-radius:5px}
+#main .journey-content .ticket-numbers.center,#main .journey-content .confirmation-links,#main .journey-content .confirmation-receipt{justify-content:center}
+#main .stripe-frame-panel{min-width:0}
+#main #stripe-payment{width:100%;min-width:0;background:#fff}
+#main .checkout-screen-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:720px){
+  body[data-entrant-theme] #main .journey-progress{display:flex;gap:5px;margin-block:18px;counter-reset:mobile-step}
+  body[data-entrant-theme] #main .journey-progress li{flex:1;font-size:0}
+  body[data-entrant-theme] #main .journey-progress li[aria-current="step"]{flex:2.45;font-size:.70rem;line-height:1.3}
+  #main .journey-content .question-form .answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 </style>{% endraw %}
 </head>
-   {% set design_page = {"home":"home","live_campaigns":"live","past_campaigns":"past","how_it_works":"how","faqs":"faqs","contact":"contact","terms":"terms","privacy":"privacy","charity_page":"entry","skill_gate":"question","authorise_hold":"checkout","embedded_payment":"checkout","hold_success":"reveal","ticket_order_finish":"reveal","success":"confirm","automatic_confirmation":"confirm","no_donation_done":"confirm","confirm_payment":"confirm","donation_success":"confirm"}.get(request.endpoint) %}
+   {% set design_page = {"home":"home","live_campaigns":"live","past_campaigns":"past","how_it_works":"how","faqs":"faqs","contact":"contact","terms":"terms","privacy":"privacy","charity_page":"entry","skill_gate":"question","authorise_hold":"checkout","embedded_payment":"checkout","hold_success":"reveal","ticket_order_finish":"reveal","success":"confirm","automatic_confirmation":"confirm","no_donation_done":"confirm","continue_without_donating":"confirm","confirm_payment":"confirm","donation_success":"confirm"}.get(request.endpoint) %}
 {% if design_page == "reveal" and step_current is defined and step_current and step_current == step_total %}{% set design_page = "confirm" %}{% endif %}
 <body class="editorial {{ layout_mode }}" data-screen="{{ request.endpoint }}"{% if design_page %} data-entrant-theme="{{ design_page }}"{% endif %}>
        <header class="top site-preview-header"><nav class="nav">
@@ -2693,15 +2729,15 @@ body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:10
     {% if journey %}
     {% set heading_names = {"entry": charity.name, "question": "Answer a campaign question", "checkout": "Checkout", "reveal": "Get your number", "confirm": "Your entry is confirmed"} %}
     <div class="shell flow">
-    <header class="page-intro">{% if design_page != "entry" %}<p class="label">{{ charity.name }}</p>{% endif %}<h1>{{ heading_names[design_page] }}</h1></header>
+    <header class="page-intro journey-heading{% if journey_logo %} has-campaign-logo{% endif %}">{% if journey_logo %}<img class="journey-logo" src="{{ journey_logo }}" alt="">{% endif %}<div class="journey-heading-copy">{% if design_page != "entry" %}<p class="label">{{ charity.name }}</p>{% endif %}<h1>{{ heading_names[design_page] }}</h1></div></header>
     {% if step_current is defined and step_current %}
     {% set stages = ["Campaign & entry"] + (["Campaign question"] if charity.skill_enabled else []) + ["Checkout"] + ([] if charity.fixed_price_enabled else ["Get your number"]) + ["Confirmation"] %}
-    <ol class="progress" aria-label="Entry progress" style="--count:{{ stages|length }}">
+    <ol class="progress journey-progress" aria-label="Entry progress" style="--count:{{ stages|length }}">
       {% for stage in stages %}<li{% if loop.index == step_current %} aria-current="step"{% elif loop.index < step_current %} class="done"{% endif %}>{{ loop.index }}. {{ stage }}</li>{% endfor %}
     </ol>
     {% endif %}
-    {% set show_poster = design_page == "entry" and charity.poster_data %}
-    <section class="section flow-grid {{ "campaign-feature" if show_poster else "checkout-flat" }}{% if design_page == "confirm" %} result-layout{% endif %}" style="padding-top:12px">
+    {% set show_poster = design_page == "entry" %}
+    <section class="section flow-grid {{ "campaign-feature" if show_poster else "checkout-flat" }}{% if design_page == "confirm" %} result-layout{% endif %}" data-step="{{ design_page }}" style="padding-top:12px">
     <div class="panel stack journey-content">
     {% endif %}
       {% with messages = get_flashed_messages(with_categories=true) %}
@@ -2715,7 +2751,7 @@ body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:10
       {% endwith %}
       {{ body|safe }}
       {% if journey %}</div>
-      {% if show_poster %}<aside class="campaign-poster"><img src="{{ charity.poster_data }}" alt="{{ charity.name }} campaign poster"></aside>{% endif %}
+      {% if show_poster %}<aside class="campaign-poster{% if charity.poster_data %} has-poster{% endif %}" aria-label="{{ charity.name }} campaign poster">{% if charity.poster_data %}<img src="{{ charity.poster_data }}" alt="{{ charity.name }} campaign poster">{% else %}<span class="tag">{{ "Past campaign" if charity.show_in_past else (charity.campaign_status or "live").replace("_", " ")|title }}</span><strong>{{ charity.name }}</strong>{% endif %}</aside>{% endif %}
       </section></div>{% endif %}
       {% if workspace %}</div></section></div>{% endif %}
     </section>
@@ -2828,24 +2864,20 @@ function drawArtwork(canvas,id){
    const letteringOffset=x<.1?Math.min(.102,((.066*scale)-x)/scale):-.108;
    ticket(x,heroHeight+(pageHeight-heroHeight)*depth,scale,rotation,c1,c2,number,alpha,letteringOffset);
  }
- if(!hero){
-   const main=canvas.parentNode;
-   if(document.body.dataset.entrantTheme==="live"){
-     const later=main.querySelector(":scope > .section+.section");
-     if(later){
-       const box=later.getBoundingClientRect();
-       ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--hero-light-teal").trim();
-       ctx.fillRect(0,box.top-rect.top,W,box.height);
-     }
-   }
-   const top = (main.querySelector(".page-intro")?.getBoundingClientRect().bottom || rect.top) - rect.top;
-   const available = Math.max(0,H-top);
-   const factor = Math.min(1,available/(W*.74));
-   config.tickets.forEach(([x,depth,scale],index)=>paintTicket(index,x,depth,scale*factor,top,H));
+ function drawTicketTrail(){
+   const origin = Math.max(170,Math.min(340,W*.23));
+   const span = Math.max(690,Math.min(1500,W*.97));
+   const slots = [ .32, .49, .13, .45, .76, .69 ];
+   const spectrumBottom = hero + W*.102;
+   config.tickets.forEach(([x,depth,size],i)=>{
+     const center = origin + slots[i]*span;
+     if(hero && x>.8 && center < spectrumBottom + W*size*.28) return;
+     paintTicket(i,x,slots[i],size,origin,origin+span);
+   });
    canvas.dataset.ticketCount=String(config.tickets.length);
    document.documentElement.dataset.artworkVerified="true";
-   return;
  }
+ if(!hero){drawTicketTrail();return;}
  homepageTicketRatios.set(Math.round(W),{hero,height:H});
  function star(x,yp,s,col,alpha=1,rotation=0){
   local(x,yp,rotation,()=>{
@@ -2941,18 +2973,7 @@ function drawArtwork(canvas,id){
 
  seed=42+8*814;
 
-  const actualDepth=H-hero;
-  const bands=[primary,'#83aca6',secondary,'#b6cfca',third,'#bcdbd7',primary,'#b9d3cf'];
-  for(const [i,[x,depth,scale]] of config.tickets.entries()){
-    const radius=scale*Math.hypot(.5,.24);
-    const heroClearance=Math.hypot(X(x-hubX),hero+lower*depth-hubY)-X(radius+outer);
-    if(heroClearance<42)continue;
-    for(const [wx,wd,wr] of config.wheels){
-      // The reference slots are kept; shortening the page no longer prevents drawing later tickets.
-    }
-    paintTicket(i,x,depth,scale,hero,hero+actualDepth);
-  }
-  document.documentElement.dataset.artworkVerified='true';
+  drawTicketTrail();
 
 }
 const getMyNumberHome = document.querySelector("#main") || document.querySelector(".wrap > .card");
@@ -3598,7 +3619,7 @@ def home():
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
 <h3>{{ t.name }}</h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
-<div class="muted">{{ t.about|safe }}</div>
+<div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
 {% endmacro %}
 {% set upcoming = tiles_current|selectattr("status","equalto","coming_soon")|list %}
@@ -3645,7 +3666,7 @@ def live_campaigns():
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
 <h3>{{ t.name }}</h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
-<div class="muted">{{ t.about|safe }}</div>
+<div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
 {% endmacro %}
 <header class="page-intro"><div class="shell"><h1>Live <span class="accent">Campaigns</span></h1><p class="lede">Choose a cause to take part in.</p></div></header>
@@ -3674,7 +3695,7 @@ def past_campaigns():
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
 <h3>{{ t.name }}</h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
-<div class="muted">{{ t.about|safe }}</div>
+<div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
 {% endmacro %}
 <header class="page-intro"><div class="shell"><h1>GetMyNumber <span class="accent">Past Campaigns</span></h1><p class="lede">Explore the charities and causes GetMyNumber has supported. To talk about hosting a campaign, <a href="#contact-us">Contact Us</a>.</p></div></header>
@@ -3990,6 +4011,10 @@ def charity_page(slug):
             flash("This campaign is not currently accepting entries.")
             return redirect(url_for("charity_page", slug=charity.slug))
 
+        if request.form.get("accept_campaign_terms") != "yes":
+            flash("Please confirm that you agree to the campaign terms and eligibility rules.")
+            return redirect(url_for("charity_page", slug=charity.slug))
+
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
         phone = request.form.get("phone", "").strip()
@@ -4150,12 +4175,7 @@ def charity_page(slug):
           {% endif %}
 
 
-          <div class="mini campaign-eligibility">
-            By continuing, you agree to the
-            <a href="{{ url_for('terms') }}" target="_blank">Campaign Terms &amp; Conditions</a>{% if charity.campaign_terms_enabled and campaign_terms %}, the <a href="#campaign-terms">Campaign-specific terms</a>{% endif %}
-            and
-            <a href="{{ url_for('privacy') }}" target="_blank">Privacy Policy</a>.
-          </div>
+          <label class="check"><input type="checkbox" name="accept_campaign_terms" value="yes" required><span>I agree to the campaign terms and eligibility rules</span></label><p class="mini campaign-eligibility"><a href="{{ url_for('terms') }}" target="_blank" rel="noopener">Terms and Conditions</a> · <a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">Privacy Policy</a>{% if charity.campaign_terms_enabled and campaign_terms %} · <a href="#campaign-terms">Campaign-specific terms</a>{% endif %}</p>
     <div class="cluster"><button class="btn" type="submit" {% if is_blocked %}disabled{% endif %}>{{ "Continue" if charity.preauth_page_enabled else "Get My Number" }}</button></div>
     </fieldset></form></div>
         <script>
@@ -4405,56 +4425,16 @@ def skill_gate(slug):
             flow["skill_options"] = make_options()
 
         body = """
-        {{ skill_page_styles|safe }}
-
-        <div class="hero">
-          <h1>Answer a quick question</h1>
-          <p class="muted" style="margin-top:6px;line-height:1.45;">
-            Please answer this multiple-choice question correctly to proceed.
-          </p>
-        </div>
-
-        <div class="card secondary skill-inner">
-          <div style="font-weight:700;margin-bottom:10px;font-size:16px;line-height:1.35;">
-            {{ q }}
+        <form id="skillForm" class="stack question-form" method="post">
+          <h3>{{ q }}</h3>
+          {% if img %}<img src="{{ img }}" alt="Question image" class="question-image">{% endif %}
+          <div id="optionsWrap" class="form-grid answer-grid" style="--answer-columns:{{ 3 if options|length == 6 else 2 }}">
+            {% for opt in options %}<label class="answer panel"><input type="radio" name="answer" value="{{ opt }}" required><span>{{ opt }}</span></label>{% endfor %}
           </div>
-
-          {% if img %}
-            <img src="{{ img }}" alt="Question image"
-                 style="display:block;margin:12px auto 16px auto;width:100%;max-width:360px;
-                        border-radius:16px;border:1px solid rgba(207,227,234,0.9);">
-          {% endif %}
-
-          <div id="skillAlert" class="notice error" role="alert" style="{% if not last_attempt %}display:none;{% endif %}margin-bottom:12px;">{% if last_attempt %}This is your last attempt.{% endif %}</div>
-
-          <form id="skillForm" method="post">
-            <div id="optionsWrap" class="form-grid answer-grid skill-options" style="--answer-columns:{{ 3 if options|length == 6 else 2 }};margin-top:6px;">
-              {% for opt in options %}
-                <label class="answer panel pill skill-option">
-                  <input type="radio" name="answer" value="{{ opt }}" required>
-                  <span>{{ opt }}</span>
-                </label>
-              {% endfor %}
-            </div>
-
-            <div class="skill-actions">
-              <button id="skillSubmit" class="btn btn-skill" type="submit">
-                Continue to Checkout
-              </button>
-
-              <a class="btn btn-skill secondary"
-                 href="{{ url_for('charity_page', slug=charity.slug) }}">
-                Cancel
-              </a>
-            </div>
-
-            <p class="muted skill-terms">
-              See
-              <a href="/terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.
-            </p>
-          </form>
-        </div>
-
+          <p id="skillAlert" class="notice error" role="alert" {% if not last_attempt %}style="display:none"{% endif %}>{% if last_attempt %}This is your last attempt.{% endif %}</p>
+          <div class="cluster question-actions"><button id="skillSubmit" class="btn" type="submit">Continue to Checkout</button>
+      <a href="{{ url_for('charity_page', slug=charity.slug) }}">Back</a></div>
+        </form>
         <script>
         (function(){
           const form = document.getElementById("skillForm");
@@ -4475,10 +4455,7 @@ def skill_gate(slug):
             optionsWrap.style.setProperty("--answer-columns", options.length === 6 ? "3" : "2");
             (options || []).forEach(opt => {
               const label = document.createElement("label");
-              label.className = "pill skill-option";
-
-              // IMPORTANT: keep the same horizontal pill layout after reshuffle
-              label.style.cssText = "display:flex;align-items:center;gap:10px;cursor:pointer;";
+              label.className = "answer panel";
 
               const input = document.createElement("input");
               input.type = "radio";
@@ -4670,20 +4647,15 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
     flow["multi_skill_progress"] = progress
 
     return render("""
-    {{ skill_page_styles|safe }}
-    <div class="hero">
-      <h1>Answer the campaign questions</h1>
-      <p class="muted" style="margin-top:6px;line-height:1.45;">Please answer all questions correctly to proceed.</p>
-    </div>
-    <form method="post">
+    <form class="stack question-form" method="post">
       <input type="hidden" name="quiz_token" value="{{ progress.seed }}">
       {% for question in questions %}
         {% set i = loop.index0 %}
         {% set columns = 3 if question.options|length == 6 else (4 if questions|length == 4 and question.options|length == 4 else 2) %}
-        <div class="card secondary skill-inner" role="group" aria-labelledby="skill-question-{{ i }}">
-          <div id="skill-question-{{ i }}" style="font-weight:700;margin-bottom:10px;font-size:16px;line-height:1.35;">{{ question.question }}</div>
+        <div class="stack question-group" role="group" aria-labelledby="skill-question-{{ i }}">
+          <h3 id="skill-question-{{ i }}">{{ question.question }}</h3>
           {% if loop.first and charity.skill_image_data %}
-            <img src="{{ charity.skill_image_data }}" alt="Question image" class="skill-img">
+            <img src="{{ charity.skill_image_data }}" alt="Question image" class="question-image">
           {% endif %}
           {% if progress.passed[i] %}
             <p class="muted">Answered correctly</p>
@@ -4691,9 +4663,9 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
             {% if progress.attempts[i] %}
               <div class="notice error" role="alert" style="margin-bottom:12px;">Incorrect answer. This is your last attempt — the options have been refreshed.</div>
             {% endif %}
-            <div class="form-grid answer-grid skill-options" style="--answer-columns:{{ columns }};margin-top:6px;">
+            <div class="form-grid answer-grid" style="--answer-columns:{{ columns }}">
               {% for option in question.options %}
-                <label class="answer panel pill skill-option">
+                <label class="answer panel">
                   <input type="radio" name="answer_{{ i }}" value="{{ option }}" required>
                   <span>{{ option }}</span>
                 </label>
@@ -4702,11 +4674,8 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
           {% endif %}
         </div>
       {% endfor %}
-      <div class="skill-actions">
-        <button type="submit" class="btn btn-skill">Continue to Checkout</button>
-        <a class="btn btn-skill secondary" href="{{ url_for('charity_page', slug=charity.slug) }}">Cancel</a>
-      </div>
-      <p class="muted skill-terms">See <a href="/terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.</p>
+      <div class="cluster question-actions"><button id="skillSubmit" class="btn" type="submit">Continue to Checkout</button>
+      <a href="{{ url_for('charity_page', slug=charity.slug) }}">Back</a></div>
     </form>
     """, charity=charity, questions=questions, progress=progress, title="Campaign questions",
         page_class="page-skill", skill_page_styles=SKILL_PAGE_STYLES,
@@ -4820,26 +4789,16 @@ def authorise_hold(slug):
     step_current, step_total = flow_step_meta(charity, "checkout")
 
     body = """
-    <div class="hero">
-      """ + FIXED_TICKET_PRICE_HERO + """
-      
-      <p style="margin-top:10px;line-height:1.5;">
-        {{ intro_1|safe }}
-      </p>
-
-      <p style="margin-top:8px;line-height:1.5;">
-        {{ intro_2|safe }}
-      </p>
-
+    {% if fixed_ticket_price %}<p><strong>Fixed ticket price · {{ fixed_ticket_price }} per ticket</strong></p>{% endif %}
+      <p class="muted">{% if fixed_ticket_price %}You will pay the total below at checkout. Your ticket numbers will appear on the confirmation page.{% else %}You will authorise the maximum amount below at checkout. {{ intro_2|safe }}{% endif %}</p>
       <dl class="summary-list checkout-facts"><dt>Tickets</dt><dd>{{ quantity }}</dd><dt>{{ "Total to pay" if fixed_ticket_price else "Maximum temporary hold" }}</dt><dd>{{ checkout_amount }}</dd></dl>
 
-      <form method="post" data-safe-submit action="{{ checkout_url('start_hold', slug=charity.slug) }}" style="margin-top:14px">
+      <p class="payment-foot"><span class="payment-lock" aria-hidden="true"></span><span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span></p>
+      <form method="post" data-safe-submit action="{{ checkout_url('start_hold', slug=charity.slug) }}" class="cluster">
         <button class="btn" type="submit">
           Continue to Checkout
         </button>
       </form>
-
-      <p class="payment-foot"><span class="payment-lock" aria-hidden="true"></span><span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span></p>
 
       {% if charity.postal_entry_enabled %}
       <details style="margin-top:14px">
@@ -4866,7 +4825,6 @@ def authorise_hold(slug):
         </div>
       </details>
       {% endif %}
-    </div>
     """
     return render(
         body,
@@ -5150,30 +5108,9 @@ def embedded_payment(slug):
 
     step_current, step_total = flow_step_meta(charity, "checkout")
     body = """
-    <style>
-      .payment-layout .wrap{max-width:650px}
-      .payment-layout .flow-progress{margin-inline:0}
-      .embedded-payment-card{
-        background:var(--card);
-        padding:clamp(16px,3vw,30px) 0 12px;
-        overflow:hidden;
-      }
-      .embedded-payment-card .campaign-identity{margin:0 18px 6px}
-      .embedded-payment-heading{
-        text-align:center;
-        padding:0 18px 12px;
-      }
-      .embedded-payment-heading h1{font-size:clamp(21px,3vw,26px)}
-      #stripe-payment{width:100%;min-width:0;background:var(--card)}
-      #stripe-payment-status{text-align:center;padding:20px 14px}
-      @media(max-width:600px){
-        .payment-layout .wrap{padding-inline:10px}
-        .embedded-payment-card{padding-top:16px;border-radius:var(--radius-sm)}
-        .embedded-payment-heading{padding-bottom:4px}
-      }
-    </style>
-    <div>
-      <div class="hero embedded-payment-heading"><h1>{{ heading }}</h1></div>
+
+    <div class="stack stripe-frame-panel">
+      <h2 class="checkout-screen-label">{{ heading }}</h2>
       <div id="stripe-payment"></div>
       <p id="stripe-payment-status" class="muted" role="status">Loading checkout…</p>
     </div>
@@ -5462,18 +5399,19 @@ CONFIRMATION_CONFETTI = """
 
 
 FIXED_CONFIRMATION = """
-    <div class="hero">
-      """ + FIXED_TICKET_PRICE_HERO + """
-      <h1>Thank you — you're all set</h1>
-      <p class="muted" style="margin-top:10px;line-height:1.5;">
-        Your payment has been received and your entry is confirmed.
-      </p>
-      {% if ticket_numbers %}
-      <p>Your ticket numbers: <span class="ticket-numbers">{% for number in ticket_numbers %}<strong class="ticket-number">{{ number }}</strong>{% endfor %}</span></p>
-      {% else %}
-      <p>Your ticket number: <strong class="ticket-number">{{ entry.number }}</strong></p>
-      {% endif %}
-      {% if entry and entry.number_display_pending %}
+    {% if fixed_ticket_price %}<p><strong>Fixed ticket price · {{ fixed_ticket_price }} per ticket</strong></p>{% endif %}
+    {% set shown_numbers = ticket_numbers or ([entry.number] if entry and entry.number is not none else []) %}
+    {% if shown_numbers %}
+    <h3 class="center">Your ticket {{ "number" if shown_numbers|length == 1 else "numbers" }}</h3>
+    <div class="ticket-numbers center">{% for number in shown_numbers %}<span class="ticket-number">{{ number }}</span>{% endfor %}</div>
+    {% endif %}
+    <dl class="summary-list checkout-facts"><dt>Paid</dt><dd>£{{ paid_gbp }}</dd></dl>
+    {% if receipt_url %}<div class="cluster center confirmation-receipt"><a href="{{ receipt_url }}" target="_blank" rel="noopener">View Receipt</a></div>{% endif %}
+    <div class="cluster center confirmation-links">
+      <a class="btn alt" href="{{ url_for('home') }}">Back to Homepage</a>
+      <a class="btn" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to {{ charity.name }}</a>
+    </div>
+    {% if entry and entry.number_display_pending %}
       <script>
       window.addEventListener("DOMContentLoaded", () => {
         fetch({{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }}, {
@@ -5482,26 +5420,6 @@ FIXED_CONFIRMATION = """
       });
       </script>
       {% endif %}
-
-      <div class="card secondary" style="margin-top:14px;">
-        <div style="font-size:14px;">
-          {{ ticks_block_final|safe }}
-        </div>
-      </div>
-
-      {% if receipt_url %}
-        <div class="row" style="margin-top:14px; gap:10px; justify-content:flex-start;">
-          <form action="{{ receipt_url }}" method="GET" target="_blank" style="margin:0;">
-            <button class="btn" type="submit">View Receipt</button>
-          </form>
-        </div>
-      {% endif %}
-
-      <div class="row" style="margin-top:14px; gap:10px; justify-content:center;">
-        <a class="btn pill outline" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to Campaign</a>
-        <a class="btn pill outline" href="{{ url_for('home') }}">Back to Home</a>
-      </div>
-    </div>
     """ + CONFIRMATION_CONFETTI
 
 
@@ -5557,7 +5475,7 @@ def ticket_order_finish(slug):
         charity = order.charity
         step, steps = flow_step_meta(charity, "confirmed")
         return render(
-            FIXED_CONFIRMATION, charity=charity, entry=None, ticket_numbers=numbers,
+            FIXED_CONFIRMATION, charity=charity, entry=None, ticket_numbers=numbers, paid_gbp=total_paid,
             receipt_url=order.receipt_url, title=f"{charity.name} – Thank you",
             fixed_ticket_price=f"£{display_amount_pounds(order.unit_pence)}",
             ticks_block_final=build_ticks_block([
@@ -6694,30 +6612,17 @@ def render_donation_confirmation(entry, charity, receipt_url, *, ticket_order=No
     step_current, step_total = flow_step_meta(charity, "confirmed")
    
     body = """
-    <div class="hero">
-    <div style="text-align:center;">
-      <h1>Confirmed Donation</h1>
-      <p class="muted">You’re all set — Good luck!</p>
-      {% if ticket_numbers %}
-      <p style="margin-top:8px;">Your ticket numbers: <span class="ticket-numbers">{% for number in ticket_numbers %}<strong class="ticket-number">{{ number }}</strong>{% endfor %}</span></p>
-      {% endif %}
-    </div>
-
-<dl class="summary-list checkout-facts"><dt>Donated</dt><dd>£{{ paid_gbp }}</dd><dt>Held</dt><dd>£{{ held_gbp }}</dd><dt>Released</dt><dd>£{{ released_gbp }}</dd></dl>
-
-    {% if receipt_url %}
-      <div class="row" style="margin-top:14px; gap:10px; justify-content:flex-start;">
-        <form action="{{ receipt_url }}" method="GET" target="_blank" style="margin:0;">
-          <button class="btn" type="submit">View Receipt</button>
-        </form>
-      </div>
+    {% set shown_numbers = ticket_numbers or ([entry.number] if entry and entry.number is not none else []) %}
+    {% if shown_numbers %}
+    <h3 class="center">Your ticket {{ "number" if shown_numbers|length == 1 else "numbers" }}</h3>
+    <div class="ticket-numbers center">{% for number in shown_numbers %}<span class="ticket-number">{{ number }}</span>{% endfor %}</div>
     {% endif %}
-
-    <div class="row" style="margin-top:14px; gap:10px; justify-content:center;">
-      <a class="btn pill outline" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to Campaign</a>
-      <a class="btn pill outline" href="{{ url_for('home') }}">Back to Home</a>
+    <dl class="summary-list checkout-facts"><dt>Donated</dt><dd>£{{ paid_gbp }}</dd><dt>Held</dt><dd>£{{ held_gbp }}</dd><dt>Released</dt><dd>£{{ released_gbp }}</dd></dl>
+    {% if receipt_url %}<div class="cluster center confirmation-receipt"><a href="{{ receipt_url }}" target="_blank" rel="noopener">View Receipt</a></div>{% endif %}
+    <div class="cluster center confirmation-links">
+      <a class="btn alt" href="{{ url_for('home') }}">Back to Homepage</a>
+      <a class="btn" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to {{ charity.name }}</a>
     </div>
-
     """ + CONFIRMATION_CONFETTI
     return render(
         body,
