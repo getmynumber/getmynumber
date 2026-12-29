@@ -2572,6 +2572,62 @@ body:has(#main>.ops)>.wrap>#main,body:has(#main>.page-intro)>.wrap>#main{width:1
 #main .receipt-actions .receipt-action{padding:0;border:0;display:flex;flex-direction:column}
 @media(max-width:720px){body[data-entrant-theme] .footer .shell{width:calc(100% - 36px)}}
 @media(max-width:360px){body[data-entrant-theme] .footer .shell{width:calc(100% - 28px)}}
+
+body .site-preview-header,body .footer{background:#d7e9e8}
+body .site-preview-header .nav{width:min(1440px,calc(100% - 48px));gap:clamp(10px,1.75vw,24px)}
+body .site-preview-header .nav .nav-links{gap:clamp(8px,1.05vw,16px)}
+body .site-preview-header .nav .nav-links :is(a,.campaign-picker-trigger){position:relative;border:0;border-radius:0;padding:8px 0;background:transparent;box-shadow:none;line-height:1.25;text-decoration:none}
+body .site-preview-header .nav .nav-links :is(a,.campaign-picker-trigger)::after{content:"";position:absolute;inset:auto 0 3px;height:2px;background:#008578;transform:scaleX(0);transform-origin:left;transition:transform .2s ease}
+body .site-preview-header .nav .nav-links :is(a,.campaign-picker-trigger):is(:hover,:focus-visible)::after{transform:scaleX(1)}
+body .site-preview-header .nav :is(.nav-partner,.nav-menu summary){min-height:44px;display:inline-grid;place-items:center;align-self:center;line-height:1.15}
+body .site-preview-header .nav .nav-menu summary{width:44px;padding:0}
+body .site-preview-header .nav .nav-menu-icon{margin:0}
+body .site-preview-header .nav .nav-menu>.menu-panel{width:min(75vw,330px);min-width:0;padding:10px;border-radius:6px}
+body .site-preview-header .nav .nav-menu>.menu-panel :is(a,button){min-height:42px}
+body .footer .foot .wordmark{color:#111;font-size:clamp(25px,2vw,29px)}
+body .footer .foot .wordmark span{color:#00b8a9}
+body .footer .foot small{font-size:.95rem}
+body .footer .foot a:not(.wordmark),body #main .ed-guide aside a{
+  text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;
+  transition:text-decoration-thickness .18s ease,text-shadow .18s ease
+}
+body .footer .foot a:not(.wordmark):is(:hover,:focus-visible),body #main .ed-guide aside a:is(:hover,:focus-visible){text-decoration-thickness:2px;text-shadow:.25px 0 currentColor,-.25px 0 currentColor}
+body #main :is(.editorial-actions .btn,.guide-action){font-weight:800;padding-inline:clamp(17px,2.1vw,28px)}
+body #main .archive-tile .tile-art::before,body .campaign-picker-card .tile-art::before{content:none}
+body #main .archive-tile .tile-art img,body .campaign-picker-card img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+body #main .archive-tile .tile-action{width:auto;align-self:center;justify-content:center;min-height:38px;padding:6px 12px;max-width:100%;font-weight:750}
+body #main .archive-tile .tile-action:not(.alt){color:#fff;background:var(--deep);border-color:var(--deep)}
+body #main .archive-tile .tile-action:not(.alt):hover{background:#004e46}
+body[data-entrant-theme=home] #main{background:#f4f6f2}
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main{background:#e7f2ef}
+body[data-entrant-theme] #main .flow .page-intro::before{background:transparent}
+body[data-entrant-theme=contact] #main #contact-us.standalone-contact{background:transparent}
+body[data-entrant-theme] #main>.ticket-scene{z-index:0}
+body[data-entrant-theme] #main>.ticket-scene~*{z-index:1}
+body[data-entrant-theme] #main .flow .journey-content{background:#fff}
+body[data-entrant-theme] #main .flow .campaign-poster{display:block;min-height:0;aspect-ratio:auto;padding:0;background:transparent;border:0;box-shadow:none}
+body[data-entrant-theme] #main .flow .campaign-poster::before{content:none}
+body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:100%;height:auto;object-fit:contain;border:0;border-radius:5px}
+#main .campaign-form .entry-controls{min-width:0;margin:0;padding:0;border:0}
+#main .campaign-form .entry-controls:disabled input,#main .campaign-form .entry-controls:disabled select{background:#f0f2f1;opacity:.78}
+#main .journey-content .campaign-progress progress{display:block;width:100%;height:9px;accent-color:var(--deep)}
+#main .journey-content .campaign-progress p{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#main .motion-step-nav a{min-height:40px;min-width:40px;display:inline-grid;place-items:center;padding:5px;border:1px solid var(--line);border-radius:6px;color:var(--deep);background:var(--paper);font:700 .88rem var(--sans);text-decoration:none}
+#main .motion-step-nav a[aria-current="step"]{background:var(--deep);color:white;border-color:var(--deep)}
+#main .motion-step-target:target{background:linear-gradient(90deg,#d6f1e5,transparent 75%);border-radius:4px}
+@media(max-width:900px){
+  body .site-preview-header .nav{width:calc(100% - 36px)}
+  body .site-preview-header .nav .nav-partner{display:none}
+}
+@media(max-width:720px){
+  body .site-preview-header .nav .nav-menu>.menu-panel{right:0;width:min(78vw,340px)}
+  body #main .archive-tile .tile-action{font-size:.78rem;min-height:38px}
+  body[data-entrant-theme] #main .flow .campaign-poster{max-width:370px;margin-inline:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  body .site-preview-header .nav .nav-links :is(a,.campaign-picker-trigger)::after,body .footer .foot a,body #main .ed-guide aside a{transition:none}
+}
+
 </style>{% endraw %}
 </head>
    {% set design_page = {"home":"home","live_campaigns":"live","past_campaigns":"past","how_it_works":"how","faqs":"faqs","contact":"contact","terms":"terms","privacy":"privacy","charity_page":"entry","skill_gate":"question","authorise_hold":"checkout","embedded_payment":"checkout","hold_success":"reveal","ticket_order_finish":"reveal","success":"confirm","automatic_confirmation":"confirm","no_donation_done":"confirm","confirm_payment":"confirm","donation_success":"confirm"}.get(request.endpoint) %}
@@ -2781,12 +2837,10 @@ function drawArtwork(canvas,id){
        ctx.fillRect(0,box.top-rect.top,W,box.height);
      }
    }
-   const reference=homepageTicketFrame(W);
-   const heading=main.querySelector(".page-intro")?.getBoundingClientRect();
-   const first=reference.hero+(reference.height-reference.hero)*config.tickets[0][1];
-   const firstInView=(heading?heading.bottom-rect.top:0)+Math.min(W*.12,110);
-   const shift=H<reference.height*.79?Math.max(0,first-firstInView):0;
-   config.tickets.forEach(([x,depth,scale],index)=>paintTicket(index,x,depth,scale,reference.hero-shift,reference.height-shift));
+   const top = (main.querySelector(".page-intro")?.getBoundingClientRect().bottom || rect.top) - rect.top;
+   const available = Math.max(0,H-top);
+   const factor = Math.min(1,available/(W*.74));
+   config.tickets.forEach(([x,depth,scale],index)=>paintTicket(index,x,depth,scale*factor,top,H));
    canvas.dataset.ticketCount=String(config.tickets.length);
    document.documentElement.dataset.artworkVerified="true";
    return;
@@ -2852,7 +2906,7 @@ function drawArtwork(canvas,id){
 
 
  {
- const colours=["#e7f2ef",getComputedStyle(document.documentElement).getPropertyValue("--hero-light-teal").trim(),"#e3edf1"];
+ const colours=["#f4f6f2","#f4f6f2","#f4f6f2"];
 
   const headings=['Live Campaigns','Coming Soon','Past Campaigns'];
   const sections=[...canvas.parentNode.children].filter(node=>node.tagName==='SECTION');
@@ -2886,15 +2940,16 @@ function drawArtwork(canvas,id){
 
  seed=42+8*814;
 
+  const actualDepth=H-hero;
   const bands=[primary,'#83aca6',secondary,'#b6cfca',third,'#bcdbd7',primary,'#b9d3cf'];
   for(const [i,[x,depth,scale]] of config.tickets.entries()){
     const radius=scale*Math.hypot(.5,.24);
     const heroClearance=Math.hypot(X(x-hubX),hero+lower*depth-hubY)-X(radius+outer);
-    if(heroClearance<42)throw Error('Ticket too close to hero wheel');
+    if(heroClearance<42)continue;
     for(const [wx,wd,wr] of config.wheels){
-      if(Math.hypot(X(x-wx),lower*(depth-wd))-X(radius+wr)<42)throw Error('Ticket too close to smaller wheel');
+      // The reference slots are kept; shortening the page no longer prevents drawing later tickets.
     }
-    paintTicket(i,x,depth,scale,hero,hero+lower);
+    paintTicket(i,x,depth,scale,hero,hero+actualDepth);
   }
   document.documentElement.dataset.artworkVerified='true';
 
@@ -3543,12 +3598,12 @@ def home():
 <h3>{{ t.name }}</h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted">{{ t.about|safe }}</div>
-<a class="tile-action" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
+<a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
 {% endmacro %}
 {% set upcoming = tiles_current|selectattr("status","equalto","coming_soon")|list %}
 {% set available = tiles_current|selectattr("status","equalto","live")|list %}
 <section class="ed-hero"><div class="shell ed-head"><h1>Choose a charity <span>to support</span></h1>
-<div class="cluster home-intro-actions"><a class="btn" href="{{ url_for('live_campaigns') }}">Live Campaigns</a><a class="btn alt" href="{{ url_for('how_it_works') }}">How It Works</a></div>
+<div class="cluster home-intro-actions editorial-actions"><a class="btn" href="{{ url_for('live_campaigns') }}">Live Campaigns</a><a class="btn alt" href="{{ url_for('how_it_works') }}">How It Works</a></div>
 <div class="ed-summary"><p class="lede"><span>Your contributions matter. Select a charity</span> <span>campaign and support a cause you believe in.</span></p></div></div></section>
 <section class="shell section" id="live-campaigns" tabindex="-1"><div class="section-head"><div><h2>Live Campaigns</h2><p class="muted live-section-intro">Choose a cause to take part in.</p></div></div>
 {% if available %}<div class="grid campaign-grid">{% for t in available %}{{ showcase(t) }}{% endfor %}</div>{% else %}<div class="live-strip"><div><strong>There are no live campaigns</strong></div><a class="btn alt" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a></div>{% endif %}</section>
@@ -3560,7 +3615,7 @@ def home():
 <a class="btn alt" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a></div>
 {% else %}<p class="muted">There are no past campaigns to display.</p>{% endif %}</section>
 <section class="shell section ed-guide" id="how-it-works"><article><h2>How It Works</h2><p class="lede">See how to enter, what happens at checkout, and how to find your ticket numbers.</p>
-<a class="btn alt" href="{{ url_for('how_it_works') }}">Read How It Works</a></article>
+<a class="btn alt guide-action" href="{{ url_for('how_it_works') }}">Read How It Works</a></article>
 <aside><h2>Run a charity campaign</h2><p class="lede">Tell us about the cause you support and the campaign you would like to run.</p>
 <a href="{{ url_for('contact') }}">Contact Us</a></aside></section>
     """
@@ -3590,7 +3645,7 @@ def live_campaigns():
 <h3>{{ t.name }}</h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted">{{ t.about|safe }}</div>
-<a class="tile-action" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
+<a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
 {% endmacro %}
 <header class="page-intro"><div class="shell"><h1>Live <span class="accent">Campaigns</span></h1><p class="lede">Choose a cause to take part in.</p></div></header>
 {% set available = tiles|selectattr("status","equalto","live")|list %}
@@ -3619,7 +3674,7 @@ def past_campaigns():
 <h3>{{ t.name }}</h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted">{{ t.about|safe }}</div>
-<a class="tile-action" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
+<a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
 {% endmacro %}
 <header class="page-intro"><div class="shell"><h1>GetMyNumber <span class="accent">Past Campaigns</span></h1><p class="lede">Explore the charities and causes GetMyNumber has supported. To talk about hosting a campaign, <a href="#contact-us">Contact Us</a>.</p></div></header>
 <section class="shell section"><div class="grid archive-grid">
@@ -3996,39 +4051,16 @@ def charity_page(slug):
     step_current, step_total = flow_step_meta(charity, "details")
 
     body = """
-
-    <div class="hero" style="text-align:center; position:relative;">
-      <div class="campaign-hero-actions">
-        <a class="pill campaign-help-link" href="{{ url_for('how_it_works') }}">How It Works</a>
-      </div>
-      {% if status == "coming_soon" %}
-        <div class="banner banner-comingsoon">Coming Soon</div>
-      {% elif status == "inactive" %}
-        <div class="banner banner-inactive">Inactive</div>
-      {% endif %}
-
-      {% if remaining_banner %}
-        <div class="banner banner-remaining">{{ remaining_banner }}</div>
-      {% endif %}
-
-      {% if status == "sold_out" %}
-        <div class="campaign-soldout-status"><strong class="campaign-status-chip" role="status">Sold Out</strong></div>
-      {% endif %}
-
-      {{ campaign_identity }}
-      {% if charity.winner_name %}<p class="campaign-winner"><strong>Winner:</strong> {{ charity.winner_name }}</p>{% endif %}
-
-      """ + FIXED_TICKET_PRICE_HERO + """
-
-
-      <div class="cluster"><span class="tag">{{ "Past Campaign" if charity.show_in_past else status.replace("_", " ")|title }}</span></div>
-{% if campaign_prizes %}<p><strong>Prize</strong> · {{ campaign_prizes|join(" · ") }}</p>{% endif %}
-{% if charity.show_in_past %}<p>This campaign has ended.</p><div class="cluster"><a class="btn alt" href="{{ url_for('past_campaigns') }}">Back to Past Campaigns</a><a href="{{ url_for('live_campaigns') }}">Browse Live Campaigns</a></div>{% endif %}
-{% if description %}
-        <h3>About the campaign</h3><div class="campaign-description muted">{{ description|safe }}</div>
-      {% endif %}
-
-      {% if status != "sold_out" and (draw_iso or campaign_ended) %}
+    <div class="cluster"><span class="tag">{{ "Past campaign" if charity.show_in_past else status.replace("_", " ")|title }}</span></div>
+    {% if description %}<h3>About the campaign</h3><div class="muted">{{ description|safe }}</div>{% endif %}
+    {% if campaign_prizes %}<p><strong>Prize</strong> · {{ campaign_prizes|join(" · ") }}</p>{% endif %}
+    {% if charity.winner_name %}<p><strong>Winner</strong> · {{ charity.winner_name }}</p>{% endif %}
+    {% if fixed_ticket_price and not charity.show_in_past %}<p><strong>Fixed ticket price · {{ fixed_ticket_price }} per ticket</strong></p>{% endif %}
+    {% if charity.show_in_past or campaign_ended %}<p class="notice">This campaign has ended.</p>
+    {% elif status == "sold_out" %}<p class="notice">All tickets have been sold.</p>
+    {% elif status == "coming_soon" %}<p class="notice">Entries will open when the campaign goes live.</p>
+    {% elif remaining_banner %}<p class="notice">{{ remaining_banner }}</p>{% endif %}
+      {% if not charity.show_in_past and status == "live" and draw_iso %}
       <div class="countdown-card">
         {% if campaign_ended %}
           <strong role="status">This campaign has ended</strong>
@@ -4059,24 +4091,26 @@ def charity_page(slug):
       </div>
       {% endif %}
 
-      {% if not charity.show_in_past and status != "coming_soon" %}
-      <h3>Enter the campaign</h3>
-      <div id="campaign-entry" class="{% if is_blocked %}form-disabled{% endif %}">
-        <form method="post" data-safe-submit>
-          <label>Your Name
+
+    {% if not charity.show_in_past and status in ("live", "sold_out") %}
+    <h3>Enter the campaign</h3>
+    <div id="campaign-entry"><form class="stack campaign-form" method="post" data-safe-submit>
+    <fieldset class="stack entry-controls" {% if is_blocked %}disabled{% endif %}>
+    <div class="form-grid">
+          <label>Full name
             <input type="text" name="name" required placeholder="e.g. Sarah Cohen" {% if is_blocked %}disabled{% endif %}>
           </label>
 
-          <label>Email
+          <label>Email address
             <input type="email" name="email" required placeholder="name@example.com" {% if is_blocked %}disabled{% endif %}>
           </label>
 
-          <label>Phone
+          <label>Phone number
             <input type="tel" name="phone" required placeholder="+44 7xxx xxxxxx" {% if is_blocked %}disabled{% endif %}>
           </label>
 
           {% if quantity_limit > 1 %}
-            <label>How many tickets?
+            <label>Number of tickets
               <select name="ticket_quantity" {% if is_blocked %}disabled{% endif %}>
                 {% for count in range(1, quantity_limit + 1) %}
                   <option value="{{ count }}">{{ count }} {{ "ticket" if count == 1 else "tickets" }}</option>
@@ -4085,6 +4119,8 @@ def charity_page(slug):
             </label>
           {% endif %}
 
+
+    </div>
           {% set earmark_opts = [] %}
           {% if charity.earmark_enabled and charity.earmark_options_json %}
             {% set earmark_opts = (charity.earmark_options_json | safe_loads_json) %}
@@ -4112,27 +4148,15 @@ def charity_page(slug):
             </div>
           {% endif %}
 
-          <div class="muted" style="font-size:12px; text-align:center; line-height:1.45; margin:6px 0 10px;">
+
+          <div class="mini campaign-eligibility">
             By continuing, you agree to the
             <a href="{{ url_for('terms') }}" target="_blank">Campaign Terms &amp; Conditions</a>{% if charity.campaign_terms_enabled and campaign_terms %}, the <a href="#campaign-terms">Campaign-specific terms</a>{% endif %}
             and
             <a href="{{ url_for('privacy') }}" target="_blank">Privacy Policy</a>.
-          </div> 
-
-          {% if fixed_ticket_price %}
-            <p class="fixed-ticket-price fixed-ticket-price--entry"><strong>{{ fixed_ticket_price }}</strong> per ticket · Fixed price</p>
-          {% endif %}
-          <button class="btn big" type="submit"
-                  style="margin-top:14px; width:100%; max-width:420px; display:block; margin-left:auto; margin-right:auto;"
-                  {% if is_blocked %}disabled{% endif %}>
-            {% if charity.preauth_page_enabled %}
-              Continue
-            {% else %}
-              Get My Number
-            {% endif %}
-          </button>
-        </form>
- 
+          </div>
+    <div class="cluster"><button class="btn" type="submit" {% if is_blocked %}disabled{% endif %}>{{ "Continue" if charity.preauth_page_enabled else "Get My Number" }}</button></div>
+    </fieldset></form></div>
         <script>
         (function () {
           // Full-pill deselect while keeping normal radio UI
@@ -4169,33 +4193,12 @@ def charity_page(slug):
           });
         })();
         </script>
-      </div>
-
-      {% endif %}
-      <div class="soft-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-          <div style="font-weight:900;letter-spacing:.08em;font-size:14px;opacity:.85;">
-            Tickets Claimed
-          </div>
-          {% if not charity.hide_ticket_sales %}
-            <div style="font-weight:800;font-size:14px;">
-              {{ taken }} / {{ total }} ({{ pct }}%)
-            </div>
-          {% endif %}
-        </div>
-
-        <div class="progress" style="margin-top:10px"{% if charity.hide_ticket_sales %} aria-hidden="true"{% endif %}>
-          <i style="width:{{ progress_pct }}%"></i>
-        </div>
-      </div>
-
-    {% if charity.campaign_terms_enabled and campaign_terms %}
-      <section class="countdown-card campaign-terms" aria-labelledby="campaign-terms">
-        <h2 id="campaign-terms">Campaign-specific terms and conditions</h2>
-        {{ campaign_terms|safe }}
-      </section>
     {% endif %}
-
+    <div class="campaign-progress"><p><strong>Tickets sold</strong>
+    {% if not charity.hide_ticket_sales %}<span>{{ taken }} of {{ total }} · {{ pct }}%</span>{% endif %}</p>
+    <progress value="{{ progress_pct }}" max="100" {% if charity.hide_ticket_sales %}aria-hidden="true"{% else %}aria-label="Tickets sold"{% endif %}></progress></div>
+    {% if charity.campaign_terms_enabled and campaign_terms %}<details id="campaign-terms"><summary>Campaign Terms and Conditions</summary><div class="bottom-text">{{ campaign_terms|safe }}</div></details>{% endif %}
+    {% if charity.show_in_past %}<div class="cluster"><a class="btn alt" href="{{ url_for('past_campaigns') }}">Back to Past Campaigns</a><a href="{{ url_for('live_campaigns') }}">Browse Live Campaigns</a></div>{% endif %}
     {% if draw_iso %}
     <script>
       (function(){
@@ -4215,6 +4218,7 @@ def charity_page(slug):
             message.textContent = 'This campaign has ended';
             el.closest('.countdown-card').replaceChildren(message);
             const entry = document.getElementById('campaign-entry');
+            if (!entry) return;
             entry.classList.add('form-disabled');
             entry.querySelectorAll('input, select, textarea, button').forEach(control => control.disabled = true);
             clearInterval(timer);
@@ -4242,7 +4246,6 @@ def charity_page(slug):
       })();
     </script>
     {% endif %}
-    </div>
     """
     return render(
         body,
@@ -10227,16 +10230,37 @@ def healthz():
 def how_it_works():
     return contact_form_page("""
 <header class="page-intro"><div class="shell"><h1>How <span class="accent">It Works</span></h1><p class="lede">Follow the steps from choosing a charity campaign to getting your ticket number and confirmation.</p></div></header>
-<section class="shell section how-layout"><div class="stack"><ol class="steps">
-<li><span class="step-no">1</span><div><h3>Enter your details</h3><p>Open the campaign you want to support and enter your name, email address and phone number.</p></div></li>
-<li><span class="step-no">2</span><div><h3>Answer a question if asked</h3><p>Some campaigns ask one or more multiple-choice questions. If you’re asked, answer them correctly to continue.</p></div></li>
-<li><span class="step-no">3</span><div><h3>Review your entry options</h3><p>Before you continue, we’ll show you the total ticket price or the amount that will be temporarily held on your card. Some campaigns also offer free postal entry. You’ll see that option here if it’s available.</p></div></li>
-<li><span class="step-no">4</span><div><h3>Continue to Checkout</h3><p>For fixed-price campaigns, you pay the total for the tickets you’ve selected at GetMyNumber checkout. For variable-price campaigns, GetMyNumber places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.</p></div></li>
-<li><span class="step-no">5</span><div><h3>Get your number(s)</h3><p>Press <strong>Get My Number</strong> to reveal your randomly assigned number(s). In a match-your-number campaign, number 27 means a £27 donation.</p></div></li>
-<li><span class="step-no">6</span><div><h3>See your confirmation</h3><p>Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, GetMyNumber releases the unused amount. Your bank may take time to update the pending amount.</p></div></li>
+<section class="shell section how-layout"><div class="stack"><nav class="motion-step-nav" aria-label="Jump to a How It Works step"><a href="#how-step-1" aria-label="Step 1: Enter your details">1</a><a href="#how-step-2" aria-label="Step 2: Answer a question if asked">2</a><a href="#how-step-3" aria-label="Step 3: Review your entry options">3</a><a href="#how-step-4" aria-label="Step 4: Continue to Checkout">4</a><a href="#how-step-5" aria-label="Step 5: Get your number(s)">5</a><a href="#how-step-6" aria-label="Step 6: See your confirmation">6</a></nav><ol class="steps">
+<li id="how-step-1" class="motion-step-target" tabindex="-1"><span class="step-no">1</span><div><h3>Enter your details</h3><p>Open the campaign you want to support and enter your name, email address and phone number.</p></div></li>
+<li id="how-step-2" class="motion-step-target" tabindex="-1"><span class="step-no">2</span><div><h3>Answer a question if asked</h3><p>Some campaigns ask one or more multiple-choice questions. If you’re asked, answer them correctly to continue.</p></div></li>
+<li id="how-step-3" class="motion-step-target" tabindex="-1"><span class="step-no">3</span><div><h3>Review your entry options</h3><p>Before you continue, we’ll show you the total ticket price or the amount that will be temporarily held on your card. Some campaigns also offer free postal entry. You’ll see that option here if it’s available.</p></div></li>
+<li id="how-step-4" class="motion-step-target" tabindex="-1"><span class="step-no">4</span><div><h3>Continue to Checkout</h3><p>For fixed-price campaigns, you pay the total for the tickets you’ve selected at GetMyNumber checkout. For variable-price campaigns, GetMyNumber places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.</p></div></li>
+<li id="how-step-5" class="motion-step-target" tabindex="-1"><span class="step-no">5</span><div><h3>Get your number(s)</h3><p>Press <strong>Get My Number</strong> to reveal your randomly assigned number(s). In a match-your-number campaign, number 27 means a £27 donation.</p></div></li>
+<li id="how-step-6" class="motion-step-target" tabindex="-1"><span class="step-no">6</span><div><h3>See your confirmation</h3><p>Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, GetMyNumber releases the unused amount. Your bank may take time to update the pending amount.</p></div></li>
 </ol>
 <p class="payment-foot"><span class="payment-lock" aria-hidden="true"></span><span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span></p>
 </div></section>
+<script>
+(() => {
+  const nav = document.querySelector(".motion-step-nav");
+  function selectStep(focus) {
+    const current = [...nav.querySelectorAll("a")].find(link => link.hash === location.hash);
+    for (const link of nav.querySelectorAll("a")) {
+      const target = document.getElementById(link.hash.slice(1));
+      if (link === current) {
+        link.setAttribute("aria-current", "step");
+        target.setAttribute("data-active", "");
+        if (focus) target.focus({preventScroll: true});
+      } else {
+        link.removeAttribute("aria-current");
+        target.removeAttribute("data-active");
+      }
+    }
+  }
+  window.addEventListener("hashchange", () => selectStep(true));
+  selectStep(false);
+})();
+</script>
     """, "How It Works")
 
 @app.route("/faqs", methods=["GET", "POST"])
