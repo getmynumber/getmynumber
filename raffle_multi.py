@@ -2699,6 +2699,7 @@ body.live-dashboard-page,#main.live-dashboard-card,#main .live-board:fullscreen{
 :root{--site-bar-color:#d7e9e8;--live-section-color:#f4f6f2}
 body .site-preview-header,body .footer{background:var(--site-bar-color)}
 body .site-preview-header{border-bottom-color:var(--site-bar-color)}
+body>.wrap>#main{margin-top:0}
 body #main .left-ticket-overlay{position:absolute;left:0;z-index:0;pointer-events:none}
 body[data-entrant-theme=home] #main .ed-hero{overflow:visible}
 body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:1}
