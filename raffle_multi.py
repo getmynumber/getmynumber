@@ -2027,7 +2027,60 @@ LAYOUT = """
     .entry-records-table th,.entry-records-table td{padding:4px 8px}
     .entry-records-table .record-actions .pill,.entry-records-table .record-actions button{min-height:32px;padding:5px 8px;font-size:12px}
   }
- </style>
+ 
+body .footer{width:100vw;margin-inline:calc((100% - 100vw)/2);margin-top:0;padding:0;text-align:left;background:#d7e9e8;color:#17363a}
+.footer .shell{width:min(1200px,calc(100% - 56px));margin-inline:auto}
+.footer .foot{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:20px;padding-block:35px}
+.footer .foot>div{display:grid;align-content:start;justify-items:start;gap:8px}
+.footer .foot .wordmark{font:900 24px/1 Arial,sans-serif;letter-spacing:-.055em;color:#17363a;text-decoration:none}
+.footer .foot .wordmark span{color:#00b8a9}
+.footer .foot a:not(.wordmark){font-size:.92rem}
+.footer .foot :is(a,small),.footer .foot-tail a{color:#17363a}
+.footer .foot-tail{display:grid;justify-content:center;justify-items:center;gap:6px;padding:12px 0 17px;border-top:1px solid #8aafb176;font-size:.72rem;line-height:1.4;text-align:center}
+.footer .foot-tail .footer-copyright{white-space:nowrap}
+.footer .foot-tail .footer-email{overflow-wrap:anywhere}
+.footer .foot-tail .dmca-badge{padding:0;border:0;justify-self:center}
+.footer .foot-tail .dmca-badge img{display:block;width:96px;height:auto;min-height:0}
+@media(max-width:720px){.footer .shell{width:calc(100% - 36px)}.footer .foot{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.footer .foot>div:first-child{grid-column:1/-1}}
+body{font-family:Arial,"Segoe UI",sans-serif;--text:#172829;--muted:#475755;--brand:#00b8a9;--border:#bfd1d1;--bg:#edf6f7;--bg-soft:#e7f2ef;--card:#fbfdfc;--card-2:#f4f6f2;--radius:6px;--radius-sm:5px;--shadow:0 8px 25px #12383a0d}
+body .site-preview-header{position:sticky;top:0;z-index:15;background:#d7e9e8;border-bottom:1px solid #8aafb15c}
+body .site-preview-header .nav{position:relative;inset:auto;display:grid;grid-template-columns:auto 1fr auto;gap:24px;align-items:center;width:min(1440px,calc(100% - 56px));min-height:72px;margin:0 auto;padding:0;background:transparent;color:#17363a;border:0;border-radius:0;box-shadow:none}
+body .site-preview-header .nav-links{justify-content:center;gap:clamp(10px,2vw,28px)}
+body .site-preview-header .nav :is(a,button){color:#17363a}
+body .site-preview-header .nav :is(.nav-partner,.nav-menu summary){border:1px solid #28585c54;border-radius:6px;background:transparent;padding:8px 14px}
+body .site-preview-header .nav-menu summary{width:40px;height:40px;padding:0;display:grid;place-items:center}
+@media(max-width:900px){body .site-preview-header .nav{grid-template-columns:1fr auto;gap:10px;min-height:64px;width:calc(100% - 36px)}body .site-preview-header :is(.nav-links,.nav-partner){display:none}}
+@media(max-width:720px){body .site-preview-header .nav{min-height:59px}body .site-preview-header .nav .wordmark{font-size:clamp(1.15rem,5.7vw,1.5rem)}body .site-preview-header .nav-menu summary{width:44px;height:44px}}
+body .nav .wordmark{font:900 24px/1 Arial,sans-serif;letter-spacing:-.055em;color:#17363a}
+body:has(.campaign-gallery-page),body:has(.page-intro),body.layout-narrow{background:#f4f6f2}
+body .wrap .card{border-radius:5px;box-shadow:0 8px 25px #12383a0d}
+body:is([data-screen=past_campaigns],[data-screen=terms],[data-screen=privacy],[data-screen=how_it_works],[data-screen=faqs],[data-screen=contact]) .wrap>.card{background:transparent;border:0;padding:0;box-shadow:none}
+body:is([data-screen=past_campaigns],[data-screen=terms],[data-screen=privacy],[data-screen=how_it_works],[data-screen=faqs],[data-screen=contact]) .wrap{width:min(1200px,calc(100% - 56px));max-width:1200px;margin-inline:auto;padding:0}
+body .card :is(.page-intro,.embedded-payment-heading,.campaign-identity){background:#e7f2ef;border-color:#bfd1d1}
+body:is([data-screen=past_campaigns],[data-screen=terms],[data-screen=privacy],[data-screen=how_it_works],[data-screen=faqs],[data-screen=contact]) .wrap>.card :is(.page-intro,.hero:first-child){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);align-items:center;gap:24px;text-align:left!important;padding-block:clamp(36px,6vw,80px) clamp(22px,4vw,44px);background:#e7f2ef;box-shadow:0 0 0 100vmax #e7f2ef;clip-path:inset(0 -100vmax);border-bottom:1px solid #bfd1d1}
+body:is([data-screen=past_campaigns],[data-screen=terms],[data-screen=privacy],[data-screen=how_it_works],[data-screen=faqs],[data-screen=contact]) .wrap>.card :is(.page-intro,.hero:first-child)>:only-child{grid-column:1/-1}
+@media(max-width:720px){body:is([data-screen=past_campaigns],[data-screen=terms],[data-screen=privacy],[data-screen=how_it_works],[data-screen=faqs],[data-screen=contact]) .wrap{width:calc(100% - 36px)}body:is([data-screen=past_campaigns],[data-screen=terms],[data-screen=privacy],[data-screen=how_it_works],[data-screen=faqs],[data-screen=contact]) .wrap>.card :is(.page-intro,.hero:first-child){grid-template-columns:minmax(0,1fr);gap:10px;padding-block:26px 24px}body .card .page-title{font-size:clamp(2rem,8.4vw,3.6rem)}}
+body .card .page-title{font:770 clamp(2rem,5.3vw,5rem)/.98 Arial,sans-serif;letter-spacing:-.065em}
+body .card .page-title span{font:italic 500 1em/1 Georgia,serif;color:#006e61}
+body.layout-narrow .card .hero h1{font-family:Arial,"Segoe UI",sans-serif;letter-spacing:-.065em;line-height:1.04}
+body.layout-narrow .card .secondary{background:#fbfdfc;border-color:#bfd1d1}
+body .received-ticket-number{display:inline-flex;justify-content:center;min-width:2.75em;padding:5px 11px;background:#b9ddd5;color:#103f39;border:1px solid #91b9b0;border-radius:4px}
+body .campaign-picker{background:#f4f6f2}
+body .public-ticket-layer{position:relative;isolation:isolate;overflow:visible}
+body .public-ticket-layer>.scene{position:absolute;z-index:-1;top:0;left:50%;width:100vw;height:100%;transform:translateX(-50%);pointer-events:none}
+body:has(.public-ticket-layer){overflow-x:clip}
+body .faq-list{max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:clamp(20px,4vw,56px)}
+body .faq-section{border-top:3px solid #5d8f91;padding-block:16px;gap:0}
+body .faq-section:nth-child(2n){border-color:#a3442c}
+body .faq-item{border-inline:0;border-radius:0;background:transparent}
+body .faq-item:last-child{border-bottom:1px solid #bfd1d1}
+body .faq-item summary{padding:11px 0}
+body .steps-grid{max-width:900px;grid-template-columns:minmax(0,1fr);gap:12px;margin-inline:0}
+body .step-card{background:transparent;border:0;border-bottom:1px solid #bfd1d1;box-shadow:none}
+body[data-screen=admin_charity_entries] .entry-summary>div{background:#c5dfdb;border:1px solid #a7c7c1;color:#153d3a}
+body .entry-import-disclosure{margin-block:8px}body .entry-import-disclosure>summary{display:inline-flex;cursor:pointer}body .entry-import-disclosure>summary::-webkit-details-marker{display:none}
+@media(max-width:720px){body .faq-list{grid-template-columns:minmax(0,1fr);gap:13px}body .entry-toolbar{column-gap:8px;row-gap:6px}body :is(.entry-toolbar,.entry-import,.entry-table-scroll) :is(button,.btn,.pill){padding:5px 7px;min-height:33px;font-size:clamp(.65rem,2.7vw,.73rem);line-height:1.15}body .entry-records-table{font-size:.76rem;line-height:1.35}body .entry-records-table :is(td,th){padding:6px 4px}body .entry-records-table :is(td,th):first-child{padding-inline:3px}body .entry-records-table td:is([data-label=Name],[data-label=Email]){white-space:normal;min-width:7em;max-width:11.5em;overflow-wrap:anywhere}}
+</style>
    <script>
      document.addEventListener("click", event => {
        if (event.target instanceof Element && event.target.closest(".nav")
@@ -2110,29 +2163,441 @@ LAYOUT = """
    {% if stripe_checkout_preconnect %}
      <link rel="preconnect" href="https://checkout.stripe.com">
    {% endif %}
-   </head>
-   <body class="{{ layout_mode }}">
-       <nav class="nav">
+   {% raw %}<style>
+
+
+:root{--ink:#102e2b;--muted:#50675f;--teal:#00b8a9;--deep:#00685d;--line:#ccdcd4;--paper:#f8faf5;--white:#fff;--mint:#dcefe8;--lime:#def59b;--dark:#102f2a;--serif:Georgia,'Times New Roman',serif;--sans:'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:96px}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.62 var(--sans)}h1,h2,h3,p,ul,ol{margin:0}h1,h2,h3{line-height:1.08}h1,h2{font-family:var(--serif);font-weight:500;letter-spacing:-.055em}h1{font-size:clamp(2.8rem,7vw,6.5rem)}h2{font-size:clamp(2rem,4vw,3.65rem)}h3{font-size:1.17rem}a{color:var(--deep);text-underline-offset:4px}a:hover{text-decoration-thickness:2px}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}:focus-visible{outline:3px solid var(--deep);outline-offset:4px}img{max-width:100%}.shell{width:min(1240px,calc(100% - clamp(32px,10vw,144px)));margin:auto}.narrow{max-width:770px}.muted,.lede{color:var(--muted)}.lede{font-size:clamp(1rem,1.8vw,1.23rem);max-width:57ch}.stack{display:grid;gap:16px}.cluster{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.section{padding-block:clamp(40px,7.5vw,100px)}.section+.section{border-top:1px solid var(--line)}.section-head{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:27px}.section-head p{margin-top:9px}.mini{font-size:.86rem;color:var(--muted)}.tag{display:inline-flex;padding:4px 11px;border-radius:999px;background:var(--mint);color:var(--ink);font-weight:650;font-size:.82rem}.label{font:700 .77rem/1.4 var(--sans);letter-spacing:.105em;text-transform:uppercase;color:var(--deep)}.page-intro{padding-block:clamp(40px,8vw,104px) clamp(28px,4.6vw,58px);border-bottom:1px solid var(--line)}.page-intro h1{max-width:18ch;font-size:clamp(2.7rem,6.4vw,5.6rem)}.page-intro .lede{margin-top:17px}.skip{position:absolute;top:-100px;z-index:100}.skip:focus{top:10px;background:white;padding:10px}
+.top{position:sticky;top:0;z-index:15;background:rgba(248,250,245,.97);border-bottom:1px solid var(--line)}.nav{width:min(1440px,calc(100% - 56px));min-height:77px;margin:auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px}.wordmark{font:900 24px/1 var(--sans);letter-spacing:-.055em;color:#12313d;text-decoration:none;white-space:nowrap}.wordmark span{color:var(--teal)}.navlinks{display:flex;justify-content:center;gap:clamp(10px,2vw,28px)}.nav a:not(.wordmark),.menu button{font-size:.92rem;font-weight:650;text-decoration:none;color:var(--ink)}.navlinks a[aria-current=page]{text-decoration:underline;text-decoration-color:var(--teal);text-decoration-thickness:2px}.navright{display:flex;align-items:center;gap:12px}.nav .partner{border:1px solid var(--line);border-radius:999px;padding:8px 14px}.menu{position:relative}.menu summary{cursor:pointer;list-style:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;font-size:20px}.menu summary::-webkit-details-marker{display:none}.menu[open] summary{background:var(--mint)}.menu-panel{position:absolute;right:0;top:calc(100% + 12px);min-width:220px;max-height:calc(100dvh - 86px);overflow:auto;padding:12px;background:white;box-shadow:0 18px 60px #102e2b24;border:1px solid var(--line);border-radius:14px;display:grid;gap:3px}.menu-panel a{padding:7px 10px}.menu-panel a:hover{background:var(--mint);border-radius:6px}.menu-panel .partner{justify-self:start;margin-top:4px}.preview{background:#eef3e8;border-bottom:1px solid var(--line);padding:7px 0;font-size:.8rem}.preview .shell{display:flex;justify-content:space-between;align-items:center;gap:10px}.preview button{font-size:inherit;border:0;background:none;color:var(--deep);text-decoration:underline;text-underline-offset:3px;padding:4px}
+.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-align:center;border-radius:999px;padding:10px 20px;border:1px solid var(--deep);font-weight:700;text-decoration:none;color:white;background:var(--deep);line-height:1.25}.btn:hover{background:#004e46;color:white}.btn.alt{color:var(--ink);background:transparent;border-color:#91aca0}.btn.alt:hover{background:var(--mint)}.btn.light{background:var(--lime);border-color:var(--lime);color:var(--ink)}.btn.light:hover{background:white}.btn.small{min-height:36px;padding:7px 13px;font-size:.86rem}.link-button{background:none;padding:0;border:0;color:var(--deep);text-decoration:underline;text-underline-offset:3px}
+.hero{padding:clamp(40px,7vw,102px) 0;background:#eff6ee;border-bottom:1px solid var(--line);overflow:hidden}.hero-grid{display:grid;grid-template-columns:1.22fr .78fr;align-items:center;gap:clamp(24px,5vw,72px)}.hero h1{margin:0 0 21px;max-width:13ch}.hero h1 em{color:var(--deep);font-weight:500}.hero .lede{max-width:45ch}.hero .cluster{margin-top:28px}
+.art{isolation:isolate;position:relative;display:grid;place-items:center;min-height:clamp(250px,36vw,460px);overflow:hidden;border-radius:8px 120px 8px 8px;background:#d9eee2}.art::before,.art::after{content:'';position:absolute;width:70%;aspect-ratio:1;border:1px solid #4f9d8775;border-radius:50%}.art::before{left:-17%;bottom:-24%}.art::after{right:-23%;top:-17%}.ticket{position:absolute;width:62%;aspect-ratio:1.7;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(12px,2.5vw,30px);border-radius:12px;box-shadow:0 20px 35px #072e2333;mask:radial-gradient(circle at 0 50%,transparent 8px,#000 8.5px),radial-gradient(circle at 100% 50%,transparent 8px,#000 8.5px);mask-composite:intersect}.ticket.back{transform:translate(8%,-20%) rotate(13deg);background:var(--lime);border:1px solid #a2b96b}.ticket.front{transform:translate(-8%,10%) rotate(-13deg);background:#07594c;color:#effcf6;border:1px solid #0e725e}.ticket b{font:500 clamp(2.3rem,6.4vw,6rem)/.95 var(--serif);letter-spacing:-.1em}.ticket small{font-size:clamp(.6rem,1.05vw,.86rem);letter-spacing:.13em;text-transform:uppercase}.ticket.front::after{content:'';position:absolute;right:18%;top:0;bottom:0;border-left:1px dashed #c3e9d8b3}
+.live-strip{display:grid;grid-template-columns:1fr auto;align-items:center;gap:20px;padding:23px 26px;background:white;border:1px solid var(--line);border-radius:10px}.live-strip strong{display:block;font-size:1.06rem}.live-strip p{margin:3px 0 0}.grid{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}.tile,.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:clamp(17px,3vw,32px)}.tile{display:flex;flex-direction:column;gap:12px}.tile p{flex:1}.archive-tile{padding:0;overflow:hidden}.archive-tile .tile-body{padding:20px 23px;display:grid;gap:10px}.archive-mark{min-height:136px;padding:20px;display:grid;align-items:center;justify-items:center;background:var(--mint);font:500 3.4rem/1 var(--serif);color:var(--deep);letter-spacing:-.07em}.archive-tile:nth-child(3n + 2) .archive-mark{background:#e8edd0}.archive-tile:nth-child(3n) .archive-mark{background:#dceaf0}.band{background:var(--dark);color:white;padding:clamp(36px,6vw,72px) 0}.band p,.band .mini{color:#bee0d1}.band .section-head{margin:0}.band a:not(.btn){color:#d9f4ac}.how-preview{display:grid;grid-template-columns:.85fr 1.15fr;gap:clamp(28px,6vw,90px);align-items:start}.how-preview .lede{margin:12px 0 20px}.steps{list-style:none;padding:0;border-top:1px solid var(--line)}.steps>li{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:18px 0;border-bottom:1px solid var(--line)}.step-no{display:grid;place-items:center;border-radius:50%;height:38px;width:38px;background:var(--mint);font-weight:700;color:var(--deep)}.steps h3{margin:4px 0 6px}.steps p{color:var(--muted)}
+.split{display:grid;grid-template-columns:minmax(180px,.75fr) minmax(0,1.55fr);gap:clamp(20px,6vw,86px);align-items:start}.side-links{display:grid;gap:8px;position:sticky;top:96px}.side-links a{padding:8px 10px;background:#eef4ec;border-radius:5px;text-decoration:none}.faq-group+ .faq-group{margin-top:30px}.faq-group h2{margin:0 0 15px;font-size:2rem}.faq-item{border-top:1px solid var(--line)}.faq-item:last-child{border-bottom:1px solid var(--line)}.faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0;font-weight:680;cursor:pointer;list-style:none}.faq-item summary::after{content:'+';font-size:1.3rem;color:var(--deep)}.faq-item[open] summary::after{content:'−'}.faq-answer{color:var(--muted);padding:0 26px 17px 0}.faq-answer p+p,.legal p+p{margin-top:10px}.legal-content{display:grid;gap:18px;overflow-wrap:anywhere}.legal-content h2,.legal-content h3{font:700 1.22rem/1.25 var(--sans);letter-spacing:0;margin:0 0 7px}.legal .legal-divider{width:100%;border:0;border-top:1px solid var(--line)}.legal ul{padding-left:24px}
+.contact-block{padding:clamp(30px,6vw,68px) 0;background:var(--mint);border-top:1px solid var(--line)}.contact-block .lede{margin:13px 0 17px}.contact-block .contact-grid{display:grid;grid-template-columns:.82fr 1.18fr;gap:clamp(22px,5vw,78px);align-items:start}.contact-block a{overflow-wrap:anywhere}.contact-form{display:grid;gap:15px}.contact-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:stretch;gap:14px}.contact-fields .message{display:grid;grid-template-rows:auto 1fr}.contact-fields textarea{height:100%;min-height:125px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}label{display:grid;gap:4px;font-size:.9rem;font-weight:650}input:not([type=checkbox],[type=radio]),textarea,select{padding:9px 10px;min-height:42px;width:100%;min-width:0;background:white;color:var(--ink);border:1px solid #aabeaf;border-radius:7px}textarea{min-height:105px;resize:vertical}.check{display:flex;align-items:start;gap:8px}.check input{margin-top:6px;accent-color:var(--deep)}.notice{padding:13px 15px;background:#edf6ee;border-left:3px solid var(--deep);border-radius:5px;font-size:.92rem}.notice[hidden]{display:none}
+.flow{max-width:1060px}.flow .page-intro{padding-top:42px}.flow .page-intro h1{font-size:clamp(2.4rem,5vw,4.4rem)}.progress{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:25px 0}.progress li{border-top:3px solid var(--line);padding-top:5px;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}.progress li.done,.progress li[aria-current=step]{border-color:var(--deep);color:var(--deep)}.progress li[aria-current=step]{font-weight:750}.flow-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr);gap:20px;align-items:start}.flow-grid aside p{margin-top:8px}.price{font-family:var(--serif);font-size:2.4rem;line-height:1.1}.ticket-numbers{display:flex;gap:10px;flex-wrap:wrap}.ticket-number{display:grid;place-items:center;background:var(--mint);color:var(--deep);border:1px dashed #73a99b;border-radius:10px;min-width:72px;min-height:62px;font:500 2.15rem var(--serif)}.summary-list{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0}.summary-list dt,.summary-list dd{margin:0}.summary-list dd{font-weight:650}
+.ops{display:grid;grid-template-columns:225px minmax(0,1fr);gap:25px;padding-block:35px 60px}.ops aside{align-self:start;display:grid;gap:5px;position:sticky;top:95px}.ops aside a{display:block;padding:8px 10px;text-decoration:none;border-radius:5px}.ops aside a[aria-current=page]{background:var(--mint);font-weight:700}.ops-head{margin-bottom:21px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end}.ops-head h1{font-size:clamp(2.2rem,5vw,4rem);margin-top:7px}.ops-head p{margin-top:8px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stats>div{background:var(--mint);border-radius:8px;padding:12px}.stats b{display:block;font-size:1.35rem}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:.88rem}th,td{padding:10px 8px;border-block-end:1px solid var(--line)}thead th{color:var(--muted);background:#f0f6ee}.table-scroll a{margin-right:7px}.settings{display:grid;gap:13px}.settings details{background:white;border:1px solid var(--line);border-radius:8px;padding:13px 16px}.settings summary{cursor:pointer;font-weight:700}.settings .form-grid{margin-top:12px}.inventory{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px}.inventory span{background:var(--mint);border-radius:5px;text-align:center;padding:5px;font-size:.84rem}.inventory .taken{background:#f8e4de;color:#87352b;text-decoration:line-through}
+footer{background:var(--dark);color:#e6f3ed}.foot{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:20px;padding-block:35px}.foot .wordmark{color:white}.foot div{display:grid;align-content:start;justify-items:start;gap:8px}.foot a:not(.wordmark){color:#dceee1;font-size:.92rem}.foot small{color:#c5d8ce}.foot-tail{border-top:1px solid #416056;padding:13px 0 20px;color:#c5d8ce}.foot-tail a{color:inherit}
+dialog{width:min(650px,calc(100% - 30px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--line);border-radius:13px;background:var(--paper);color:var(--ink);padding:22px;box-shadow:0 25px 75px #0004}dialog::backdrop{background:#122e29a8}.dialog-head{display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:15px}.dialog-head h2{font-size:2rem}.routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.routes .panel{padding:13px}.routes a{display:block;padding:4px 0}.bottom-text{margin-top:15px}
+@media(max-width:1030px){.nav{gap:10px;width:calc(100% - 36px)}.navlinks{gap:12px}.nav a:not(.wordmark){font-size:.86rem}}
+@media(max-width:900px){.navlinks,.navright>.partner{display:none}.nav{grid-template-columns:1fr auto;min-height:64px}.navright{justify-content:end}.hero-grid{gap:25px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ops{grid-template-columns:170px 1fr}}
+@media(max-width:690px){.hero-grid,.how-preview,.grid,.split,.contact-block .contact-grid,.flow-grid,.ops{grid-template-columns:1fr}.hero h1{max-width:13ch}.art{min-height:255px;border-top-right-radius:74px}.ticket{width:54%}.section-head,.live-strip{display:grid;align-items:start}.live-strip{grid-template-columns:1fr}.side-links,.ops aside{position:static;display:flex;flex-wrap:wrap}.ops aside a{padding:4px 7px;font-size:.85rem}.contact-fields{grid-template-columns:1fr}.foot{grid-template-columns:repeat(2,minmax(0,1fr))}.foot>div:first-child{grid-column:1/-1}.flow-grid aside{grid-row:1}.progress li{font-size:.68rem}.form-grid{grid-template-columns:1fr}.ticket.front b{font-size:3.4rem}}
+@media(max-width:390px){.routes,.stats{grid-template-columns:1fr}.preview .shell{font-size:.74rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important}}
+
+#toast{position:fixed;z-index:30;bottom:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);background:#102f2a;color:white;border-radius:10px;padding:12px 16px;box-shadow:0 10px 24px #0004}
+.campaign-picker-button{font-size:.92rem;font-weight:700;color:var(--ink);text-decoration:none;white-space:nowrap}.campaign-picker-button:hover{text-decoration:underline}.menu-panel .campaign-picker-button{text-align:left;padding:7px 10px}
+
+
+:root{--ink:#192421;--muted:#526158;--teal:#00b8a9;--deep:#006e61;--line:#d3d7ce;--paper:#fcfbf5;--mint:#e3f2ea;--dark:#192e28;--sans:Arial,'Segoe UI',sans-serif}
+.top{background:#fcfbf5}.nav{min-height:72px}.nav .wordmark{font-family:'Segoe UI',system-ui,sans-serif}.nav .partner{border-radius:5px}.menu summary{border-radius:5px}.preview{background:#f1eee6}.btn{border-radius:5px;padding-inline:17px}.btn.alt{border-color:#839c8f}.tag{border-radius:4px}
+h1,h2{font-family:var(--sans);font-weight:770;line-height:.98;letter-spacing:-.065em}.section-head{align-items:start}.section-head p{margin-top:12px}
+.ed-hero{padding:clamp(31px,6vw,82px) 0 clamp(24px,4vw,58px);border-bottom:1px solid var(--line)}.ed-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,.38fr);gap:clamp(20px,5vw,75px);align-items:end}.ed-head h1{font-size:clamp(3rem,8.6vw,8.15rem);max-width:12ch}.ed-head h1 span{display:block;color:var(--deep);font:500 1.06em/.9 var(--serif);font-style:italic;letter-spacing:-.075em}.ed-summary{display:grid;gap:20px;padding:0 0 10px 22px;border-left:1px solid var(--line)}.ed-summary .lede{font-size:clamp(1rem,1.5vw,1.18rem)}
+.ed-band{background:#d6f1e5;margin-top:clamp(22px,4vw,46px);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:clamp(15px,3vw,31px);border-left:5px solid var(--deep)}.ed-band h2{font-size:clamp(1.6rem,3vw,2.7rem);margin-bottom:5px}.ed-band .cluster{gap:8px}
+.ed-guide{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,6vw,100px);align-items:stretch}.ed-guide article,.ed-guide aside{padding:clamp(18px,4vw,45px) 0;border-top:1px solid var(--line)}.ed-guide aside{background:#efedf9;border-top:0;padding-inline:clamp(16px,4vw,45px)}.ed-guide h2{margin-bottom:16px}.ed-guide .lede{margin-bottom:19px}
+.page-intro{padding-block:clamp(36px,6vw,80px) clamp(22px,4vw,44px)}.page-intro .shell{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);align-items:end;gap:24px}.page-intro .shell>h1:only-child{grid-column:1/-1}.page-intro .lede{margin-top:0;border-left:2px solid #a6d8c5;padding-left:15px}
+.ed-index{display:grid;border-top:1px solid var(--line)}.ed-archive-row{display:grid;grid-template-columns:56px minmax(0,1.1fr) minmax(0,.9fr) auto;align-items:center;gap:16px;padding:17px 0;border-bottom:1px solid var(--line)}.ed-archive-row .archive-mark{min-height:46px;min-width:53px;padding:5px;font-size:1.2rem;background:var(--mint)}.ed-archive-row a{white-space:nowrap}.ed-archive-row h3{font-size:clamp(1rem,2vw,1.45rem)}.ed-faq{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}.ed-faq .faq-group{margin:0;padding:18px 0;border-top:3px solid var(--deep)}.ed-faq .faq-group h2{font-size:1.62rem}.ed-faq .faq-group:nth-child(2n){border-color:#a7a0cd}
+.contact-block{background:#f0f3e8}.contact-block .panel,.flow .panel{border-radius:4px}.contact-block .contact-grid{grid-template-columns:.7fr 1.3fr}.contact-block h2{font-size:clamp(2rem,4vw,3rem)}.ops{grid-template-columns:1fr;gap:11px}.ops aside{position:static;display:flex;flex-wrap:wrap;align-items:center;background:#f0f3eb;border-block:1px solid var(--line);padding:8px;gap:4px}.ops aside a{padding:5px 7px;font-size:.83rem}.ops-head h1{font-size:clamp(2.3rem,6vw,4rem)}.inventory span,.panel,.tile{border-radius:5px}.flow .page-intro{border-bottom:0}
+@media(max-width:720px){.ed-head,.ed-guide,.ed-faq,.page-intro .shell,.contact-block .contact-grid{grid-template-columns:1fr}.ed-summary{padding-left:0;border:0;gap:12px}.ed-band{grid-template-columns:1fr}.page-intro .lede{border:0;padding:0}.ed-archive-row{grid-template-columns:45px 1fr;gap:7px 12px}.ed-archive-row .archive-mark{grid-row:1/4;min-width:0}.ed-archive-row p,.ed-archive-row a{grid-column:2}.ed-faq{gap:14px}.ed-head h1{font-size:clamp(2.6rem,12vw,5.2rem)}}
+
+:root{--dark:#006e61}
+footer{background:var(--deep)}.foot-tail{border-color:#96cbbd;color:white;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.foot-tail img{display:block;width:120px;min-height:24px}.foot a:not(.wordmark),.foot small{color:white}.btn,.nav .partner,.tag,.menu summary{border-radius:6px}
+.ed-head{align-items:start}.ed-head-copy{display:grid;gap:22px}.ed-summary{align-self:center;padding-block:0}.home-intro-actions{margin-top:2px}.ed-head h1 span,.page-intro h1 .accent{color:var(--deep);font-family:var(--serif);font-weight:500;font-style:italic}.page-intro h1 .accent{white-space:normal}.page-intro .shell{align-items:center}.page-intro h1{overflow-wrap:anywhere}
+.campaign-grid{display:flex;justify-content:center;flex-wrap:wrap;align-items:stretch}.campaign-grid .archive-tile{width:calc((100% - 36px)/3);min-width:0}.archive-tile{display:flex;flex-direction:column;gap:0}.archive-tile .tile-body{display:flex;flex-direction:column;flex:1;gap:9px}.tile-body .prize{font-weight:700;color:var(--deep);flex:none}.tile-body .tile-action{margin-top:auto;align-self:start}.tile-art{display:grid;min-height:150px;place-items:center;position:relative;background:var(--mint);color:var(--deep);text-align:center;overflow:hidden}.tile-art b{font:italic 500 clamp(2.2rem,4vw,4.45rem)/1 var(--serif);position:relative}.tile-art::before{content:'';position:absolute;left:50%;width:135px;aspect-ratio:1;border:1px solid #a2cbbb;border-radius:50%;transform:translateX(-50%)}.tile-art img{display:block;width:100%;height:174px;object-fit:cover}.archive-tile:nth-child(3n+2) .tile-art{background:#efedf9}.archive-tile:nth-child(3n) .tile-art{background:#e8efe0}
+.recent-index{margin-top:21px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-block:13px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.recent-more{font-weight:700;color:var(--deep)}.payment-foot{display:flex;align-items:baseline;gap:9px;color:var(--muted);font-size:.95rem}.payment-lock{flex:none;width:13px;height:10px;border:1.5px solid currentColor;border-radius:2px;position:relative}.payment-lock::before{content:'';position:absolute;left:2px;right:2px;height:6px;bottom:100%;border:1.5px solid currentColor;border-bottom:0;border-radius:6px 6px 0 0}
+.ops.manage-layout{grid-template-columns:minmax(0,1fr)}.manage-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(110px,.65fr) minmax(112px,.65fr) minmax(0,1.7fr);align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.manage-row:last-child{border:0}.manage-row h3{overflow-wrap:anywhere}.manage-row .cluster{gap:8px}.manage-columns{font-size:.86rem;font-weight:700;color:var(--muted)}
+.entry-stats{grid-template-columns:repeat(2,minmax(0,1fr));width:min(420px,100%);margin-inline:auto;text-align:center}.entry-actions{justify-content:space-between}.entry-search{margin-bottom:5px}.entry-search>summary{cursor:pointer;color:var(--deep);font-weight:700}.entry-search form{margin-top:8px;display:flex;align-items:end;gap:8px;flex-wrap:wrap}.entry-search label{flex:1;min-width:min(200px,100%)}.paid-field{align-self:end;min-height:42px;align-items:center}.paid-field input{margin-top:0}
+.inventory-toolbar{width:100%}.inventory-toolbar button{margin-left:auto}.campaign-feature{align-items:start}.campaign-poster{min-height:250px;aspect-ratio:4/5;display:grid;align-content:space-between;gap:20px;padding:25px;border-radius:5px;background:linear-gradient(145deg,#d7efe4,#eef3df);color:var(--ink);position:relative;overflow:hidden}.campaign-poster::before{content:'';position:absolute;border:1px solid #9dc5ad;width:76%;aspect-ratio:1;right:-12%;bottom:-13%;border-radius:50%}.campaign-poster strong{font:italic 500 clamp(2rem,5vw,4rem)/.98 var(--serif);position:relative;overflow-wrap:anywhere}.campaign-poster img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}.campaign-poster .tag{position:relative;justify-self:start}.campaign-progress{display:grid;gap:6px}.campaign-progress p{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.campaign-progress progress{width:100%;height:12px;accent-color:var(--deep)}
+.checkout-flat{max-width:790px;margin-inline:auto;grid-template-columns:minmax(0,1fr)}.checkout-flat>.panel{padding:clamp(16px,4vw,34px);background:var(--paper);border-color:var(--line)}.checkout-facts{border-block:1px solid var(--line);padding-block:12px}.answer-grid .answer{text-align:center;display:grid;justify-items:center;gap:8px;cursor:pointer;padding:15px}.answer input{margin:0}.answer:has(input:checked){background:var(--mint);border-color:var(--deep)}
+.wheel-wrap{width:min(255px,84%);aspect-ratio:1;position:relative;margin:18px auto}.wheel-face{position:absolute;inset:0;border:6px solid #f7fbf6;border-radius:50%;box-shadow:0 0 0 1px #588f83,0 12px 22px #182e2623;background:conic-gradient(#007e6f 0deg 45deg,#d9ecdf 45deg 90deg,#168d7b 90deg 135deg,#bfded4 135deg 180deg,#0c655c 180deg 225deg,#dff0e4 225deg 270deg,#248e81 270deg 315deg,#eaf3dc 315deg);transform:rotate(22deg)}.wheel-face.is-spinning{animation:wheel-spin 1.15s cubic-bezier(.13,.6,.2,1) forwards}.wheel-face span{position:absolute;left:50%;top:50%;color:white;font-weight:800;text-shadow:0 1px 3px #103a32;transform:translate(-50%,-50%) rotate(calc(var(--slot)*45deg)) translateY(-82px) rotate(calc(var(--slot)*-45deg))}.wheel-pin{position:absolute;z-index:1;width:25px;height:25px;left:50%;top:-9px;transform:translateX(-50%);background:var(--deep);clip-path:polygon(0 0,100% 0,50% 100%)}.wheel-centre{position:absolute;inset:37%;display:grid;place-items:center;border-radius:50%;background:#fcfbf5;color:var(--deep);box-shadow:0 1px 10px #193e3840;font-weight:800}.center{text-align:center;justify-content:center}.ticket-numbers.center{justify-content:center}.result-layout>.panel{position:relative;overflow:hidden}.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}.confetti i{position:absolute;left:var(--left);top:-14px;width:6px;height:11px;background:var(--color);animation:confetti-fall var(--duration) ease-out var(--delay) both}
+@keyframes wheel-spin{to{transform:rotate(1136deg)}}@keyframes confetti-fall{to{transform:translate(var(--drift),370px) rotate(610deg);opacity:0}}
+.picker-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:11px}.picker-tile{display:grid;gap:7px;padding:9px;border:1px solid var(--line);border-radius:6px;text-decoration:none;font-weight:700}.picker-tile .tile-art{padding:9px;min-height:86px}.picker-tile .tile-art b{font-size:2.15rem}.scenario-tools{grid-column:1/-1;display:flex;gap:7px;flex-wrap:wrap;padding:8px 0}.scenario-tools [aria-pressed=true]{background:var(--mint)}
+@media(max-width:850px){.campaign-grid .archive-tile{width:calc((100% - 18px)/2)}.manage-row{grid-template-columns:repeat(2,minmax(0,1fr))}.manage-columns{display:none}.manage-row .cluster{grid-column:1/-1}.manage-row h3{grid-column:1/-1}}
+@media(max-width:640px){.ed-head-copy{gap:14px}.ed-summary{align-self:start}.campaign-grid .archive-tile{width:100%}.campaign-feature .campaign-poster{max-width:370px;margin:auto;width:100%}.wheel-face span{transform:translate(-50%,-50%) rotate(calc(var(--slot)*45deg)) translateY(-68px) rotate(calc(var(--slot)*-45deg))}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}.wheel-face.is-spinning{animation:none}}
+
+.ed-head{grid-template-areas:"heading summary" "actions summary";row-gap:19px}.ed-head>h1{grid-area:heading}.ed-head>.ed-summary{grid-area:summary;align-self:start;margin-top:0}.ed-head>.home-intro-actions{grid-area:actions}.ed-head{grid-template-areas:"heading summary" "actions ."} .ed-head>.ed-summary{align-self:center}
+@media(max-width:720px){.ed-head{grid-template-areas:"heading" "summary" "actions"}.ed-head>.ed-summary{align-self:start}}
+
+
+.archive-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.archive-grid .archive-tile{width:auto}
+.picker-tile .tile-art img{height:110px}
+@media(max-width:850px){.archive-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.archive-grid{grid-template-columns:minmax(0,1fr)}}
+
+.ed-head{row-gap:clamp(24px,3vw,42px)}
+#contact-us.standalone-contact{background:var(--paper);border-top:0}
+.entry-disabled{margin:0;padding:0;border:0;min-width:0;display:grid;gap:16px}
+.entry-disabled :is(input:not([type=checkbox]),select){background:#eef0ec;color:#687571;border-color:#d4dbd5;opacity:1}
+.entry-disabled .check{color:var(--muted)}
+.entry-disabled :is(input,select,button){cursor:not-allowed}
+.receipt-facts{grid-template-columns:max-content minmax(0,1fr);gap:8px 15px;overflow-wrap:anywhere}
+.checkout-flat[data-step="checkout"]>.panel{background:#fff}
+.picker-tiles{grid-template-columns:repeat(auto-fit,minmax(0,124px));justify-content:center}
+.picker-tile{width:124px;padding:7px;font-size:.86rem}.picker-tile .tile-art{min-height:70px}.picker-tile .tile-art img{height:78px}
+.reveal-wheel[hidden],.reveal-start[hidden],.reveal-result[hidden]{display:none!important}
+.reveal-wheel .wheel-wrap{width:min(220px,82%);margin:0 auto 11px}
+.reveal-wheel .wheel-face{border:10px solid #b9e0d4;box-shadow:0 18px 40px #143b3420,inset 0 0 0 1px #fff6;background:radial-gradient(circle at 30% 25%,#fff9,transparent 55%),radial-gradient(circle,transparent 60%,#12372f1c 61% 70%,transparent 71%),repeating-conic-gradient(from -90deg,#87caba 0deg 12deg,#deeee5 12deg 24deg);transform:rotate(0deg)}
+.reveal-wheel .wheel-face::after{content:'';position:absolute;inset:12px;border-radius:50%;background:repeating-conic-gradient(from -90deg,#fff5 0 1deg,transparent 1deg 12deg)}
+.reveal-wheel .wheel-centre{inset:calc(50% - 36px);border:7px solid #c1e3d9;background:radial-gradient(circle at 30% 30%,#fff,#edf4ee)}
+.reveal-wheel .wheel-pin{background:#008273;filter:drop-shadow(0 4px 3px #143b3440)}
+.reveal-start{margin:0 auto}.full-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999}
+
+
+.motion-controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.motion-strip{height:3px;position:absolute;inset:auto 0 0;background:var(--deep);transform:scaleX(0);transform-origin:left;pointer-events:none}
+.motion-strip[hidden]{display:none}
+.motion-step-nav{display:flex;gap:6px;flex-wrap:wrap;padding:.25rem 0;margin-bottom:.35rem}
+.motion-step-nav button{min-height:40px;min-width:40px;padding:5px;border:1px solid var(--line);border-radius:6px;color:var(--deep);background:var(--paper);font:700 .88rem var(--sans)}
+.motion-step-nav button[aria-current="step"]{background:var(--deep);color:white;border-color:var(--deep)}
+.motion-step-target{scroll-margin-top:112px}
+.motion-step-target:focus-visible{outline:2px solid var(--deep);outline-offset:3px}
+.motion-step-target[data-active]{background:linear-gradient(90deg,#d6f1e5,transparent 75%);border-radius:4px}
+@media(prefers-reduced-motion:no-preference){
+ body[data-motion=on] :is(.archive-tile,.picker-tile,.home-intro-actions .btn){transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease,background-color .22s ease}
+ body[data-motion=on] .archive-tile:focus-within,body[data-motion=on] .picker-tile:focus-visible{transform:translateY(-3px);box-shadow:0 10px 21px #163b3020;border-color:var(--deep)}
+ body[data-motion=on] .tile-art b,body[data-motion=on] .tile-art img{transition:transform .32s cubic-bezier(.2,.7,.2,1)}
+ body[data-motion=on] .faq-item[open] .faq-answer{animation:motion-in .24s ease both}
+ body[data-motion=on] progress[data-motion-seen]::-webkit-progress-value{animation:motion-fill .75s cubic-bezier(.2,.72,.25,1)}
+ body[data-motion=on] progress[data-motion-seen]::-moz-progress-bar{animation:motion-fill .75s cubic-bezier(.2,.72,.25,1)}
+ @media(hover:hover){
+  body[data-motion=on] :is(.archive-tile,.picker-tile):hover{transform:translateY(-4px);box-shadow:0 10px 21px #163b3020;border-color:var(--deep)}
+  body[data-motion=on] :is(.archive-tile,.picker-tile):hover :is(.tile-art b,.tile-art img){transform:scale(1.045)}
+  body[data-motion=on] .home-intro-actions .btn:hover{transform:translateY(-2px)}
+  body[data-motion=on] .navlinks a{position:relative}
+  body[data-motion=on] .navlinks a:not([aria-current])::after{content:'';position:absolute;inset:auto 0 -4px;height:1px;background:var(--deep);transform:scaleX(0);transform-origin:left;transition:transform .22s ease}
+  body[data-motion=on] .navlinks a:not([aria-current]):hover::after{transform:scaleX(1)}
+ }
+}
+@keyframes motion-in{from{opacity:.72}to{opacity:1}}
+@keyframes motion-fill{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+
+
+html{scroll-behavior:auto;scrollbar-gutter:stable}
+:root{--paper:#f8feff}.top{background:var(--paper)}
+
+:root{
+ --paper:#f8feff;
+ --ink:#16322e;
+ --muted:#4d6663;
+ --line:#c6dedb;
+ --mint:#e1f1ed;
+ --wash:#edf7f6;
+ --wash-strong:#d5eeea;
+ --wash-blue:#e8f2f6;
+}
+.top{background:var(--paper)}
+.preview{background:var(--wash);border-color:var(--line)}
+.ed-band{background:var(--wash-strong)}
+.ed-guide aside{background:var(--wash-blue)}
+.archive-tile:nth-child(3n+2) .tile-art{background:var(--wash-blue)}
+.archive-tile:nth-child(3n) .tile-art{background:var(--wash-strong)}
+.contact-block{background:var(--wash)}
+#contact-us.standalone-contact{background:var(--paper)}
+.side-links a,.ops aside,thead th{background:var(--wash)}
+.notice{background:var(--wash)}
+.ed-faq .faq-group:nth-child(2n){border-color:#86b9c8}
+.tile-art::before{border-color:#accfc9}
+.campaign-poster{background:linear-gradient(145deg,var(--wash-strong),var(--wash-blue))}
+.campaign-poster::before{border-color:#a1c9c2}
+.btn.alt{border-color:#7fa39e}
+.btn.alt:hover,.menu-panel a:hover{background:var(--mint)}
+input:not([type=checkbox],[type=radio]),textarea,select{border-color:#a6c3bf}
+.entry-disabled :is(input:not([type=checkbox]),select){background:#edf3f3;border-color:#cadbdb}
+.reveal-wheel .wheel-centre{background:radial-gradient(circle at 30% 30%,#fff,var(--wash))}
+
+
+html{scrollbar-gutter:auto;scroll-behavior:auto}
+.preview{display:none}.top{background:var(--concept-nav);border-bottom:1px solid #12463925}
+#main{isolation:isolate;position:relative;overflow:hidden}
+#main>section{position:relative;z-index:1}.scene{position:absolute;z-index:0;display:block;inset:0;width:100%;height:100%;pointer-events:none}
+.ed-hero{padding:clamp(63px,7vw,105px) 0 clamp(58px,7.6vw,112px);border-color:#153a3028}
+.ed-hero>.ed-head{display:flex;position:relative;flex-direction:column;align-items:flex-start;gap:19px;z-index:1}
+.ed-hero .ed-head h1{position:relative;max-width:11ch;font-size:clamp(3rem,7.2vw,6.7rem);letter-spacing:-.071em}
+.ed-hero .ed-head h1 span{white-space:nowrap}
+.ed-hero .ed-summary{order:1;align-self:flex-start;max-width:44ch;border:0;padding:0}
+.ed-hero .home-intro-actions{order:2;margin-top:5px}
+.ed-hero::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--veil, #f8fdf096),transparent 69%);pointer-events:none}
+.ed-hero.spice-dark{--veil:#102c36bd}
+.spice-dark .ed-head h1{color:#f6fff5}.spice-dark .ed-head h1 span{color:#b8ebc8}.spice-dark .ed-summary p{color:#e6f2eb}
+.spice-dark .home-intro-actions .btn:not(.alt){background:#c9f1aa;color:#113c31;border-color:#c9f1aa}.spice-dark .home-intro-actions .btn.alt{color:#eef9f4;border-color:#abd0c3}
+.ed-hero.spice-center{--veil:transparent}
+.ed-hero.spice-center::before{background:radial-gradient(ellipse at 50% 47%,#fff7eb 0 18%,#fff7ebca 33%,transparent 68%)}
+.ed-hero.spice-center>.ed-head{align-items:center;text-align:center}.ed-hero.spice-center .ed-summary{align-self:center}.ed-hero.spice-center .home-intro-actions{justify-content:center}
+.archive-tile,.live-strip,.ed-guide article,.ed-guide aside{isolation:isolate}
+.archive-tile{background:white;box-shadow:0 5px 20px #153d3210}
+@media(max-width:720px){.ed-hero>.ed-head{gap:14px}.ed-hero::before{background:linear-gradient(90deg,var(--veil,#f8fdf0e3),transparent 96%)}.ed-hero .ed-head h1{font-size:clamp(2.8rem,10vw,4.5rem)}}
+:root{--concept-nav:#d3efe4}:root{--concept-nav:#d3efe4}
+body{background:#f5fbf7}
+.ed-hero::before{background:linear-gradient(90deg,#f6fbf3bf 0%,#f4faf09e 36%,#f3faed46 52%,#f4faf000 68%)}
+.ed-guide aside{background:#f8eeef;position:relative}
+.ed-band{background:#f8eeef;border-left-color:#632631}
+.archive-tile:nth-child(2n) .tile-art{background:#f8eeef}
+.archive-tile:nth-child(3n) .tile-art{background:#d9eee7}
+.ed-guide aside{box-shadow:inset 0 3px #632631}
+.ed-guide article{background:#f5fbf7dd}
+.section-head{position:relative}
+.menu-panel{background:#f6fbf8}:root{--concept-nav:#033744;--ink:#172829;--muted:#475755;--line:#84979164}
+body{background:#f4f3ef}
+.ed-hero::before{background:linear-gradient(90deg,#f4f6f2cf 0%,#f4f6f290 37%,#f4f6f231 51%,transparent 69%)}
+.ed-hero{border-color:#586e6735}
+.ed-guide article{background:#f4f3ef}
+.ed-guide aside,.ed-band{background:#eddde0;border-color:#632631}
+.ed-guide aside{box-shadow:inset 0 3px #632631}
+.archive-tile .tile-art,.campaign-grid .archive-tile .tile-art{background:#e5eff1}
+.archive-tile:nth-child(3n+2) .tile-art{background:#f2e5dd}
+.archive-tile:nth-child(3n) .tile-art{background:#e5eff1}
+.archive-tile{background:#fff;border-color:#83938f48;box-shadow:0 7px 22px #1835340e}
+.tile-art b{color:#033744;border-color:#03374443}
+footer{background:#033744}.foot-tail{border-color:#aaccc88a}
+.menu-panel{background:#faf9f5}
+
+.top .nav .navlinks>a:not(.wordmark),.top .navlinks>button,.top .nav .navright>.partner:not(.wordmark),.top .navright summary,.top .wordmark{color:#f8fbf8}.top .nav .navright>.partner,.top .navright summary{border-color:#ffffff50}.top .menu[open] summary{color:#033744}:root{--concept-nav:#033744;--line:#8eaab063}
+body{background:#edf6f7}
+.ed-hero::before{background:linear-gradient(90deg,#f8fcfcd9 0%,#f8fcfc9c 36%,#f8fcfc38 53%,transparent 70%)}
+.ed-hero{border-color:#608b8d49}
+.ed-guide article{background:transparent}
+.ed-guide aside,.ed-band{background:#dcecef;border-color:#a3442c}
+.ed-guide aside{box-shadow:inset 0 3px #a3442c}
+.archive-tile .tile-art,.campaign-grid .archive-tile .tile-art{background:#f2e5dd}
+.archive-tile:nth-child(3n+2) .tile-art{background:#ecd0c4}
+.archive-tile:nth-child(3n) .tile-art{background:#dcecef}
+.archive-tile .tile-art b{color:#a3442c;border-color:#a3442c54}
+.ed-guide aside :is(h2,h3){color:#14292c}.ed-guide aside :is(p,a){color:#394e50}.ed-hero::before{background:linear-gradient(90deg,#f4f6f2cf 0%,#f4f6f290 37%,#f4f6f231 51%,transparent 69%)}
+:root{--concept-nav:#d7e9e8}
+.top{background:#d7e9e8;border-color:#8aafb15c}
+.top .nav .navlinks>a:not(.wordmark),.top .navlinks>button,.top .nav .navright>.partner:not(.wordmark),.top .navright summary,.top .wordmark{color:#17363a}
+.top .nav .navright>.partner,.top .navright summary{border-color:#28585c54}
+footer{background:#d7e9e8;color:#17363a}
+.foot .wordmark,.foot a:not(.wordmark),.foot small,.foot-tail,.foot-tail a{color:#17363a}
+.foot-tail{border-color:#8aafb176}
+.ed-guide aside,.ed-band{background:#f7e9e2;border-color:#a3442c}
+.ed-guide aside{box-shadow:inset 0 3px #a3442c}
+.foot-tail .dmca-badge{font-size:.8rem;text-decoration:none;border:1px solid #28585c54;border-radius:4px;padding:4px 8px}.foot-tail .dmca-badge:hover{text-decoration:underline}body[data-entrant-theme]{--entrant-sea:#e7f2ef;--entrant-ivory:#f2efe5;--entrant-blue:#e3edf1;--entrant-rose:#f7e9e2;--entrant-coral:#a3442c;--entrant-line:#bfd1d1;--entrant-paper:#fbfdfc}
+body[data-entrant-theme] #main :is(.page-intro,.contact-block){--line:var(--entrant-line)}
+body[data-entrant-theme] #main .page-intro{background:linear-gradient(104deg,#f5f8f2 3%,var(--entrant-sea) 64%,#d9e8e7 100%);border-bottom:1px solid var(--entrant-line)}
+body[data-entrant-theme=live] #main .page-intro{background:var(--entrant-sea)}
+body[data-entrant-theme=past] #main .page-intro,body[data-entrant-theme=archive] #main .page-intro{background:var(--entrant-blue)}
+body:is([data-entrant-theme=terms],[data-entrant-theme=privacy]) #main .page-intro{background:var(--entrant-ivory)}
+body[data-entrant-theme] #main .page-intro .lede{border-color:#9dbfbd}
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main :is(.campaign-grid,.archive-grid) .tile-art{background:var(--entrant-rose)}
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main :is(.campaign-grid,.archive-grid) .archive-tile:nth-child(3n+2) .tile-art{background:#ecd0c4}
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main :is(.campaign-grid,.archive-grid) .archive-tile:nth-child(3n) .tile-art{background:var(--entrant-blue)}
+body[data-entrant-theme=live] #main .section+.section{background:var(--entrant-ivory);box-shadow:0 0 0 100vmax var(--entrant-ivory);clip-path:inset(0 -100vmax)}
+body[data-entrant-theme] #main .contact-block{background:var(--entrant-sea)}
+body[data-entrant-theme=contact] #main #contact-us.standalone-contact{background:transparent}
+body[data-entrant-theme] #main .contact-block .panel{background:var(--entrant-paper);border-color:var(--entrant-line);box-shadow:0 8px 25px #12383a0d}
+body[data-entrant-theme] #main .side-links a{background:var(--entrant-sea);border-color:var(--entrant-line)}
+body[data-entrant-theme] #main .ed-faq .faq-group{border-color:#5d8f91}
+body[data-entrant-theme] #main .ed-faq .faq-group:nth-child(2n){border-color:var(--entrant-coral)}
+body[data-entrant-theme] #main .faq-item[open]{background:var(--entrant-paper)}
+body[data-entrant-theme] #main .flow .page-intro{background:transparent;border:0;position:relative;isolation:isolate}
+body[data-entrant-theme] #main .flow .page-intro::before{content:"";position:absolute;inset:0;left:calc((100% - 100vw)/2);right:calc((100% - 100vw)/2);background:linear-gradient(104deg,#f5f8f2 3%,var(--entrant-sea) 64%,#d9e8e7 100%);z-index:-1}
+body[data-entrant-theme] #main .flow :is(.campaign-feature>.panel,.checkout-flat>.panel){background:var(--entrant-paper);border-color:var(--entrant-line);box-shadow:0 8px 25px #12383a0d}
+body[data-entrant-theme] #main .flow .campaign-poster{background:linear-gradient(145deg,var(--entrant-sea),var(--entrant-blue))}
+body[data-entrant-theme] #main .flow .campaign-poster strong{font-size:clamp(1.8rem,3vw,2.9rem);overflow-wrap:normal;word-break:normal;max-width:100%}
+body[data-entrant-theme=demo] #main .grid{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-entrant-theme=demo] #main .grid>article:last-child{display:none}@media(max-width:690px){body[data-entrant-theme=demo] #main .grid{grid-template-columns:1fr}}
+body[data-entrant-theme] #main .flow .answer:has(input:checked){background:var(--entrant-sea);border-color:var(--deep)}
+body[data-entrant-theme] #main .flow :is(.checkout-facts,.campaign-progress){border-color:var(--entrant-line)}
+body[data-entrant-theme] #main .flow .checkout-facts{background:var(--entrant-ivory);padding-inline:14px}
+body[data-entrant-theme] #main .flow .notice{background:var(--entrant-sea)}
+body[data-entrant-theme] #main .flow .result-layout .ticket-number{background:var(--entrant-rose);border-color:#debaa9;color:#6b362b}
+body[data-entrant-theme] #main .reveal-wheel .wheel-face{border-color:#c5dcda;background:radial-gradient(circle at 30% 25%,#fff9,transparent 55%),radial-gradient(circle,transparent 60%,#12372f1c 61% 70%,transparent 71%),repeating-conic-gradient(from -90deg,#91b3b7 0deg 11.25deg,#dcebea 11.25deg 22.5deg,#d6b6aa 22.5deg 33.75deg,#e8e9e1 33.75deg 45deg)}
+body[data-entrant-theme] #main .reveal-wheel .wheel-centre{background:radial-gradient(circle at 30% 30%,#fff,var(--entrant-sea))}
+.entrant-preview-open{display:none}body[data-entrant-theme] .entrant-preview-open{display:block;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:20;padding:8px 12px;border:1px solid #9bb9ba;border-radius:7px;background:#fafcfc;color:#16363b;font:700 .78rem var(--sans);box-shadow:0 4px 20px #16363b1a;cursor:pointer}
+body[data-entrant-theme] #preview-index .routes>div:last-child{display:none}
+body[data-entrant-theme=home] #main .ed-hero .ed-summary{max-width:none}
+body[data-entrant-theme=home] #main .ed-hero .ed-summary .lede{font-size:clamp(.84rem,3.65vw,1.0625rem)}
+body[data-entrant-theme=home] #main .ed-hero .ed-summary .lede span{display:block;white-space:nowrap}
+body[data-entrant-theme=home] #main .live-section-intro,body[data-entrant-theme=live] #main .page-intro .lede{font-size:clamp(1.075rem,1.3vw,1.19rem)}
+body[data-entrant-theme] #candidate-campaign-picker{background:var(--entrant-sea);border-color:var(--entrant-line)}
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main{background:var(--entrant-ivory)}
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main .page-intro{background:var(--entrant-sea);border-color:var(--entrant-line)}
+body[data-entrant-theme] #main .flow .page-intro{background:transparent;border:0}
+body[data-entrant-theme] #main .flow .page-intro::before{background:var(--entrant-sea);border-bottom:1px solid var(--entrant-line)}
+body[data-entrant-theme] #main :is(.contact-block,.side-links a,.flow .checkout-facts){background:var(--entrant-blue)}
+body[data-entrant-theme=live] #main .section+.section{background:var(--entrant-blue);box-shadow:0 0 0 100vmax var(--entrant-blue)}
+body[data-entrant-theme] #main .flow .campaign-poster{background:var(--entrant-blue)}
+body[data-entrant-theme=contact] #main #contact-us.standalone-contact{background:transparent}
+.entrant-preview-open,body[data-entrant-theme] .entrant-preview-open{display:block}
+body[data-entrant-theme] #preview-index .routes>div:last-child{display:block}:root{--hero-light-teal:#f4f6f2;--stats-teal:#c5dfdb;--received-teal:#b9ddd5}
+body[data-entrant-theme]{--entrant-ivory:var(--hero-light-teal)}
+body[data-entrant-theme] #candidate-campaign-picker{background:var(--hero-light-teal)}
+body[data-entrant-theme=live] #main>.section+.section{background:var(--hero-light-teal);box-shadow:0 0 0 100vmax var(--hero-light-teal)}
+#main .how-layout .steps{max-width:900px;text-align:left}
+#main .faq-layout .ed-faq{gap:clamp(20px,4vw,56px)}
+#main .admin-entry-stats>div{background:var(--stats-teal);border:1px solid #a7c7c1;color:#153d3a}
+body[data-entrant-theme] #main .flow .result-layout .ticket-number{background:var(--received-teal);border-color:#91b9b0;color:#103f39}body[data-entrant-theme]:not([data-entrant-theme=home]) #main>.ticket-scene{z-index:0}
+body[data-entrant-theme]:not([data-entrant-theme=home]) #main>:not(.scene){position:relative;z-index:1}
+body[data-entrant-theme=live] #main>.section+.section{background:transparent;box-shadow:none;clip-path:none}.ticket-reference-frame{position:fixed;left:-300vw;top:0;visibility:hidden;pointer-events:none}
+.ticket-reference-frame .ed-hero .ed-summary{max-width:none}
+.ticket-reference-frame .ed-hero .ed-summary .lede{font-size:clamp(.84rem,3.65vw,1.0625rem)}
+.ticket-reference-frame .ed-hero .ed-summary .lede span{display:block;white-space:nowrap}
+.ticket-reference-frame .live-section-intro{font-size:clamp(1.075rem,1.3vw,1.19rem)}
+footer .foot-tail{display:grid;justify-content:center;justify-items:center;gap:6px;padding:12px 0 17px;font-size:.72rem;line-height:1.4;text-align:center}
+footer .foot-tail .footer-copyright{white-space:nowrap}
+footer .foot-tail .footer-email{overflow-wrap:anywhere}
+footer .foot-tail .dmca-badge{padding:0;border:0;font-size:.68rem;line-height:1.15;text-decoration:none;justify-self:center;max-width:100%}
+footer .foot-tail .dmca-badge img{display:block;width:96px;height:auto;min-height:0}
+footer .foot-tail .dmca-badge img[hidden],footer .foot-tail .dmca-badge span[hidden]{display:none}
+footer .foot-tail .dmca-badge span{display:block;padding:3px 6px;border:1px solid #7c9d9e;border-radius:3px}@media(max-width:720px){
+body[data-entrant-theme=home] #main{--mobile-home-heading:clamp(1.7rem,6.4vw,2.4rem);--mobile-home-copy:clamp(.84rem,3.65vw,1.0625rem)}
+body[data-entrant-theme=home] #main :is(.section-head h2,.ed-guide h2){font-size:var(--mobile-home-heading);line-height:1.06}
+body[data-entrant-theme=home] #main :is(.ed-hero .ed-summary .lede,.section-head p,.ed-guide .lede){font-size:var(--mobile-home-copy);line-height:1.5}
+#main .entries-table-panel .entry-actions{display:flex;align-items:flex-start;justify-content:space-between;column-gap:8px;row-gap:6px}
+#main .entries-table-panel :is(.entry-actions>.cluster,.entry-bulk-actions){display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#main .entries-table-panel :is(.entry-actions,.entry-bulk-actions) .btn{padding:5px 7px;min-height:33px;font-size:clamp(.65rem,2.7vw,.73rem);line-height:1.15;white-space:nowrap}
+#main .entries-table-panel .entry-bulk-actions{padding-top:2px}
+}@media(max-width:720px){
+body[data-entrant-theme] .shell,.ticket-reference-frame .shell{width:calc(100% - 36px)}
+body[data-entrant-theme] .nav{min-height:59px;width:calc(100% - 36px)}
+body[data-entrant-theme] .nav .wordmark{font-size:clamp(1.15rem,5.7vw,1.5rem)}
+body[data-entrant-theme] .menu>summary{width:44px;height:44px}
+body[data-entrant-theme] .menu-panel{width:min(70vw,300px);max-height:calc(100dvh - 78px)}
+body[data-entrant-theme] .menu-panel :is(a,button){min-height:42px;display:flex;align-items:center}
+body[data-entrant-theme] #main>.section,.ticket-reference-frame>.section{padding-block:30px}
+body[data-entrant-theme] #main .page-intro{padding-block:26px 24px}
+body[data-entrant-theme] #main .page-intro .shell{gap:10px;align-items:start}
+body[data-entrant-theme] #main .page-intro h1{font-size:clamp(2rem,8.4vw,3.6rem);overflow-wrap:normal}
+body[data-entrant-theme] #main .page-intro .lede{font-size:1rem;line-height:1.5}
+body[data-entrant-theme=home] #main .ed-hero,.ticket-reference-frame .ed-hero{padding-block:39px 48px}
+body[data-entrant-theme=home] #main .ed-hero>.ed-head,.ticket-reference-frame .ed-hero>.ed-head{gap:15px}
+body[data-entrant-theme=home] #main .ed-hero h1,.ticket-reference-frame .ed-hero h1{font-size:clamp(2.48rem,10.7vw,4.4rem);line-height:.99}
+body[data-entrant-theme=home] #main .ed-hero::before{background:linear-gradient(91deg,#f4f6f2e6 0%,#f4f6f2b0 43%,#f4f6f24d 65%,transparent 86%)}
+body[data-entrant-theme] #main .home-intro-actions{gap:8px}
+body[data-entrant-theme] #main .home-intro-actions .btn{min-height:44px;padding:9px clamp(10px,3vw,16px)}
+body[data-entrant-theme] #main .section-head h2{font-size:clamp(1.7rem,6.4vw,2.4rem)}
+body[data-entrant-theme] #main :is(.campaign-grid,.archive-grid),.ticket-reference-frame :is(.campaign-grid,.archive-grid){display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:12px}
+body[data-entrant-theme] #main :is(.campaign-grid,.archive-grid)>.archive-tile,.ticket-reference-frame :is(.campaign-grid,.archive-grid)>.archive-tile{flex:0 1 calc((100% - 12px)/2);width:calc((100% - 12px)/2);min-width:0;max-width:267px}
+body[data-entrant-theme] #main :is(.campaign-grid,.archive-grid)>.archive-tile:only-child,.ticket-reference-frame :is(.campaign-grid,.archive-grid)>.archive-tile:only-child{flex-basis:min(100%,300px);width:min(100%,300px);max-width:300px}
+body[data-entrant-theme] #main .archive-tile .tile-body,.ticket-reference-frame .archive-tile .tile-body{padding:11px;gap:7px}
+body[data-entrant-theme] #main .archive-tile .tile-body :is(h3,p),.ticket-reference-frame .archive-tile .tile-body :is(h3,p){overflow-wrap:anywhere;font-size:clamp(.83rem,3.35vw,1rem);line-height:1.36}
+body[data-entrant-theme] #main .archive-tile h3,.ticket-reference-frame .archive-tile h3{font-size:clamp(.95rem,3.8vw,1.08rem)}
+body[data-entrant-theme] #main .archive-tile .tile-art,.ticket-reference-frame .archive-tile .tile-art{min-height:0;aspect-ratio:1.56}
+body[data-entrant-theme] #main .archive-tile .tile-art img,.ticket-reference-frame .archive-tile .tile-art img{height:100%;position:absolute;inset:0}
+body[data-entrant-theme] #main .archive-tile .tile-art::before{width:63%;max-width:110px}
+body[data-entrant-theme] #main .archive-tile .tile-body .tag{white-space:normal;font-size:.64rem}
+body[data-entrant-theme] #main .archive-tile .tile-action,.ticket-reference-frame .archive-tile .tile-action{width:100%;white-space:normal;text-align:center;justify-content:center;min-height:44px;padding:6px;font-size:.78rem;line-height:1.22}
+body[data-entrant-theme] #main .ed-guide{gap:24px}
+body[data-entrant-theme] #main .faq-layout .ed-faq{grid-template-columns:minmax(0,1fr);gap:13px}
+body[data-entrant-theme] #main .ed-faq .faq-group{margin-top:0}
+body[data-entrant-theme] #main :is(.form-grid:not(.answer-grid),.contact-fields,.contact-block .contact-grid,.flow-grid){grid-template-columns:minmax(0,1fr)}
+body[data-entrant-theme] #main .answer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body[data-entrant-theme] #main :is(input:not([type=radio],[type=checkbox]),select,textarea){font-size:16px;min-height:44px}
+body[data-entrant-theme] #main .flow .panel{padding:17px}
+body[data-entrant-theme] #main .flow .campaign-poster:not(:has(img)){aspect-ratio:1.54;min-height:184px;padding:18px;margin-inline:auto;width:min(100%,370px)}
+body[data-entrant-theme] #main .flow .campaign-poster:has(img){max-width:390px;width:100%;margin-inline:auto}
+body[data-entrant-theme] #main .progress{display:flex;gap:5px;margin-block:18px;counter-reset:mobile-step}
+body[data-entrant-theme] #main .progress li{counter-increment:mobile-step;flex:1;min-width:0;font-size:0;padding-top:5px}
+body[data-entrant-theme] #main .progress li::before{content:counter(mobile-step);font-size:.74rem;font-weight:700;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e7f2ef;color:#164641}
+body[data-entrant-theme] #main .progress li[aria-current=step]{flex:2.45;font-size:.70rem;line-height:1.3}
+body[data-entrant-theme] #main .progress li[aria-current=step]::before{display:none}
+body[data-entrant-theme] #main .flow .summary-list{column-gap:10px}
+body[data-entrant-theme] #main .flow .cluster .btn{min-height:44px}
+body[data-entrant-theme] #candidate-campaign-picker{max-width:calc(100% - 28px)}
+body[data-entrant-theme] .foot{gap:16px}
+body[data-entrant-theme] .foot>div:first-child{grid-column:1/-1}
+body[data-entrant-theme] .entrant-preview-open{font-size:.72rem;padding:7px 9px}
+}
+@media(max-width:360px){body[data-entrant-theme] .shell,.ticket-reference-frame .shell{width:calc(100% - 28px)}body[data-entrant-theme] #main .archive-tile .tile-body{padding:9px}}
+@media(max-width:720px){
+#main .entries-table-panel .table-scroll table{font-size:.76rem;line-height:1.35}
+#main .entries-table-panel .table-scroll :is(th,td){padding:6px 4px}
+#main .entries-table-panel .table-scroll :is(th,td):first-child{padding-inline:3px}
+#main .entries-table-panel .table-scroll td:nth-child(3){white-space:normal;min-width:6em;max-width:9.5em;overflow-wrap:anywhere}
+#main .entries-table-panel .table-scroll td:nth-child(4){white-space:normal;min-width:8.3em;max-width:11.5em;overflow-wrap:anywhere}
+#main .entries-table-panel .table-scroll td:last-child{white-space:normal;min-width:6.9em;max-width:8em}
+#main .entries-table-panel .table-scroll td:last-child a{display:inline-block;margin-right:3px;min-height:22px}
+#main .entries-table-panel .table-scroll td .tag{font-size:.69rem;padding-inline:5px}
+}
+body[data-entrant-theme=home] .wrap{width:100%;max-width:none;padding:0;margin:0}
+body[data-entrant-theme=home] #main.card{background:transparent;width:100%;max-width:none;border:0;box-shadow:none;border-radius:0;padding:0;margin:0}
+body[data-entrant-theme=home] #main .ed-hero .ed-head{margin-inline:auto}
+body[data-entrant-theme=home] #main .recent-index .mobile-count{display:none}
+@media(min-width:721px){body[data-screen=home] #main .archive-grid>.archive-tile:nth-child(n+4){display:none}}
+@media(max-width:720px){body[data-entrant-theme=home] #main .recent-index .desktop-count{display:none}body[data-entrant-theme=home] #main .recent-index .mobile-count{display:inline}}
+body .footer{width:100vw;margin-inline:calc((100% - 100vw)/2);margin-top:0;padding:0;text-align:left;background:#d7e9e8;color:#17363a}
+.footer .shell{width:min(1200px,calc(100% - 56px));margin-inline:auto}
+.footer .foot{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:20px;padding-block:35px}
+.footer .foot>div{display:grid;align-content:start;justify-items:start;gap:8px}
+.footer .foot .wordmark{font:900 24px/1 Arial,sans-serif;letter-spacing:-.055em;color:#17363a;text-decoration:none}
+.footer .foot .wordmark span{color:#00b8a9}
+.footer .foot a:not(.wordmark){font-size:.92rem}
+.footer .foot :is(a,small),.footer .foot-tail a{color:#17363a}
+.footer .foot-tail{display:grid;justify-content:center;justify-items:center;gap:6px;padding:12px 0 17px;border-top:1px solid #8aafb176;font-size:.72rem;line-height:1.4;text-align:center}
+.footer .foot-tail .footer-copyright{white-space:nowrap}
+.footer .foot-tail .footer-email{overflow-wrap:anywhere}
+.footer .foot-tail .dmca-badge{padding:0;border:0;justify-self:center}
+.footer .foot-tail .dmca-badge img{display:block;width:96px;height:auto;min-height:0}
+@media(max-width:720px){.footer .shell{width:calc(100% - 36px)}.footer .foot{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.footer .foot>div:first-child{grid-column:1/-1}}
+body:is([data-entrant-theme=home],[data-entrant-theme=live],[data-entrant-theme=past],[data-entrant-theme=how],[data-entrant-theme=faqs],[data-entrant-theme=contact],[data-entrant-theme=terms],[data-entrant-theme=privacy])>.wrap{width:100%;max-width:none;margin:0;padding:0}
+body:is([data-entrant-theme=home],[data-entrant-theme=live],[data-entrant-theme=past],[data-entrant-theme=how],[data-entrant-theme=faqs],[data-entrant-theme=contact],[data-entrant-theme=terms],[data-entrant-theme=privacy])>.wrap>#main{width:100%;max-width:none;padding:0;margin:0;border:0;border-radius:0;box-shadow:none}
+body .footer .shell{width:min(1240px,calc(100% - clamp(32px,10vw,144px)))}
+body[data-entrant-theme] .footer .shell{width:min(1240px,calc(100% - 56px))}
+body[data-entrant-theme] #main>.page-intro>.shell{padding-inline:0}
+body[data-entrant-theme] .contact-trap{position:absolute;left:-9999px}
+body[data-entrant-theme] #main .contact-form .contact-fields>.stack{min-width:0}
+body[data-entrant-theme] #main .contact-form .message textarea{height:100%}
+body[data-entrant-theme] #main .contact-form input,body[data-entrant-theme] #main .contact-form textarea{width:100%}
+body[data-entrant-theme=faqs] #main .faq-item summary{padding:14px 0}
+body[data-entrant-theme=faqs] #main .faq-item summary::after{content:"+"}
+body[data-entrant-theme=faqs] #main .faq-item[open] summary::after{content:"-"}
+body[data-entrant-theme=faqs] #main .faq-item{border-top:1px solid var(--line);border-bottom:0}
+body[data-entrant-theme=faqs] #main .faq-item:last-child{border-bottom:1px solid var(--line)}
+body:has(#main>.flow)>.wrap{width:100%;max-width:none;margin:0;padding:0}
+body:has(#main>.flow)>.wrap>#main{width:100%;max-width:none;padding:0;margin:0;border:0;border-radius:0;box-shadow:none}
+#main .journey-content .campaign-identity{display:none}
+#main .journey-content .embedded-payment-heading{display:none}
+body:is([data-entrant-theme=confirm],[data-entrant-theme=reveal]) #main .journey-content .hero h1{display:none}
+#main .journey-content #multi-numbers{padding-inline:0}
+#main .journey-content .reveal-wheel .wheel-face{width:auto;height:auto}
+#main .journey-content .skill-option{display:grid;justify-items:center;align-content:center;gap:8px;text-align:center}
+#main .journey-content .skill-option input[type=radio]{position:static;margin:0;opacity:1;width:18px;height:18px}
+#main .journey-content .skill-option span{display:block;width:auto;padding:0}
+@media(max-width:720px){#main .journey-content .answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#main .journey-content .skill-actions .btn{min-width:0}}
+#main .journey-content .ticket-numbers{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#main .journey-content .result-layout .ticket-number{font-variant-numeric:tabular-nums}
+#main .journey-content .hero{min-width:0}
+#main .journey-content :is(.campaign-soldout-status,.banner-comingsoon){display:none}
+body:has(#main>.ops)>.wrap,body:has(#main>.page-intro)>.wrap{width:100%;max-width:none;padding:0;margin:0}
+body:has(#main>.ops)>.wrap>#main,body:has(#main>.page-intro)>.wrap>#main{width:100%;max-width:none;padding:0;border:0;border-radius:0;box-shadow:none}
+#main .workspace-content>.row:first-child:empty,#main .workspace-logout,#main .workspace-content>.admin-edit-header h1{display:none}
+#main .workspace-content>.entry-summary{margin-top:0}
+#main .entries-table-panel .entry-summary>div{min-width:0}
+#main .entries-table-panel .entry-records-table tr[hidden]{display:none}
+#main .manage-panel>details>form{margin-block:14px}
+#main .manage-table{overflow-wrap:anywhere}
+#main .inventory-actions{text-align:right}
+#main .receipt-actions .receipt-action{padding:0;border:0;display:flex;flex-direction:column}
+@media(max-width:720px){body[data-entrant-theme] .footer .shell{width:calc(100% - 36px)}}
+@media(max-width:360px){body[data-entrant-theme] .footer .shell{width:calc(100% - 28px)}}
+</style>{% endraw %}
+</head>
+   {% set design_page = {"home":"home","live_campaigns":"live","past_campaigns":"past","how_it_works":"how","faqs":"faqs","contact":"contact","terms":"terms","privacy":"privacy","charity_page":"entry","skill_gate":"question","authorise_hold":"checkout","embedded_payment":"checkout","hold_success":"reveal","ticket_order_finish":"reveal","success":"confirm","automatic_confirmation":"confirm","no_donation_done":"confirm","confirm_payment":"confirm","donation_success":"confirm"}.get(request.endpoint) %}
+{% if design_page == "reveal" and step_current is defined and step_current and step_current == step_total %}{% set design_page = "confirm" %}{% endif %}
+<body class="editorial {{ layout_mode }}" data-screen="{{ request.endpoint }}"{% if design_page %} data-entrant-theme="{{ design_page }}"{% endif %}>
+       <header class="top site-preview-header"><nav class="nav">
          <a class="logo" href="{{ url_for('home') }}">
            <strong class="wordmark">Get<span>My</span>Number</strong>
          </a>
           {% macro main_nav_links() %}
-            <button type="button" class="campaign-picker-trigger" aria-haspopup="dialog"
+            <button type="button" class="link-button campaign-picker-button campaign-picker-trigger" aria-haspopup="dialog"
                     aria-controls="campaign-picker">Enter Campaign</button>
-            <a href="{{ url_for('home', _anchor='live-campaigns') }}">Live Campaigns</a>
+            <a href="{{ url_for('live_campaigns') }}">Live Campaigns</a>
             <a href="{{ url_for('past_campaigns') }}">Past Campaigns</a>
-            <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+            <a href="{{ url_for('how_it_works') }}">How It Works</a>
             <a href="{{ url_for('faqs') }}">FAQs</a>
             <a href="{{ url_for('contact') }}">Contact Us</a>
           {% endmacro %}
-          <div class="nav-links">{{ main_nav_links() }}</div>
-          <div class="nav-actions">
+          <div class="navlinks nav-links">{{ main_nav_links() }}</div>
+          <div class="navright nav-actions">
             <a class="nav-partner pill" href="{{ url_for('partner_login') }}">Partner Log In</a>
-            <details class="nav-menu">
+            <details class="menu nav-menu">
               <summary aria-label="Menu">
                 <span class="nav-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
               </summary>
-              <div>
+              <div class="menu-panel">
                 {{ main_nav_links() }}
                 <a href="{{ url_for('terms') }}">Terms and Conditions</a>
                 <a href="{{ url_for('privacy') }}">Privacy</a>
@@ -2140,32 +2605,48 @@ LAYOUT = """
               </div>
             </details>
           </div>
-       </nav>
+       </nav></header>
        <dialog id="campaign-picker" class="campaign-picker" aria-labelledby="campaign-picker-title"
                data-url="{{ url_for('live_campaign_choices') }}">
-         <div class="campaign-picker-heading">
+         <div class="dialog-head campaign-picker-heading">
            <h2 id="campaign-picker-title">Enter Campaign</h2>
-           <button type="button" class="campaign-picker-close" autofocus>Close</button>
+           <button type="button" class="btn small alt campaign-picker-close" autofocus>Close</button>
          </div>
          <p class="muted campaign-picker-status" role="status"></p>
          <div class="campaign-picker-cards"></div>
        </dialog>
      <div class="wrap">
 
-       {% if flow_progress_pct is defined and flow_progress_pct is not none %}
-         <div class="flow-progress">
-           <div class="flow-progress-meta">
-             <div class="flow-progress-left">Step {{ step_current }} of {{ step_total }}</div>
-             <div class="flow-progress-right">{{ flow_progress_pct }}%</div>
-           </div>
-
-           <div class="flow-progress-track">
-             <div class="flow-progress-fill" style="width: {{ flow_progress_pct }}%"></div>
-           </div>
-         </div>
-       {% endif %}
- 
-    <section class="card {{ page_class or '' }}">
+    <section class="card {{ page_class or '' }}" id="main">
+    {% set workspace = {"admin_charities":"Manage campaigns","edit_charity":"Edit campaign","admin_charity_entries":"Campaign entries","partner_entries":"Campaign entries","admin_charity_users":"Partner users","admin_new_entry":"Add entry","partner_new_entry":"Add entry","admin_edit_entry":"Edit entry","partner_edit_entry":"Edit entry","entry_receipts":"Send receipts","campaign_inventory":"Taken and available numbers","live_dashboard":"Live dashboard"}.get(request.endpoint) %}
+    {% if request.endpoint == "admin_charities" and not ok %}{% set workspace = none %}{% endif %}
+    {% if workspace %}
+    {% set partner_workspace = request.path.startswith("/partner") %}
+    <div class="shell ops{% if request.endpoint == "admin_charities" %} manage-layout{% endif %}">
+    <aside aria-label="Workspace navigation">
+    <strong>{{ "Partner workspace" if partner_workspace else "Admin workspace" }}</strong>
+    {% if partner_workspace %}<a href="{{ url_for('partner_entries', slug=session.get('partner_slug')) }}">Partner entries</a><a href="{{ url_for('partner_logout') }}">Log out</a>
+    {% else %}<a href="{{ url_for('admin_charities') }}">Manage campaigns</a><a href="{{ url_for('admin_logout') }}">Log out</a>{% endif %}
+    </aside><section>
+    <header class="ops-head"><div><p class="label">{{ "Partner workspace" if partner_workspace else "Admin workspace" }}</p><h1>{{ workspace }}</h1>
+    {% if charity is defined %}<p class="muted">{{ charity.name }}</p>{% endif %}</div></header>
+    <div class="workspace-content">
+    {% endif %}
+    {% set journey = design_page in ("entry", "question", "checkout", "reveal", "confirm") and charity is defined %}
+    {% if journey %}
+    {% set heading_names = {"entry": charity.name, "question": "Answer a campaign question", "checkout": "Checkout", "reveal": "Get your number", "confirm": "Your entry is confirmed"} %}
+    <div class="shell flow">
+    <header class="page-intro">{% if design_page != "entry" %}<p class="label">{{ charity.name }}</p>{% endif %}<h1>{{ heading_names[design_page] }}</h1></header>
+    {% if step_current is defined and step_current %}
+    {% set stages = ["Campaign & entry"] + (["Campaign question"] if charity.skill_enabled else []) + ["Checkout"] + ([] if charity.fixed_price_enabled else ["Get your number"]) + ["Confirmation"] %}
+    <ol class="progress" aria-label="Entry progress" style="--count:{{ stages|length }}">
+      {% for stage in stages %}<li{% if loop.index == step_current %} aria-current="step"{% elif loop.index < step_current %} class="done"{% endif %}>{{ loop.index }}. {{ stage }}</li>{% endfor %}
+    </ol>
+    {% endif %}
+    {% set show_poster = design_page == "entry" and charity.poster_data %}
+    <section class="section flow-grid {{ "campaign-feature" if show_poster else "checkout-flat" }}{% if design_page == "confirm" %} result-layout{% endif %}" style="padding-top:12px">
+    <div class="panel stack journey-content">
+    {% endif %}
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           <div class="stack" style="margin-bottom:10px">
@@ -2176,31 +2657,22 @@ LAYOUT = """
         {% endif %}
       {% endwith %}
       {{ body|safe }}
+      {% if journey %}</div>
+      {% if show_poster %}<aside class="campaign-poster"><img src="{{ charity.poster_data }}" alt="{{ charity.name }} campaign poster"></aside>{% endif %}
+      </section></div>{% endif %}
+      {% if workspace %}</div></section></div>{% endif %}
     </section>
 
-    <footer class="footer" style="margin-top:18px">
-      <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center">
-        <div style="flex-basis:100%">
-          <div><a class="footer-copyright" href="{{ url_for('admin_charities') }}">© {{ datetime.utcnow().year }} GetMyNumber</a>. All rights reserved.</div>
-          <div class="footer-contact">Contact: <a class="footer-email" href="mailto:{{ contact_email }}">{{ contact_email }}</a></div>
-        </div>
-        <a href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
-        <span class="muted">•</span>
-        <a href="{{ url_for('terms') }}">Terms</a>
-        <span class="muted">•</span>
-        <a href="{{ url_for('privacy') }}">Privacy</a>
-        <span class="muted">•</span>
-        <a href="{{ url_for('contact') }}">Contact</a>
-      </div>
-
-      <div style="margin-top:10px;display:flex;justify-content:center">
-        <a href="//www.dmca.com/Protection/Status.aspx?ID=6025ab3b-b51b-49b6-bfbb-c4640ef3d229"
-           title="DMCA.com Protection Status" class="dmca-badge">
-          <img src="https://images.dmca.com/Badges/dmca_protected_sml_120n.png?ID=6025ab3b-b51b-49b6-bfbb-c4640ef3d229"
-               alt="DMCA.com Protection Status" />
-        </a>
-      </div>
-    </footer>
+<footer class="footer">
+<div class="shell foot">
+<div><a class="wordmark" aria-label="GetMyNumber home" href="{{ url_for('home') }}">Get<span>My</span>Number</a><small>Charity fundraising through prize campaigns</small></div>
+<div><a href="{{ url_for('live_campaigns') }}">Live Campaigns</a><a href="{{ url_for('past_campaigns') }}">Past Campaigns</a><a href="{{ url_for('how_it_works') }}">How It Works</a><a href="{{ url_for('faqs') }}">FAQs</a><a href="{{ url_for('contact') }}">Contact Us</a></div>
+<div><a href="{{ url_for('partner_login') }}">Partner Log In</a><a href="{{ url_for('terms') }}">Terms and Conditions</a><a href="{{ url_for('privacy') }}">Privacy</a></div>
+</div><div class="shell foot-tail">
+<div class="footer-copyright"><a href="{{ url_for('admin_charities') }}">© {{ datetime.utcnow().year }} GetMyNumber</a>. All rights reserved.</div>
+<a class="footer-email" href="mailto:{{ contact_email }}">{{ contact_email }}</a>
+<a class="dmca-badge" href="https://www.dmca.com/Protection/Status.aspx?ID=6025ab3b-b51b-49b6-bfbb-c4640ef3d229" target="_blank" rel="noopener noreferrer" title="DMCA.com Protection Status">
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHkAAAAYCAYAAADeUlK2AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAehSURBVGhD7VoJUJVVFP4AFRSQTQFB9kVjVbFlKtQUylHHJRNSa2pabXVpUcesmZYxM6eS0cgQZ9xwy4UymzHNbZKdVgFRkUUR6CEQj82FzjnwP97LH304OvM7845zh/+ee++55z/fOeee/z6t2tvbHwPQn5qWqdXKyipdywpqWTcrAvlvUjBMy0qSjpcuX74cq2UdtaqbXq+vEJBPFZ8Oy8nN06SekRHhCPDzxaKFCzWpn5aVGjRoEJYsXZogIBcUFoWdyMjSpL7Dh0XDz8cb946I0aR+WlYqJDQEPx04kGCtZSUtut0eC1hAvj121LQUC8iahuf2KGcB+fbYUdNSVAuvcWNHo0+fPqJ4+7V2NLe0gIozVFfXwNfXB+FhQ2Wsrq4eXLDZ2dnhkTFdXzgHDx1BW1sbvL28EBToDycnJ1y7dg2nz5xF0alig0GGDglFQICf9HNy81FT8891xuqu8IodNQoJTyaazC8sKMD61PVo0uuxbPmncHB0NIzX19WhsvIiNm3YgPr6euGzjMlTpyA4OBgNDQ346cf92JqWBg9PD65KVYGrrKxEakpKt+NvvPqarPOkyvblOXPAxY+9vT2OHD6Mb75Oho2NDZZ9trxb2au++LLb8cXvLsSEiRMRO3qUyXtlZ2dj7+4918lUCq9eart5uLsLcMYUGOCPAz8fgn2/fhjk6SlD7gMHIjMrB55kFIXHfGtrazA4w4dFybwrV64Iz8PDXV7yZEGh8KMiw+Hg4CDPDLgayKrWIKafv5+8cFtrK0pLS+Hn19H38vbGkkWLERcfD1c3N3LMajDA/gEB6N27N3zISRe98y5eePFFLH5viYhvJRm2trZ4ODYWUdFRSF23TmSpUXFxMXZs22YYryPZV69eNZnqS7qk7/sBjuRk7Nz0BUNyyR4jRmD+3Hk3lJ285utuZfci/cMjIq5bP3P2bPj6+CJp1SpVnW+YrjlKN2xKw7nSMtCNEyIjIwxCWii6GTB394EEsIfwmcdkZ2eL6KiOuRyhGzdvxZGjxyXy+3dGFzsGA3yJjMQUQKD16qXqc93hLPzSsjKMj38UK1d8Lv0hQ4aYzF+dlCTjO7dvFz5HraubK+a//Zb0V65Ygch7wrBg3jzpP5GQABtrG4yPi5fGDsTEGYD7Lz3/gon8J2fMwH30eac0Hnxj7psCcH5eHmKih2Hc6DHQ6XTiDHbkTIrsP37/vUey6y5dMuydmZGB0MAgLF/2qfBeemUO+vbtq2qrm57JHIWc5phcnJ0MQiovVskzA8yNPbqlpVV4bq6uErlMf/19Ujy55Fwpdu1JR0ZWtvBDgoPkb1FRMaqqqgVgfwK6p+RKe71JAM16+ilZWkagG1NCYiKS1qzGpMmThX3w54MID48wZKqUtd+K8ZV0x3p7Dx4MjlhufOww1dbWSr+sE3Rlj607diArL1caHxFMMSNHyt9NGzbKMVBeXi5O8Nwzz+LChQsG2c3NzWbLTv527XWmYb1/OXRQ+P0oww72GaxqvpuCzKu6IrQrhXNU1tc3CDDOzs5QQP//LpyumDgTsHczMaAcuUzVNTW0tsOJQoIDVZW8EdONUvLc+fPgRed/VmamIaKVNS4uLoiLi5O9v9uxE8lr1hjqDZ6jgCjPlLaZ+th21CPm0LGjR7F/3z5p+Xn5ssSx8whS6hrmcQpnG/SEjGVnnshQXarT1Rr4xvsZTzYLZG9vL1nT2NhostEFKkJcCGAmY5B15PUKuP50JSkv6eODGdOnYtKE8eIYSmqePGkChtE5yMTnuoODfU/sIFER5OePocEhmJmQiPMVFSbrv0lOxicffSy8adMfx/0PPID8/K4r3JmzZsnYiJgYAtdWngs7awZzFOHj4IOl70vbTmc1U0FhR80xLj5OgOVjaXf6XmTTvkGdGaynstenpqouefChB4XP9uaiUI1uCPLImOGYPSsRoSHBsjY37zcTGcbAXuxM3zyB03Zh4SmZO2Z0LKZPm2KovquoEFIiltM0V+3cmpo6UpeSxs0xgrlz0rZsQSkdF5yKFy5ehFry/j27dsvyDz/5GMczTmDLtq3S5wq75OxZc0XDOF1zynamzLF6VRLoBxUp/o6d+BWHjx+TbFd67hzOnD5zy7IDA7syHTvlnwUn8RU5GVPa5i3yXmqkWulwGubPJoWqCED6EQNl5RXgKpuLJU7hDCw/Nzbqpd/Q8C/a6R97VVZOLvRNTeBI5k8IlldWVk6VdREejR8r63iOUlHr9U0ICgrAgAEDzDJCFaX4DEph58+bRq6yODcnB479ncDz+OxaSpX0q6+9LsOhVMm/vWABcujTY8zYRxASEkrGP439BDCnc2Pi4kj3jw4V9O4KNdF78d5qxHtxUcRZ5Xmq4KMpS7Ftvk9Pp4zykcmSk1KvwEQ2O0d3slvbWlFSUmIyXlurk2NqW1qHk6qR5QcKs1zq7pxk+YHi7sTtlrQ2q/C6JcmWRZqxgAVkzUBx5xSxgHznbKsZyXdF4RXo74vEJ2Zoxmh3iyK+dB+xNiWl47//0NVl2GW6vtQi9abbMbo4aSDdTC+NtaisBnWiz73jVgTwTLqVcdWgfgaVyBGbCWj1Kx8tK64R3f4Dv0lq2KzSrDYAAAAASUVORK5CYII=" alt="DMCA.com Protection Status"></a></div></footer>
 
     {% if not checkout_in_progress %}
     <script src="https://images.dmca.com/Badges/DMCABadgeHelper.min.js"></script>
@@ -2232,7 +2704,211 @@ LAYOUT = """
        document.addEventListener('cut', function (e) { e.preventDefault(); });
      })();
    </script>
-</body></html>
+{% if design_page %}{% raw %}<script>
+const homepageTicketRatios = new Map();
+function homepageTicketFrame(width){
+  const frames=[[320,2737.66,323.72],[360,2726.67,323.72],[390,2771.09,332.11],[430,2800.56,349.03],[600,3003.31,406.33],[720,3040.70,424.53],[900,2869.09,463.27],[1280,3192.09,598.45],[1440,3314.84,655.42],[1920,3336.34,672.41]];
+  const hi=frames.findIndex(f=>f[0]>=width);
+  if(hi<=0){const [,height,hero]=hi<0?frames.at(-1):frames[0];return {height,hero};}
+  const a=frames[hi-1],b=frames[hi],t=(width-a[0])/(b[0]-a[0]);
+  return {height:a[1]+(b[1]-a[1])*t,hero:a[2]+(b[2]-a[2])*t};
+}
+function drawArtwork(canvas,id){
+ const theme={"id":"04_Coral_and_Ink","label":"Coral & Ink","note":"Bright coral in the burst, deep blue below","confetti":["#de624a","#de624a","#033744","#632631","#f2e5dd"],"panel":"#dcecef","tiles":["#f2e5dd","#ecd0c4","#dcecef"],"trim":"#a3442c","ticket":"#033744","wheel":["#033744","#397080","#de624a"],"style":"burst"};
+ const ctx=canvas.getContext('2d'), rect=canvas.getBoundingClientRect();
+ if(!ctx||!rect.width||!rect.height)return;
+ const W=rect.width,H=rect.height, dpr=Math.min(devicePixelRatio||1,2);
+ canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ const hero=(canvas.parentNode.querySelector('.ed-hero')?.getBoundingClientRect().height||0);
+ const teal='#007a6b',deep='#06493e',night='#112f3b',lime='#b9dc68',orange='#f7a94b',plum='#6457a0',peach='#f1a480',mint='#9bddd0',cream='#fcf3db',sky='#71bac9';
+ let seed=42+id*814;
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const y=(v)=>hero*v;
+ const X=(v)=>W*v;
+ function local(x,yp,rotation,draw){ctx.save();ctx.translate(X(x),yp);ctx.rotate(rotation);draw();ctx.restore();}
+ function stage(a,b){
+  const g=ctx.createLinearGradient(0,0,W,hero);g.addColorStop(0,a);g.addColorStop(1,b);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,hero+1);
+ }
+ function blob(x,yp,rx,ry,a,b='#ffffff00',alpha=1){
+  ctx.save();ctx.translate(X(x),yp);ctx.scale(rx*W,ry*W);
+  const g=ctx.createRadialGradient(0,0,.12,0,0,1);
+  g.addColorStop(0,a);g.addColorStop(1,b);
+  ctx.globalAlpha=alpha;ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ function numeral(word,x,yp,scale,colour,{alpha=1,outline=false,rotation=0,face='Georgia'}={}){
+  local(x,yp,rotation,()=>{
+   ctx.globalAlpha=alpha;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=(face==='Georgia'?'italic 500 ':'900 ')+Math.round(X(scale))+'px '+face;
+   if(outline){ctx.strokeStyle=colour;ctx.lineWidth=X(.0021);ctx.strokeText(word,0,0);}
+   else{ctx.fillStyle=colour;ctx.fillText(word,0,0);}
+  });
+ }
+ function ticket(x,yp,scale,rotate,c1,c2,number='',alpha=1,numberOffset=-.108){
+  local(x,yp,rotate,()=>{
+   const w=W*scale,h=w*.48;ctx.globalAlpha=alpha;
+   const p=new Path2D();p.moveTo(-w*.5,-h*.5);p.lineTo(w*.5,-h*.5);p.lineTo(w*.5,-h*.10);p.quadraticCurveTo(w*.42,0,w*.5,h*.10);p.lineTo(w*.5,h*.5);p.lineTo(-w*.5,h*.5);p.lineTo(-w*.5,h*.10);p.quadraticCurveTo(-w*.42,0,-w*.5,-h*.1);p.closePath();
+   ctx.shadowColor='#133d3c40';ctx.shadowBlur=18;ctx.shadowOffsetY=13;ctx.fillStyle=c1;ctx.fill(p);
+   ctx.shadowColor='transparent';ctx.strokeStyle=c2;ctx.lineWidth=2;ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(w*.27,-h*.47);ctx.lineTo(w*.27,h*.47);ctx.stroke();ctx.setLineDash([]);
+   ctx.strokeStyle=c2;ctx.lineWidth=1.3;ctx.strokeRect(-w*.44,-h*.37,w*.65,h*.74);
+   ctx.fillStyle=c2;ctx.font='italic 500 '+Math.round(w*.21)+'px Georgia';ctx.textBaseline='middle';ctx.textAlign='center';const bounds=ctx.measureText(number), inset=w*.026;
+   const minX=-w*.44+inset+bounds.actualBoundingBoxLeft;
+   const maxX=w*.21-inset-bounds.actualBoundingBoxRight;
+   ctx.fillText(number,Math.max(minX,Math.min(maxX,w*numberOffset)),0);
+  });
+ }
+ const config={"id":"03_Ticket_Trail","label":"Ticket Trail","note":"Numbered ticket stubs lead down the page","hero":"quiet","wheels":[[-0.07,0.31,0.24],[1.07,0.79,0.24]],"tickets":[[0.957,0.17,0.226],[0.992,0.31,0.233],[-0.012,0.61,0.242],[0.003,0.79,0.213],[-0.018,0.93,0.176],[0.963,0.417,0.202]],"clusters":[[0.94,0.24,12,0.18],[0.03,0.64,13,0.18],[0.95,0.9,11,0.18]]};
+ const primary=theme.wheel[0];
+  const formats=[
+    [-.22,theme.tiles[1],primary,'41',.54],
+    [.23,theme.ticket,'#faf3eb','27',.43],
+    [.21,theme.ticket,'#faf3eb','82',.33],
+    [-.23,theme.tiles[1],primary,'41',.69],
+    [.15,theme.tiles[0],primary,'27',.49],
+    [-.16,theme.tiles[0],primary,'64',.55],
+  ];
+ function paintTicket(index,x,depth,scale,heroHeight,pageHeight){
+   const [rotation,c1,c2,number,alpha]=formats[index];
+   const letteringOffset=x<.1?Math.min(.102,((.066*scale)-x)/scale):-.108;
+   ticket(x,heroHeight+(pageHeight-heroHeight)*depth,scale,rotation,c1,c2,number,alpha,letteringOffset);
+ }
+ if(!hero){
+   const main=canvas.parentNode;
+   if(document.body.dataset.entrantTheme==="live"){
+     const later=main.querySelector(":scope > .section+.section");
+     if(later){
+       const box=later.getBoundingClientRect();
+       ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--hero-light-teal").trim();
+       ctx.fillRect(0,box.top-rect.top,W,box.height);
+     }
+   }
+   const reference=homepageTicketFrame(W);
+   const heading=main.querySelector(".page-intro")?.getBoundingClientRect();
+   const first=reference.hero+(reference.height-reference.hero)*config.tickets[0][1];
+   const firstInView=(heading?heading.bottom-rect.top:0)+Math.min(W*.12,110);
+   const shift=H<reference.height*.79?Math.max(0,first-firstInView):0;
+   config.tickets.forEach(([x,depth,scale],index)=>paintTicket(index,x,depth,scale,reference.hero-shift,reference.height-shift));
+   canvas.dataset.ticketCount=String(config.tickets.length);
+   document.documentElement.dataset.artworkVerified="true";
+   return;
+ }
+ homepageTicketRatios.set(Math.round(W),{hero,height:H});
+ function star(x,yp,s,col,alpha=1,rotation=0){
+  local(x,yp,rotation,()=>{
+   const r=W*s;ctx.globalAlpha=alpha;ctx.fillStyle=col;ctx.beginPath();
+   ctx.moveTo(0,-r);ctx.quadraticCurveTo(r*.12,-r*.12,r,0);ctx.quadraticCurveTo(r*.12,r*.12,0,r);ctx.quadraticCurveTo(-r*.12,r*.12,-r,0);ctx.quadraticCurveTo(-r*.12,-r*.12,0,-r);ctx.fill();
+  });
+ }
+ function ribbon(points,width,a,b,alpha=1){
+  const p=new Path2D();p.moveTo(X(points[0]),points[1]);
+  for(let i=2;i<points.length;i+=6)p.bezierCurveTo(X(points[i]),points[i+1],X(points[i+2]),points[i+3],X(points[i+4]),points[i+5]);
+  const g=ctx.createLinearGradient(0,points[1],W,points.at(-1));g.addColorStop(0,a);g.addColorStop(1,b);
+  ctx.save();ctx.globalAlpha=alpha;ctx.lineWidth=X(width);ctx.lineCap='round';ctx.strokeStyle=g;ctx.shadowColor='#193e4430';ctx.shadowOffsetY=11;ctx.shadowBlur=24;ctx.stroke(p);
+  ctx.shadowColor='transparent';ctx.lineWidth=1.5;ctx.strokeStyle='#ffffffbb';ctx.setLineDash([6,6]);ctx.stroke(p);ctx.restore();
+ }
+ function burst(cx,yp,n,r,start,end,colors,magnify=1,alpha=1){
+  for(let i=0;i<n;i++){
+   const ang=start+(end-start)*rand(), distance=r*(.19+rand()*.85);
+   const x=cx+Math.cos(ang)*distance, py=yp+X(Math.sin(ang)*distance*.75);
+   const size=(.002+rand()*.006)*magnify, col=colors[i%colors.length];
+   if(i%9===0){star(x,py,size*2,col,alpha,ang);continue;}
+   local(x,py,ang,()=>{ctx.fillStyle=col;ctx.globalAlpha=alpha;ctx.beginPath();ctx.roundRect(-X(size),-X(size*.4),X(size*2),X(size*.8),X(size*.3));ctx.fill();});
+  }
+ }
+ function orbit(cx,yp,rx,ry,tone,tilt){
+  local(cx,yp,tilt,()=>{ctx.strokeStyle=tone;ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(0,0,X(rx),X(ry),0,0,Math.PI*2);ctx.stroke();});
+ }
+ function tile(x,yp,s,col,shape,rotation=0){
+  local(x,yp,rotation,()=>{
+   const size=W*s;ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(-size/2,-size/2,size,size,Math.round(size*.10));ctx.fill();
+   ctx.fillStyle='#ffffffaa';ctx.strokeStyle='#ffffffb8';ctx.lineWidth=2;
+   if(shape===0){
+    ctx.beginPath();ctx.arc(-size*.12,-size*.10,size*.16,0,Math.PI*2);ctx.arc(size*.12,-size*.10,size*.16,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.moveTo(-size*.27,-size*.08);ctx.quadraticCurveTo(-size*.17,size*.14,0,size*.24);ctx.quadraticCurveTo(size*.17,size*.14,size*.27,-size*.08);ctx.fill();
+   }else if(shape===1){
+    ctx.beginPath();for(let r=1;r<4;r++)ctx.arc(0,size*.19,size*r*.1,Math.PI,0,false);ctx.stroke();
+   }else{
+    ctx.font='italic 500 '+Math.round(size*.50)+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('№',0,0);
+   }
+  });
+ }
+ function disc(cx,yp,r,colour,alpha,inner=.58,div=36){
+  local(cx,yp,-.08,()=>{
+   ctx.globalAlpha=alpha;
+   for(let i=0;i<div;i++){
+    const a=2*Math.PI*i/div,b=2*Math.PI*(i+1)/div-.021;
+    ctx.beginPath();ctx.arc(0,0,X(r),a,b);ctx.arc(0,0,X(r*inner),b,a,true);ctx.closePath();
+    ctx.fillStyle=Array.isArray(colour)?colour[i%colour.length]:colour;ctx.fill();
+   }
+  });
+ }
+ function rails(colors){
+  const lower=H-hero;
+  burst(.94,hero+lower*.19,22,.29,1.7,4.9,colors,.8,.39);
+  burst(.02,hero+lower*.55,18,.25,-1.3,1.1,colors,.75,.42);
+  burst(.97,hero+lower*.83,21,.24,1.55,4.8,colors,.8,.39);
+ }
+ const lower=Math.max(H-hero,W*2.04);
+
+
+
+ {
+ const colours=["#e7f2ef",getComputedStyle(document.documentElement).getPropertyValue("--hero-light-teal").trim(),"#e3edf1"];
+
+  const headings=['Live Campaigns','Coming Soon','Past Campaigns'];
+  const sections=[...canvas.parentNode.children].filter(node=>node.tagName==='SECTION');
+  const rect=canvas.getBoundingClientRect();
+  for(const [i,label] of headings.entries()){
+    const section=sections.find(n=>n.querySelector('.section-head h2')?.textContent.trim()===label);
+    if(!section)continue;
+    const top=section.getBoundingClientRect().top-rect.top;
+    const next=section.nextElementSibling;
+    if(!next)continue;
+    const bottom=next.getBoundingClientRect().top-rect.top;
+    if(bottom<=top)continue;
+    ctx.fillStyle=colours[i];
+    ctx.fillRect(0,top,W,bottom-top);
+  }
+
+ }
+ const hubX=W<=720?.908:0.875,outer=0.415,hubY=hero+X(0.102)-X(outer);
+ stage(...["#f4f6f2","#d9e8e7"]);
+ blob(hubX,hubY,.51,.41,'#dbe8e9dc','#dbe8e900',.92);
+
+ const [,secondary,third]=theme.wheel;
+ disc(hubX,hubY,outer,[primary,'#83aca6',secondary,'#b6cfca',third,'#bcdbd7',primary,'#b9d3cf'],.215,.76,40);
+ disc(hubX,hubY,.245*outer/.33,[primary,third,'#9fbeb9'],.185,.67,40);
+ orbit(hubX,hubY,outer,outer,'#f7fcfc9c',0);
+ orbit(hubX,hubY,.164*outer/.33,.164*outer/.33,'#f6fcfc80',0);
+ numeral('№',hubX,hubY,.123*outer/.33,primary,{rotation:-.10,alpha:.19});
+
+ ctx.restore();
+
+
+ seed=42+8*814;
+
+  const bands=[primary,'#83aca6',secondary,'#b6cfca',third,'#bcdbd7',primary,'#b9d3cf'];
+  for(const [i,[x,depth,scale]] of config.tickets.entries()){
+    const radius=scale*Math.hypot(.5,.24);
+    const heroClearance=Math.hypot(X(x-hubX),hero+lower*depth-hubY)-X(radius+outer);
+    if(heroClearance<42)throw Error('Ticket too close to hero wheel');
+    for(const [wx,wd,wr] of config.wheels){
+      if(Math.hypot(X(x-wx),lower*(depth-wd))-X(radius+wr)<42)throw Error('Ticket too close to smaller wheel');
+    }
+    paintTicket(i,x,depth,scale,hero,hero+lower);
+  }
+  document.documentElement.dataset.artworkVerified='true';
+
+}
+const getMyNumberHome = document.querySelector("#main") || document.querySelector(".wrap > .card");
+if(!getMyNumberHome.querySelector(".ed-hero"))getMyNumberHome.classList.add("public-ticket-layer");
+const getMyNumberScene = document.createElement("canvas");
+getMyNumberScene.className = getMyNumberHome.querySelector(".ed-hero") ? "scene" : "scene ticket-scene";
+getMyNumberScene.setAttribute("aria-hidden", "true");
+getMyNumberHome.prepend(getMyNumberScene);
+const repaintHome = () => drawArtwork(getMyNumberScene, 4);
+repaintHome();
+new ResizeObserver(repaintHome).observe(getMyNumberHome);
+</script>{% endraw %}{% endif %}</body></html>
 """
 
 def build_ticks_block(items, wrap_card=True):
@@ -2857,45 +3533,37 @@ def home():
     ))
     tiles_past = list(campaign_tiles(c for c in charities if c.show_in_past))
 
-    body = CAMPAIGN_TILE + """
-    <div class="hero page-intro home-section-intro home-intro home-intro-featured">
-      <h1 class="page-title">Choose a Charity <span>to Support</span></h1>
-      <p class="muted section-subtitle homepage-copy">
-        Your contributions matter. Selecting a charity campaign below ensures your donation supports a cause you believe in
-      </p>
-    </div>
-
-    <h2 class="section-title" id="live-campaigns" tabindex="-1">Live Campaigns</h2>
-    <div class="tiles-grid">
-      {% for t in tiles_current %}
-        {{ render_campaign_tile(t) }}
-      {% else %}      
-        <p class="muted homepage-copy" style="text-align:center;">
-          There are no live campaigns
-        </p>
-      {% endfor %}
-    </div>
-
-    <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
-
-      <div class="hero home-section-intro">
-        <h2 class="section-title">Past Campaigns</h2>
-        <p class="muted section-subtitle homepage-copy">
-          Some of the campaigns we have worked on in the past
-        </p>
-        <a class="pill archive-action" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a>
-      </div>
-      <div class="tiles-grid" id="past-tiles">
-        {% for t in tiles_past %}
-          {{ render_campaign_tile(t) }}
-        {% else %}
-          <p class="muted archive-heading homepage-copy">There are no past campaigns to display</p>
-        {% endfor %}
-      </div>
-
-    <hr style="margin:28px 0 20px; border:none; border-top:1px solid rgba(207,227,234,0.9);">
-
-    """ + HOW_IT_WORKS
+    body = """
+{% macro showcase(t, past=False) %}
+<article class="tile archive-tile"><div class="tile-art">
+{% if t.poster %}<img src="{{ t.poster }}" alt="{{ t.name }} campaign poster">
+{% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
+{% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
+</div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
+<h3>{{ t.name }}</h3>
+{% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
+<div class="muted">{{ t.about|safe }}</div>
+<a class="tile-action" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
+{% endmacro %}
+{% set upcoming = tiles_current|selectattr("status","equalto","coming_soon")|list %}
+{% set available = tiles_current|selectattr("status","equalto","live")|list %}
+<section class="ed-hero"><div class="shell ed-head"><h1>Choose a charity <span>to support</span></h1>
+<div class="cluster home-intro-actions"><a class="btn" href="{{ url_for('live_campaigns') }}">Live Campaigns</a><a class="btn alt" href="{{ url_for('how_it_works') }}">How It Works</a></div>
+<div class="ed-summary"><p class="lede"><span>Your contributions matter. Select a charity</span> <span>campaign and support a cause you believe in.</span></p></div></div></section>
+<section class="shell section" id="live-campaigns" tabindex="-1"><div class="section-head"><div><h2>Live Campaigns</h2><p class="muted live-section-intro">Choose a cause to take part in.</p></div></div>
+{% if available %}<div class="grid campaign-grid">{% for t in available %}{{ showcase(t) }}{% endfor %}</div>{% else %}<div class="live-strip"><div><strong>There are no live campaigns</strong></div><a class="btn alt" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a></div>{% endif %}</section>
+{% if upcoming %}<section class="shell section"><div class="section-head"><h2>Coming Soon</h2></div><div class="grid campaign-grid">{% for t in upcoming %}{{ showcase(t) }}{% endfor %}</div></section>{% endif %}
+<section class="shell section"><div class="section-head"><h2>Past Campaigns</h2></div>
+{% if tiles_past %}<div class="grid archive-grid">{% for t in tiles_past[:4] %}{{ showcase(t,true) }}{% endfor %}</div>
+<div class="recent-index">{% if tiles_past|length > 3 %}<span class="recent-more desktop-count">+{{ tiles_past|length - 3 }} more in the archive</span>{% endif %}
+{% if tiles_past|length > 4 %}<span class="recent-more mobile-count">+{{ tiles_past|length - 4 }} more in the archive</span>{% endif %}
+<a class="btn alt" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a></div>
+{% else %}<p class="muted">There are no past campaigns to display.</p>{% endif %}</section>
+<section class="shell section ed-guide" id="how-it-works"><article><h2>How It Works</h2><p class="lede">See how to enter, what happens at checkout, and how to find your ticket numbers.</p>
+<a class="btn alt" href="{{ url_for('how_it_works') }}">Read How It Works</a></article>
+<aside><h2>Run a charity campaign</h2><p class="lede">Tell us about the cause you support and the campaign you would like to run.</p>
+<a href="{{ url_for('contact') }}">Contact Us</a></aside></section>
+    """
     return render(
         body,
         title="Get My Number",
@@ -2908,26 +3576,55 @@ def home():
         step_total=None,
     )
 
+@app.get("/live-campaigns")
+def live_campaigns():
+    charities = Charity.query.filter_by(show_in_past=False).order_by(Charity.home_rank, Charity.name).all()
+    tiles = list(campaign_tiles(c for c in charities if c.slug != "checkout-qa" or not staging_checkout_qa_enabled()))
+    return render("""
+{% macro showcase(t, past=False) %}
+<article class="tile archive-tile"><div class="tile-art">
+{% if t.poster %}<img src="{{ t.poster }}" alt="{{ t.name }} campaign poster">
+{% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
+{% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
+</div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
+<h3>{{ t.name }}</h3>
+{% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
+<div class="muted">{{ t.about|safe }}</div>
+<a class="tile-action" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
+{% endmacro %}
+<header class="page-intro"><div class="shell"><h1>Live <span class="accent">Campaigns</span></h1><p class="lede">Choose a cause to take part in.</p></div></header>
+{% set available = tiles|selectattr("status","equalto","live")|list %}
+{% set upcoming = tiles|selectattr("status","equalto","coming_soon")|list %}
+<section class="shell section">
+{% if available %}<div class="grid campaign-grid">{% for t in available %}{{ showcase(t) }}{% endfor %}</div>{% else %}
+<div class="live-strip"><div><strong>There are no live campaigns</strong></div><a class="btn alt" href="{{ url_for('past_campaigns') }}">View Past Campaigns</a></div>
+{% endif %}</section>
+{% if upcoming %}<section class="shell section"><div class="section-head"><h2>Coming Soon</h2></div>
+<div class="grid campaign-grid">{% for t in upcoming %}{{ showcase(t) }}{% endfor %}</div></section>{% endif %}
+    """, tiles=tiles, title="Live Campaigns")
+
+
 @app.route("/past-campaigns", methods=["GET", "POST"])
 def past_campaigns():
     charities = Charity.query.filter_by(show_in_past=True).order_by(
         Charity.home_rank.asc(), Charity.name.asc()
     ).all()
-    body = CAMPAIGN_TILE + """
-      <header class="hero page-intro archive-heading">
-        <h1 class="page-title">GetMyNumber <span>Past Campaigns</span></h1>
-        <p class="muted section-subtitle homepage-copy">
-          GetMyNumber is proud to have supported these charities. If you’re thinking of running a campaign,
-          <a href="#contact-us">Contact Us</a> and the GetMyNumber team will be happy to help.
-        </p>
-      </header>
-      <div class="tiles-grid">
-        {% for tile in tiles %}
-          {{ render_campaign_tile(tile, archive=True) }}
-        {% else %}
-          <p class="muted">There are no past campaigns to display.</p>
-        {% endfor %}
-      </div>
+    body = """
+{% macro showcase(t, past=False) %}
+<article class="tile archive-tile"><div class="tile-art">
+{% if t.poster %}<img src="{{ t.poster }}" alt="{{ t.name }} campaign poster">
+{% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
+{% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
+</div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
+<h3>{{ t.name }}</h3>
+{% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
+<div class="muted">{{ t.about|safe }}</div>
+<a class="tile-action" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
+{% endmacro %}
+<header class="page-intro"><div class="shell"><h1>GetMyNumber <span class="accent">Past Campaigns</span></h1><p class="lede">Explore the charities and causes GetMyNumber has supported. To talk about hosting a campaign, <a href="#contact-us">Contact Us</a>.</p></div></header>
+<section class="shell section"><div class="grid archive-grid">
+{% for t in tiles %}{{ showcase(t,true) }}{% else %}<p class="muted">There are no past campaigns to display.</p>{% endfor %}
+</div></section>
     """
     return contact_form_page(
         body, "GetMyNumber Past Campaigns",
@@ -2938,9 +3635,8 @@ def past_campaigns():
 @app.route("/terms")
 def terms():
     body = """
-    <header class="hero page-intro">
-      <h1 class="page-title">Get My Number Website <span>Terms and Conditions</span></h1>
-    </header>
+    <header class="page-intro"><div class="shell"><h1>Terms <span class="accent">and Conditions</span></h1></div></header>
+<section class="shell narrow section legal">
 
     <hr class="legal-divider">
 
@@ -3065,20 +3761,15 @@ def terms():
       7. Interruption or failure of utility service.</p>
 
     </div>
-    <section class="legal-content legal-contact">
-      <h2>Contact details</h2>
-      <p>If you would like Get My Number to host your next charity campaign, please contact
-        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
-    </section>
+</section>
     """
     return render(body, title="Terms", page_class="page-legal")
 
 @app.route("/privacy")
 def privacy():
     body = """
-    <header class="hero page-intro">
-      <h1 class="page-title">Privacy <span>Policy</span></h1>
-    </header>
+    <header class="page-intro"><div class="shell"><h1>Privacy <span class="accent">Policy</span></h1></div></header>
+<section class="shell narrow section legal">
 
     <hr class="legal-divider">
 
@@ -3124,11 +3815,7 @@ def privacy():
       <section><h3>12. Cookies and Basic Logs</h3>
       <p>We may use essential cookies or similar technologies required for site operation (such as maintaining sessions). Our servers may also log basic technical information (such as IP address, browser type, and timestamps) for security, diagnostics, and fraud prevention.</p></section>
     </div>
-    <section class="legal-content legal-contact">
-      <h2>Contact details</h2>
-      <p>If you would like Get My Number to host your next charity campaign, please contact
-        <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
-    </section>
+</section>
     """
     return render(body, title="Privacy", page_class="page-legal")
 
@@ -3312,7 +3999,7 @@ def charity_page(slug):
 
     <div class="hero" style="text-align:center; position:relative;">
       <div class="campaign-hero-actions">
-        <a class="pill campaign-help-link" href="{{ url_for('home', _anchor='how-it-works') }}">How It Works</a>
+        <a class="pill campaign-help-link" href="{{ url_for('how_it_works') }}">How It Works</a>
       </div>
       {% if status == "coming_soon" %}
         <div class="banner banner-comingsoon">Coming Soon</div>
@@ -3333,22 +4020,12 @@ def charity_page(slug):
 
       """ + FIXED_TICKET_PRICE_HERO + """
 
-      {% if poster_data %}
-        <img src="{{ poster_data }}" alt="{{ charity.name }} campaign poster"
-             style="
-               display:block;
-               margin:14px auto 0;
-               max-width:220px;     /* similar scale to old logo */
-               width:100%;
-               height:auto;         /* preserves aspect ratio */
-               border-radius:16px;
-               border:1px solid var(--border);
-               box-shadow:0 10px 24px rgba(3,46,66,0.12);
-             ">
-      {% endif %}
 
-      {% if description %}
-        <div class="campaign-description muted">{{ description|safe }}</div>
+      <div class="cluster"><span class="tag">{{ "Past Campaign" if charity.show_in_past else status.replace("_", " ")|title }}</span></div>
+{% if campaign_prizes %}<p><strong>Prize</strong> · {{ campaign_prizes|join(" · ") }}</p>{% endif %}
+{% if charity.show_in_past %}<p>This campaign has ended.</p><div class="cluster"><a class="btn alt" href="{{ url_for('past_campaigns') }}">Back to Past Campaigns</a><a href="{{ url_for('live_campaigns') }}">Browse Live Campaigns</a></div>{% endif %}
+{% if description %}
+        <h3>About the campaign</h3><div class="campaign-description muted">{{ description|safe }}</div>
       {% endif %}
 
       {% if status != "sold_out" and (draw_iso or campaign_ended) %}
@@ -3382,6 +4059,8 @@ def charity_page(slug):
       </div>
       {% endif %}
 
+      {% if not charity.show_in_past and status != "coming_soon" %}
+      <h3>Enter the campaign</h3>
       <div id="campaign-entry" class="{% if is_blocked %}form-disabled{% endif %}">
         <form method="post" data-safe-submit>
           <label>Your Name
@@ -3492,6 +4171,7 @@ def charity_page(slug):
         </script>
       </div>
 
+      {% endif %}
       <div class="soft-panel">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
           <div style="font-weight:900;letter-spacing:.08em;font-size:14px;opacity:.85;">
@@ -3583,6 +4263,7 @@ def charity_page(slug):
         campaign_ended=campaign_ended,
         poster_data=poster_data,
         description=campaign_description(charity),
+        campaign_prizes=_parse_prizes(charity.prizes_json or ""),
         campaign_terms=clean_campaign_terms(charity.campaign_terms_html or ""),
         status=status,
         is_blocked=is_blocked
@@ -3743,9 +4424,9 @@ def skill_gate(slug):
           <div id="skillAlert" class="notice error" role="alert" style="{% if not last_attempt %}display:none;{% endif %}margin-bottom:12px;">{% if last_attempt %}This is your last attempt.{% endif %}</div>
 
           <form id="skillForm" method="post">
-            <div id="optionsWrap" class="skill-options" style="--answer-columns:{{ 3 if options|length == 6 else 2 }};margin-top:6px;">
+            <div id="optionsWrap" class="form-grid answer-grid skill-options" style="--answer-columns:{{ 3 if options|length == 6 else 2 }};margin-top:6px;">
               {% for opt in options %}
-                <label class="pill skill-option">
+                <label class="answer panel pill skill-option">
                   <input type="radio" name="answer" value="{{ opt }}" required>
                   <span>{{ opt }}</span>
                 </label>
@@ -3754,7 +4435,7 @@ def skill_gate(slug):
 
             <div class="skill-actions">
               <button id="skillSubmit" class="btn btn-skill" type="submit">
-                Submit Answer
+                Continue to Checkout
               </button>
 
               <a class="btn btn-skill secondary"
@@ -4006,9 +4687,9 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
             {% if progress.attempts[i] %}
               <div class="notice error" role="alert" style="margin-bottom:12px;">Incorrect answer. This is your last attempt — the options have been refreshed.</div>
             {% endif %}
-            <div class="skill-options" style="--answer-columns:{{ columns }};margin-top:6px;">
+            <div class="form-grid answer-grid skill-options" style="--answer-columns:{{ columns }};margin-top:6px;">
               {% for option in question.options %}
-                <label class="pill skill-option">
+                <label class="answer panel pill skill-option">
                   <input type="radio" name="answer_{{ i }}" value="{{ option }}" required>
                   <span>{{ option }}</span>
                 </label>
@@ -4018,7 +4699,7 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
         </div>
       {% endfor %}
       <div class="skill-actions">
-        <button type="submit" class="btn btn-skill">Submit Answers</button>
+        <button type="submit" class="btn btn-skill">Continue to Checkout</button>
         <a class="btn btn-skill secondary" href="{{ url_for('charity_page', slug=charity.slug) }}">Cancel</a>
       </div>
       <p class="muted skill-terms">See <a href="/terms" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.</p>
@@ -4137,7 +4818,7 @@ def authorise_hold(slug):
     body = """
     <div class="hero">
       """ + FIXED_TICKET_PRICE_HERO + """
-      <h1>{{ title_text }}</h1>
+      
       <p style="margin-top:10px;line-height:1.5;">
         {{ intro_1|safe }}
       </p>
@@ -4146,21 +4827,15 @@ def authorise_hold(slug):
         {{ intro_2|safe }}
       </p>
 
-      <div class="card secondary" style="margin-top:14px">
-        <div style="display:flex;flex-direction:column;gap:10px;font-size:14px;text-align:left;">
-          {{ ticks_block|safe }}
-        </div>
-      </div>
+      <dl class="summary-list checkout-facts"><dt>Tickets</dt><dd>{{ quantity }}</dd><dt>{{ "Total to pay" if fixed_ticket_price else "Maximum temporary hold" }}</dt><dd>{{ checkout_amount }}</dd></dl>
 
       <form method="post" data-safe-submit action="{{ checkout_url('start_hold', slug=charity.slug) }}" style="margin-top:14px">
         <button class="btn" type="submit">
-          {{ button_text }}
+          Continue to Checkout
         </button>
       </form>
 
-      <div class="muted" style="margin-top:10px;font-size:12px;text-align:center">
-        🔒 Secure checkout
-      </div>
+      <p class="payment-foot"><span class="payment-lock" aria-hidden="true"></span><span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span></p>
 
       {% if charity.postal_entry_enabled %}
       <details style="margin-top:14px">
@@ -4193,6 +4868,8 @@ def authorise_hold(slug):
         body,
         charity=charity,
         ticks_block=ticks_block,
+        quantity=quantity,
+        checkout_amount="£" + (price_gbp if fixed else display_amount_pounds(hold_pence)),
         fixed_ticket_price=f"£{display_amount_pounds(total_pence // quantity)}" if fixed else None,
         title_text=title_text,
         intro_1=intro_1,
@@ -4748,17 +5425,14 @@ def ticket_order_reveal(slug):
 
 
 def build_hold_summary():
-    return build_ticks_block([
-        "Temporarily held on your card: <strong>&pound;<span id='hold-amt'></span></strong>",
-        "Donation: <strong>&pound;<span id='pay-amt'></span></strong>",
-        "To be released from the hold: <strong>&pound;<span id='release-amt'></span></strong>",
-    ], wrap_card=False)
-
+    return """<dl class="summary-list checkout-facts" aria-label="Card hold and donation summary">
+    <dt>Held</dt><dd>£<span id="hold-amt"></span></dd>
+    <dt>Donation</dt><dd>£<span id="pay-amt"></span></dd>
+    <dt>Released</dt><dd>£<span id="release-amt"></span></dd>
+    </dl>"""
 
 HOLD_SUMMARY_CARD = """
-    <div class="card secondary" aria-label="Card hold and donation summary" style="margin-top:0;">
-      <div style="font-size:14px;">{{ ticks_block|safe }}</div>
-    </div>
+    {{ ticks_block|safe }}
 """
 
 
@@ -4791,9 +5465,9 @@ FIXED_CONFIRMATION = """
         Your payment has been received and your entry is confirmed.
       </p>
       {% if ticket_numbers %}
-      <p>Your ticket numbers: <strong>{{ ticket_numbers|join(', ') }}</strong></p>
+      <p>Your ticket numbers: <span class="ticket-numbers">{% for number in ticket_numbers %}<strong class="ticket-number">{{ number }}</strong>{% endfor %}</span></p>
       {% else %}
-      <p>Your ticket number: <strong>{{ entry.number }}</strong></p>
+      <p>Your ticket number: <strong class="ticket-number">{{ entry.number }}</strong></p>
       {% endif %}
       {% if entry and entry.number_display_pending %}
       <script>
@@ -4828,11 +5502,11 @@ FIXED_CONFIRMATION = """
 
 
 TICKET_WHEEL = """
-     <div id="wheel-zone" style="display:none; margin:18px auto 0; width:220px;">
+     <div id="wheel-zone" class="reveal-wheel center" style="display:none; margin:18px auto 0; width:220px;">
        <div class="wheel-wrap">
-         <div class="wheel-pointer"></div>
-         <div class="wheel" id="wheel"></div>
-         <div class="wheel-center"></div>
+         <div class="wheel-pointer wheel-pin"></div>
+         <div class="wheel wheel-face" id="wheel"></div>
+         <div class="wheel-center wheel-centre"></div>
        </div>
        <div class="muted" style="margin-top:10px;">Spinning...</div>
      </div>
@@ -5010,7 +5684,7 @@ def ticket_order_finish(slug):
             if (numbers.children.length === index) {
               await spin(number);
               const chip = document.createElement('li');
-              chip.className = 'big-number';
+              chip.className = 'ticket-number';
               chip.textContent = number;
               numbers.appendChild(chip);
               status.textContent = 'Ticket ' + (index + 1) + ' of ' + result.numbers.length + ': ' + number;
@@ -6021,16 +6695,11 @@ def render_donation_confirmation(entry, charity, receipt_url, *, ticket_order=No
       <h1>Confirmed Donation</h1>
       <p class="muted">You’re all set — Good luck!</p>
       {% if ticket_numbers %}
-      <p style="margin-top:8px;">Your ticket numbers: <strong>{{ ticket_numbers|join(', ') }}</strong></p>
+      <p style="margin-top:8px;">Your ticket numbers: <span class="ticket-numbers">{% for number in ticket_numbers %}<strong class="ticket-number">{{ number }}</strong>{% endfor %}</span></p>
       {% endif %}
     </div>
 
-    <!-- Secondary card: ONLY the 3 tick lines -->
-    <div class="card secondary" style="margin-top:14px;">
-      <div style="font-size:14px;">
-        {{ ticks_block_final|safe }}
-      </div>
-    </div>
+<dl class="summary-list checkout-facts"><dt>Donated</dt><dd>£{{ paid_gbp }}</dd><dt>Held</dt><dd>£{{ held_gbp }}</dd><dt>Released</dt><dd>£{{ released_gbp }}</dd></dl>
 
     {% if receipt_url %}
       <div class="row" style="margin-top:14px; gap:10px; justify-content:flex-start;">
@@ -6602,19 +7271,19 @@ def admin_charities():
             connect_status[c.id] = {"ok": False}
 
     body = """
-    <h2>Manage Charities</h2>
+    {% if not ok %}<header class="page-intro"><div class="shell"><h1>Admin <span class="accent">Log In</span></h1><p class="lede">Manage campaigns and site operations.</p></div></header>{% endif %}
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     {% if not ok %}
-      <form method="post">
+<section class="shell narrow section"><form method="post" class="panel stack">
         <label>Username <input type="text" name="username" required></label>
         <label>Password <input type="password" name="password" required></label>
-        <div style="margin-top:8px"><button class="btn">Log in</button></div>
-      </form>
+        <div style="margin-top:8px"><button class="btn">Log In</button> <a href="{{ url_for('home') }}">Back to home</a></div>
+      </form></section>
     {% else %}
-      <div class="row" style="margin-bottom:10px">
+      <div class="row workspace-logout">
         <a class="pill toolbar-logout" href="{{ url_for('admin_logout') }}">Log out</a>
       </div>
-        <form method="post" enctype="multipart/form-data" style="margin-bottom:12px">
+        <div class="panel stack manage-panel"><details><summary class="btn small">Create campaign</summary><form method="post" enctype="multipart/form-data" class="stack">
         <label>Slug <input type="text" name="slug" placeholder="thekehilla" required></label>
         <label>Name <input type="text" name="name" placeholder="The Kehilla" required></label>
         <label>Donation URL <input type="url" name="donation_url" placeholder="https://www.charityextra.com/charity/kehilla" required></label>
@@ -6639,15 +7308,8 @@ def admin_charities():
           <textarea name="prizes" rows="4" placeholder="Prize 1&#10;Prize 2&#10;Prize 3"></textarea>
         </label>
         <div style="margin-top:8px"><button class="btn">Add / Save</button></div>
-      </form>
-      <table class="records-table" role="table">
-        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Slug</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Max</th><th scope="col" role="columnheader">Remaining</th><th scope="col" role="columnheader">Actions</th></tr></thead>
-        <tbody role="rowgroup">
-          {% for c in charities %}
-            <tr role="row">
-              <td role="cell" data-label="Slug">{{ c.slug }}</td>
-              <td role="cell" data-label="Name">{{ c.name }}</td>
-              <td role="cell" data-label="Status">
+      </form></details><div class="manage-table"><div class="manage-row manage-columns" aria-hidden="true"><span>Campaign</span><span>Status</span><span>Stripe</span><span>Actions</span></div>{% for c in charities %}
+            <article class="manage-row"><h3>{{ c.name }}</h3><div>
                 {% set st = (c.campaign_status or 'live') %}
                 {% if st == 'live' %}
                   <span class="badge ok">LIVE</span>
@@ -6659,10 +7321,7 @@ def admin_charities():
                   <span class="badge warn">INACTIVE</span>
                 {% endif %}
 
-              </td>
-              <td role="cell" data-label="Max">{{ c.max_number }}</td>
-              <td role="cell" data-label="Remaining">{{ remaining[c.id] }}</td>
-              <td class="record-actions" role="cell">
+              </div><div><strong>Stripe</strong> · {{ "Connected" if (c.stripe_account_id or "").startswith("acct_") else "Not connected" }}</div><div class="cluster">
                 <a class="pill" href="{{ url_for('charity_page', slug=c.slug) }}">Open</a>
                 <a class="pill" href="{{ url_for('edit_charity', slug=c.slug) }}">Edit</a>
                 <a class="pill" href="{{ url_for('admin_charity_entries', slug=c.slug) }}">Entries</a>
@@ -6699,11 +7358,7 @@ def admin_charities():
                       style="display:inline" onsubmit="return confirm('Delete this campaign and all its entries/users? This cannot be undone.');">
                   <button class="btn danger small" type="submit">Delete</button>
                 </form>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+              </div></article>{% endfor %}</div></div>
     {% endif %}
     """
     return render(
@@ -7662,10 +8317,6 @@ def edit_charity(slug):
     )
 
 ENTRY_OVERVIEW = """
-    <div class="entry-summary">
-      <div>Tickets sold<strong>{{ inventory.sold }}</strong></div>
-      <div>Tickets left<strong>{{ inventory.available|length }}</strong></div>
-    </div>
     <details style="margin:10px 0">
       <summary class="pill">Taken and available numbers</summary>
       {% if area == 'admin' %}
@@ -7703,6 +8354,28 @@ def entries_campaign(area, slug, dashboard=False):
         if charity and (not dashboard or charity.partner_dashboard_enabled):
             return charity
     abort(403)
+
+
+@app.get("/<area>/campaign/<slug>/numbers")
+def campaign_inventory(area, slug):
+    if area == "admin":
+        if not session.get("admin_ok"):
+            return redirect(url_for("admin_charities"))
+        charity = Charity.query.filter_by(slug=slug).first_or_404()
+    elif area == "partner":
+        charity = partner_guard(slug)
+        if not charity:
+            return redirect(url_for("partner_login"))
+    else:
+        abort(404)
+    return render("""
+    <div class="panel stack">
+    {% if area == "admin" %}<div class="inventory-actions"><a class="btn small alt" href="{{ url_for('inventory_csv', area=area, slug=charity.slug) }}">Download numbers</a></div>{% endif %}
+    <div class="split">
+      <div><h2>Taken or reserved</h2><div class="inventory-grid">{% for n in inventory.taken %}<span class="ticket-chip ticket-taken">{{ n }}</span>{% else %}None{% endfor %}</div></div>
+      <div><h2>Available</h2><div class="inventory-grid">{% for n in inventory.available %}<span class="ticket-chip">{{ n }}</span>{% else %}None{% endfor %}</div></div>
+    </div></div>
+    """, title="Taken and available numbers", charity=charity, area=area, inventory=ticket_inventory(charity))
 
 
 @app.get("/<area>/campaign/<slug>/numbers.csv")
@@ -7931,31 +8604,19 @@ def admin_charity_entries(slug):
 
 
     body = """
-    <div class="row" style="justify-content:space-between">
-      <h2>Entries — {{ charity.name }}</h2>
-      {% if area == 'admin' or charity.partner_dashboard_enabled %}
-        <a class="pill" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
-      {% endif %}
-    </div>
+    
     <p class="muted">Total: {{ entries|length }}</p>
 
-    <p class="entry-toolbar">
-      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=earmark) }}">All</a>
-      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>
-      <a class="pill" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a>
-      {% if not charity.show_in_past %}<a class="btn" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}
+    <div class="entry-summary">
+      <div>Tickets sold<strong>{{ inventory.sold }}</strong></div>
+      <div>Tickets left<strong>{{ inventory.available|length }}</strong></div>
+    </div>
+<div class="panel stack entries-table-panel"><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=earmark) }}">All</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a></div><div class="cluster">{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}<a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a>      {% if area == 'admin' or charity.partner_dashboard_enabled %}
+        <a class="btn small alt" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
+      {% endif %}</div></div>
 
-      <a class="btn small"
-         href="{{ url_for('admin_charity_entries_csv',
-                          slug=charity.slug,
-                          filter=request.args.get('filter',''),
-                          earmark=earmark) }}">
-        Download Entries
-      </a>
-
-      <a class="pill" href="{{ url_for('admin_charities') }}">← Back</a>
-    </p>
-
+    <details class="entry-import-disclosure">
+      <summary class="pill">Import CSV</summary>
     <form method="post" class="entry-import"
           action="{{ url_for('admin_charity_entries_import_csv', slug=charity.slug) }}"
           enctype="multipart/form-data"
@@ -7974,6 +8635,7 @@ def admin_charity_entries(slug):
         Tip: upload a CSV previously downloaded from this campaign.
       </p>
     </form>
+    </details>
 
     {% if earmark_values %}
     <form method="get" class="entry-filter" action="{{ url_for('admin_charity_entries', slug=charity.slug) }}">
@@ -7995,10 +8657,17 @@ def admin_charity_entries(slug):
     </form>
     {% endif %}
 
-    """ + ENTRY_OVERVIEW + """
+
     <form method="post" action="{{ url_for('admin_bulk_entries', slug=charity.slug, next=request.full_path) }}">
-      <div class="row" style="margin:8px 0">
-        <button class="pill" type="submit" name="action" value="mark_paid">Mark paid</button>
+      <div class="cluster entry-bulk-actions">
+<a class="btn small alt"
+         href="{{ url_for('admin_charity_entries_csv',
+                          slug=charity.slug,
+                          filter=request.args.get('filter',''),
+                          earmark=earmark) }}">
+        Download Entries
+      </a>
+        <button class="pill" type="submit" name="action" value="mark_paid">Mark selected paid</button>
         <button class="pill" type="submit" name="action" value="mark_unpaid">Unmark</button>
         <button class="btn danger small" type="submit" name="action" value="delete"
                 onclick="return confirm('Delete selected entries?')">Delete</button>
@@ -8052,7 +8721,7 @@ def admin_charity_entries(slug):
         </tbody>
       </table>
       </div>
-    </form>
+    </form></div>
     """
     return render(
         body,
@@ -8627,29 +9296,19 @@ def entry_receipts(area, slug, entry_id):
       <a class="pill" href="{{ next_url }}">← Back to entries</a>
     </header>
 
-    <dl class="receipt-details">
-      <div>
-        <dt>Amount paid</dt>
-        <dd>£{{ paid_amount }}</dd>
-      </div>
-      <div>
-        <dt>Send to</dt>
-        <dd>{{ recipient }}</dd>
-      </div>
-    </dl>
+    <dl class="summary-list receipt-facts"><dt>Name</dt><dd>{{ entry.name }}</dd><dt>Email</dt><dd>{{ entry.email or "—" }}</dd><dt>Phone</dt><dd>{{ entry.phone or "—" }}</dd><dt>Amount paid</dt><dd>£{{ paid_amount }}</dd><dt>Send to</dt><dd>{{ recipient }}</dd></dl>
     {% if order %}<p class="receipt-order-note">Each receipt covers all {{ order.quantity }} tickets in this payment.</p>{% endif %}
 
     <div class="receipt-actions">
       <form method="post" class="receipt-action" data-safe-submit>
         <input type="hidden" name="token" value="{{ token }}">
-        <h2>GetMyNumber receipt</h2>
-        <p>Email the campaign receipt with the payment amount and ticket numbers.</p>
+        
         <button class="btn" type="submit" name="receipt" value="gmn">Send GetMyNumber receipt</button>
       </form>
       {% if stripe_payment_url %}
         <section class="receipt-action">
-          <h2>Official Stripe receipt</h2>
-          <p>In Stripe, choose <strong>Receipt history → Send receipt</strong> to email the official receipt.</p>
+          
+          <p>Use Receipt history in Stripe to email the official receipt.</p>
           <a class="btn outline" href="{{ stripe_payment_url }}" target="_blank" rel="noopener noreferrer">Open payment in Stripe ↗</a>
         </section>
       {% endif %}
@@ -8761,15 +9420,15 @@ def partner_login():
             else:
                 msg = "Invalid username or password."
     body = """
-    <h2>Partner Login</h2>
+    <header class="page-intro"><div class="shell"><h1>Partner <span class="accent">Log In</span></h1><p class="lede">Manage entries for your charity campaign.</p></div></header><section class="shell narrow section">
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
-    <form method="post" data-safe-submit>
-      <label>Campaign name <input type="text" name="slug" required></label>
+    <form method="post" data-safe-submit class="panel stack">
+      <label>Charity name <input type="text" name="slug" required></label>
       <label>Username <input type="text" name="username" required></label>
       <label>Password <input type="password" name="password" required></label>
-      <div style="margin-top:8px"><button class="btn">Log in</button></div>
+      <div style="margin-top:8px"><button class="btn">Log In</button> <a href="{{ url_for('home') }}">Back to home</a></div>
     </form>
-    <p class="muted"><a href="{{ url_for('home') }}">Back to home</a></p>
+    </section>
     """
     return render(body, msg=msg, title="Partner Login")
 
@@ -8815,12 +9474,7 @@ def partner_entries(slug):
     total_entries = Entry.query.filter_by(charity_id=charity.id).count()
 
     body = """
-    <div class="row" style="justify-content:space-between">
-      <h2>Entries — {{ charity.name }}</h2>
-      {% if area == 'admin' or charity.partner_dashboard_enabled %}
-        <a class="pill" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
-      {% endif %}
-    </div>
+    
     <div class="row" style="margin:10px 0 12px 0; gap:8px;">
       <span class="badge">Campaign: <strong style="margin-left:6px">{{ status }}</strong></span>
 
@@ -8835,15 +9489,13 @@ def partner_entries(slug):
       {% endif %}
     </div>
     <p class="muted">Total: {{ entries|length }}</p>
-    <p class="entry-toolbar">
-      {% if not charity.show_in_past %}<a class="pill" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}
-      <a class="pill" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=earmark) }}">Download Entries</a>
-      <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a>
-      <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>
-      <a class="pill" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a>
-
-      <a class="btn toolbar-logout" href="{{ url_for('partner_logout') }}">Log out</a>
-    </p>
+    <div class="entry-summary">
+      <div>Tickets sold<strong>{{ inventory.sold }}</strong></div>
+      <div>Tickets left<strong>{{ inventory.available|length }}</strong></div>
+    </div>
+<div class="panel stack entries-table-panel"><details class="entry-search"><summary class="btn small alt">Search entries</summary><label>Ticket number, name or email<input type="search" id="entry-search" autocomplete="off"></label></details><script>document.getElementById("entry-search").addEventListener("input", function(){const term=this.value.trim().toLowerCase();document.querySelectorAll(".entry-records-table tbody tr").forEach(row=>{const values=[...row.querySelectorAll('[data-label="Name"],[data-label="Email"],[data-label="No."],[data-label="Number"]')];row.hidden=!!term&&!values.some(cell=>cell.textContent.toLowerCase().includes(term));});});</script><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a></div><div class="cluster">{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}<a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a>      {% if area == 'admin' or charity.partner_dashboard_enabled %}
+        <a class="btn small alt" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
+      {% endif %}</div></div>
 
     {% if earmark_values %}
     <form method="get" class="entry-filter" action="{{ url_for('partner_entries', slug=charity.slug) }}">
@@ -8865,10 +9517,11 @@ def partner_entries(slug):
     </form>
     {% endif %}
 
-    """ + ENTRY_OVERVIEW + """
+
     <form method="post" action="{{ url_for('partner_bulk_entries', slug=charity.slug, next=request.full_path) }}">
-      <div class="row" style="margin:8px 0">
-        <button class="pill" type="submit" name="action" value="mark_paid">Mark paid</button>
+      <div class="cluster entry-bulk-actions">
+<a class="btn small alt" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=earmark) }}">Download Entries</a>
+        <button class="pill" type="submit" name="action" value="mark_paid">Mark selected paid</button>
         <button class="pill" type="submit" name="action" value="mark_unpaid">Unmark</button>
         <button class="btn danger small" type="submit" name="action" value="delete"
                 onclick="return confirm('Delete selected entries?')">Delete</button>
@@ -8924,7 +9577,7 @@ def partner_entries(slug):
         </tbody>
       </table>
       </div>
-    </form>
+    </form></div>
     """
     return render(
         body,
@@ -9294,7 +9947,8 @@ def seed_staging_campaign_catalogue():
     snapshot = Path(__file__).with_name("staging_campaign_catalogue.json")
     campaigns = json.loads(snapshot.read_text(encoding="utf-8"))
     existing = {campaign.slug: campaign for campaign in Charity.query.all()}
-    if all(row["slug"] in existing for row in campaigns):
+    campaigns = [row for row in campaigns if row["slug"] not in existing]
+    if not campaigns:
         return
 
     try:
@@ -9312,10 +9966,8 @@ def seed_staging_campaign_catalogue():
         return
 
     for row in campaigns:
-        charity = existing.get(row["slug"])
-        if charity is None:
-            charity = Charity(slug=row["slug"])
-            db.session.add(charity)
+        charity = Charity(slug=row["slug"])
+        db.session.add(charity)
         charity.name = row["name"]
         charity.donation_url = row["donation_url"]
         charity.max_number = row["max_number"]
@@ -9428,7 +10080,7 @@ with app.app_context():
     migrate_campaign_features()
 
     # Seed default charity for convenience
-    if not Charity.query.filter_by(slug="thekehilla").first():
+    if not staging_checkout_qa_enabled() and not Charity.query.filter_by(slug="thekehilla").first():
         db.session.add(Charity(
             slug="thekehilla",
             name="The Kehilla",
@@ -9512,29 +10164,25 @@ def contact_form_page(body, title, **context):
                 return redirect(url_for(request.endpoint, _anchor="contact-us"))
 
     return render(body + """
-    <section id="contact-us"{% if archive %} class="archive-contact"{% endif %}>
-    <header{% if not archive %} class="hero page-intro"{% endif %}>
-      {% if archive %}<h2 class="contact-title">Contact Us</h2>{% else %}<h1 class="page-title">Contact <span>Us</span></h1>{% endif %}
-      <p{% if not archive %} class="homepage-copy"{% endif %}>Send us a message or email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
-    </header>
-    {% if error %}<p class="badge warn" role="alert">{{ error }}</p>{% endif %}
-    <form action="{{ url_for(request.endpoint, _anchor='contact-us') }}" method="post" class="stack">
+{% if not archive %}<header class="page-intro"><div class="shell"><h1>Contact <span class="accent">Us</span></h1><p class="lede">Get help with an entry or speak to us about hosting a campaign.</p></div></header>{% endif %}
+<section class="contact-block{% if not archive %} standalone-contact{% endif %}" id="contact-us"><div class="shell contact-grid"><div class="stack"><h2>{{ "Contact Us" if archive else "Send a message" }}</h2><p class="lede">Ask us about your entry or tell us about the charity campaign you'd like to run.</p><a href="mailto:{{ contact_email }}">{{ contact_email }}</a></div><form action="{{ url_for(request.endpoint, _anchor='contact-us') }}" method="post" class="panel contact-form">
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
       <input type="hidden" name="token" value="{{ token }}">
       <label class="contact-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <div class="contact-fields">
-        <div class="contact-details">
+        <div class="stack">
       <label>First name<input name="first_name" value="{{ values.first_name }}" maxlength="100" autocomplete="given-name" required></label>
       <label>Last name<input name="last_name" value="{{ values.last_name }}" maxlength="100" autocomplete="family-name" required></label>
       <label>Email address<input type="email" name="email" value="{{ values.email }}" maxlength="254" autocomplete="email" required></label>
       <label>Phone number (optional)<input type="tel" name="phone" value="{{ values.phone }}" maxlength="40" autocomplete="tel"></label>
         </div>
-      <label>Message<textarea name="message" rows="8" maxlength="4000" required>{{ values.message }}</textarea></label>
+      <label class="message">Message<textarea name="message" rows="8" maxlength="4000" required>{{ values.message }}</textarea></label>
       </div>
-      <button class="btn" type="submit">Send message</button>
-    </form>
+      <div><button class="btn" type="submit">Send message</button></div>
+    </form></div>
     </section>
     """, title=title, token=token, values=values, error=error,
-                  archive=request.endpoint == "past_campaigns", **context), status
+                  archive=request.endpoint != "contact", **context), status
 
 
 def send_contact_message(values, token):
@@ -9575,30 +10223,39 @@ def healthz():
     return ("OK", 200)
 
 
-@app.route("/how-it-works", methods=["GET"])
+@app.route("/how-it-works", methods=["GET", "POST"])
 def how_it_works():
-    return render(HOW_IT_WORKS, title="How it works", heading_tag="h1")
+    return contact_form_page("""
+<header class="page-intro"><div class="shell"><h1>How <span class="accent">It Works</span></h1><p class="lede">Follow the steps from choosing a charity campaign to getting your ticket number and confirmation.</p></div></header>
+<section class="shell section how-layout"><div class="stack"><ol class="steps">
+<li><span class="step-no">1</span><div><h3>Enter your details</h3><p>Open the campaign you want to support and enter your name, email address and phone number.</p></div></li>
+<li><span class="step-no">2</span><div><h3>Answer a question if asked</h3><p>Some campaigns ask one or more multiple-choice questions. If you’re asked, answer them correctly to continue.</p></div></li>
+<li><span class="step-no">3</span><div><h3>Review your entry options</h3><p>Before you continue, we’ll show you the total ticket price or the amount that will be temporarily held on your card. Some campaigns also offer free postal entry. You’ll see that option here if it’s available.</p></div></li>
+<li><span class="step-no">4</span><div><h3>Continue to Checkout</h3><p>For fixed-price campaigns, you pay the total for the tickets you’ve selected at GetMyNumber checkout. For variable-price campaigns, GetMyNumber places a temporary hold for the amount shown. If you’ve selected more than one ticket, the hold covers all of them.</p></div></li>
+<li><span class="step-no">5</span><div><h3>Get your number(s)</h3><p>Press <strong>Get My Number</strong> to reveal your randomly assigned number(s). In a match-your-number campaign, number 27 means a £27 donation.</p></div></li>
+<li><span class="step-no">6</span><div><h3>See your confirmation</h3><p>Your confirmation shows your ticket numbers and how much you paid or donated. If a temporary hold was used, GetMyNumber releases the unused amount. Your bank may take time to update the pending amount.</p></div></li>
+</ol>
+<p class="payment-foot"><span class="payment-lock" aria-hidden="true"></span><span>Stripe securely processes all Card Payments. GetMyNumber does not store card details</span></p>
+</div></section>
+    """, "How It Works")
 
-
-@app.get("/faqs")
+@app.route("/faqs", methods=["GET", "POST"])
 def faqs():
     body = """
     {% macro question(title) %}
       <details class="faq-item" name="site-faq">
-        <summary><span>{{ title }}</span><span class="faq-chevron" aria-hidden="true"></span></summary>
+        <summary>{{ title }}</summary>
         <div class="faq-answer">{{ caller() }}</div>
       </details>
     {% endmacro %}
 
-    <header class="hero page-intro">
-      <h1 class="page-title">Frequently Asked <span>Questions</span></h1>
-    </header>
-    <div class="faq-list">
-      <section class="faq-section" aria-labelledby="faq-getting-started">
+    <header class="page-intro"><div class="shell"><h1>Frequently Asked <span class="accent">Questions</span></h1><p class="lede">Find answers about entering a campaign, checkout, confirmation and hosting.</p></div></header>
+    <section class="shell section faq-layout"><div class="ed-faq">
+      <section class="faq-group" aria-labelledby="faq-getting-started">
         <h2 id="faq-getting-started">Getting started</h2>
         {% call question('What is GetMyNumber, and how do I enter?') %}
           <p>GetMyNumber helps charities raise funds through prize campaigns. Choose a campaign from
-            <a href="{{ url_for('home', _anchor='live-campaigns') }}">Live Campaigns</a>, enter your name, email address and phone number, then follow the instructions on the campaign page.</p>
+            <a href="{{ url_for('live_campaigns') }}">Live Campaigns</a>, enter your name, email address and phone number, then follow the instructions on the campaign page.</p>
         {% endcall %}
         {% call question('Who can enter?') %}
           <p>You must be 18 or over and live in Great Britain (England, Scotland or Wales).
@@ -9615,7 +10272,7 @@ def faqs():
             A valid postal entry has the same chance of winning as a paid entry.</p>
         {% endcall %}
       </section>
-      <section class="faq-section" aria-labelledby="faq-payments">
+      <section class="faq-group" aria-labelledby="faq-payments">
         <h2 id="faq-payments">Checkout and payments</h2>
         {% call question('What’s the difference between fixed-price and variable-price campaigns?') %}
           <p>In a fixed-price campaign, each ticket costs the amount shown before checkout, and your numbers appear on the confirmation page.
@@ -9640,7 +10297,7 @@ def faqs():
             use <a href="{{ url_for('contact') }}">Contact Us</a>.</p>
         {% endcall %}
       </section>
-      <section class="faq-section" aria-labelledby="faq-confirmation">
+      <section class="faq-group" aria-labelledby="faq-confirmation">
         <h2 id="faq-confirmation">Confirmation and the draw</h2>
         {% call question('How do I know my entry is confirmed, and will I get a receipt?') %}
           <p>The confirmation page shows that your entry is complete and lists your ticket number(s). You may also receive a Stripe payment receipt.
@@ -9658,7 +10315,7 @@ def faqs():
           <p>Check the campaign page for the latest information. If a campaign is cancelled, GetMyNumber will notify entrants through the website or by email.</p>
         {% endcall %}
       </section>
-      <section class="faq-section" aria-labelledby="faq-privacy-hosting">
+      <section class="faq-group" aria-labelledby="faq-privacy-hosting">
         <h2 id="faq-privacy-hosting">Privacy and hosting</h2>
         {% call question('How is my personal information used?') %}
           <p>We use your details to administer your entry and contact you about the campaign.
@@ -9670,8 +10327,9 @@ def faqs():
         {% endcall %}
       </section>
     </div>
+    </section>
     """
-    return render(body, title="Frequently Asked Questions")
+    return contact_form_page(body, "Frequently Asked Questions")
 
 
 @app.errorhandler(404)
