@@ -2604,7 +2604,8 @@ body[data-entrant-theme] #main .flow .page-intro::before{background:transparent}
 body[data-entrant-theme=contact] #main #contact-us.standalone-contact{background:transparent}
 body[data-entrant-theme] #main>.ticket-scene{z-index:0}
 body[data-entrant-theme] #main>.ticket-scene~*{z-index:1}
-body[data-entrant-theme] #main .flow .journey-content{background:#fff}
+body[data-entrant-theme] #main .flow .panel.journey-content{background:#fff}
+body[data-entrant-theme=question] #main.page-skill{background:#e7f2ef !important;border:0 !important}
 body[data-entrant-theme] #main .flow .campaign-poster{display:block;min-height:0;aspect-ratio:auto;padding:0;background:transparent;border:0;box-shadow:none}
 body[data-entrant-theme] #main .flow .campaign-poster::before{content:none}
 body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:100%;height:auto;object-fit:contain;border:0;border-radius:5px}
