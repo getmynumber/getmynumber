@@ -2775,7 +2775,7 @@ body[data-entrant-theme] #main .art-ticket{
 .stub-low-one{--x:-1.25%;--y:13%;--width:min(20cqw,33cqh)}
 .stub-low-two{--x:98.4%;--y:37%;--width:min(19cqw,33cqh)}
 .stub-low-three{--x:1%;--y:65%;--width:min(18cqw,33cqh)}
-.stub-low-four{--x:97.8%;--y:87%;--width:min(17cqw,33cqh)}
+.stub-low-four{--x:97.8%;--y:max(87%,calc(100% - max(48px,6cqw)));--width:min(17cqw,33cqh)}
 body[data-entrant-theme=home] #main .ed-hero{background:linear-gradient(115deg,#f4f6f2,#d9e8e7)}
 body[data-entrant-theme=home] #main .hero-art{position:absolute;inset:0;pointer-events:none}
 .spin-spectrum{position:absolute;left:87.5%;bottom:-10.7cqw;width:102cqw;height:auto;transform:translateX(-50%);overflow:visible}
