@@ -2725,6 +2725,20 @@ body:is([data-screen=admin_charity_entries],[data-screen=partner_entries]) #main
   #main .entries-top-actions{justify-content:flex-start}
 }
 
+
+html:has(body[data-entrant-theme=home]){scrollbar-gutter:stable}
+body #main .ops>aside[aria-label="Workspace navigation"]{background:transparent}
+#main .entries-top-actions{position:relative}
+#main .entries-top-actions .entry-import-disclosure{margin:0}
+#main .entries-top-actions .entry-import-disclosure>form{
+  position:absolute;z-index:5;inset:auto 0 auto auto;width:min(360px,calc(100vw - 48px));
+  background:#fff;box-shadow:0 8px 25px #12383a22;
+}
+#main .entries-top-actions .live-dashboard-link{background:var(--deep);border-color:var(--deep);color:#fff;border-radius:6px}
+#main .entries-top-actions .live-dashboard-link:hover{background:#004e46;border-color:#004e46}
+#main .campaign-agreement label{font-size:.84rem}
+#main .confirmation-thanks{color:var(--muted)}
+
 </style>{% endraw %}
 </head>
    {% set design_page = {"home":"home","live_campaigns":"live","past_campaigns":"past","how_it_works":"how","faqs":"faqs","contact":"contact","terms":"terms","privacy":"privacy","charity_page":"entry","skill_gate":"question","authorise_hold":"checkout","embedded_payment":"checkout","hold_success":"reveal","ticket_order_finish":"reveal","success":"confirm","automatic_confirmation":"confirm","no_donation_done":"confirm","continue_without_donating":"confirm","confirm_payment":"confirm","donation_success":"confirm"}.get(request.endpoint) %}
@@ -2787,7 +2801,7 @@ body:is([data-screen=admin_charity_entries],[data-screen=partner_entries]) #main
     {% endif %}
     {% set journey = design_page in ("entry", "question", "checkout", "reveal", "confirm") and charity is defined %}
     {% if journey %}
-    {% set heading_names = {"entry": charity.name, "question": "Answer a campaign question", "checkout": "Checkout", "reveal": "Get your number", "confirm": "Your entry is confirmed"} %}
+    {% set heading_names = {"entry": charity.name, "question": "Answer a campaign question", "checkout": "Checkout", "reveal": "Get your number", "confirm": "Thank You!"} %}
     <div class="shell flow">
     <header class="page-intro journey-heading{% if journey_logo %} has-campaign-logo{% endif %}">{% if journey_logo %}<img class="journey-logo" src="{{ journey_logo }}" alt="">{% endif %}<div class="journey-heading-copy">{% if design_page != "entry" %}<p class="label">{{ charity.name }}</p>{% endif %}<h1>{{ heading_names[design_page] }}</h1></div></header>
     {% if step_current is defined and step_current %}
@@ -3977,7 +3991,13 @@ const getMyNumberScene = document.createElement("canvas");
 getMyNumberScene.className = getMyNumberHome.querySelector(".ed-hero") ? "scene" : "scene ticket-scene";
 getMyNumberScene.setAttribute("aria-hidden", "true");
 getMyNumberHome.prepend(getMyNumberScene);
-const repaintHome = () => drawArtwork(getMyNumberScene, 4);
+const repaintHome = () => {
+  const section = getMyNumberHome.querySelector(".ed-hero");
+  const minHeight = Math.ceil(section.getBoundingClientRect().height + getMyNumberScene.getBoundingClientRect().width * .102 + 4);
+  const size = minHeight + "px";
+  if (getMyNumberScene.style.minHeight !== size) getMyNumberScene.style.minHeight = size;
+  drawArtwork(getMyNumberScene, 4);
+};
 repaintHome();
 let scheduled;
 new ResizeObserver(()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(repaintHome);}).observe(getMyNumberHome);
@@ -5779,6 +5799,7 @@ celebrateConfirmation();
 
 FIXED_CONFIRMATION = """
     {% if fixed_ticket_price %}<p><strong>Fixed ticket price · {{ fixed_ticket_price }} per ticket</strong></p>{% endif %}
+    <p class="center confirmation-thanks">{{ charity.name }} appreciates your donation. Thank you.</p>
     {% set shown_numbers = ticket_numbers or ([entry.number] if entry and entry.number is not none else []) %}
     {% if shown_numbers %}
     <h3 class="center">Your ticket {{ "number" if shown_numbers|length == 1 else "numbers" }}</h3>
@@ -6951,6 +6972,7 @@ def render_donation_confirmation(entry, charity, receipt_url, *, ticket_order=No
     step_current, step_total = flow_step_meta(charity, "confirmed")
    
     body = """
+    <p class="center confirmation-thanks">{{ charity.name }} appreciates your {{ "donation" if paid_gbp|float > 0 else "support" }}. Thank you.</p>
     {% set shown_numbers = ticket_numbers or ([entry.number] if entry and entry.number is not none else []) %}
     {% if shown_numbers %}
     <h3 class="center">Your ticket {{ "number" if shown_numbers|length == 1 else "numbers" }}</h3>
@@ -7577,7 +7599,6 @@ def admin_charities():
                 {# Stripe Connect status + onboarding button #}
                 {% set acct = (c.stripe_account_id or '') %}
                 {% if acct.startswith('acct_') %}
-                  <span class="badge ok" style="margin-left:6px">STRIPE CONNECTED</span>
                   <form method="post" action="{{ url_for('admin_connect_stripe', slug=c.slug) }}"
                         style="display:inline" title="Re-open onboarding if the charity needs to update details">
                     <button class="pill" type="submit">Re-open Stripe</button>
@@ -7589,9 +7610,6 @@ def admin_charities():
                   {% else %}
                        <span class="badge warn" style="margin-left:6px">NEEDS INFO</span>
                   {% endif %}
-                {% endif %}
-                {% if c.fixed_price_enabled %}
-                  <span class="badge ok" style="margin-left:6px">FIXED PRICE</span>
                 {% endif %}
                 {% else %}
                   <form method="post" action="{{ url_for('admin_connect_stripe', slug=c.slug) }}"
@@ -8868,17 +8886,7 @@ def admin_charity_entries(slug):
     <label>Ticket number<input type="search" data-entry-search="number" autocomplete="off" inputmode="numeric"></label>
   </div>
   <p class="muted entry-search-result" role="status" hidden></p>
-</details><div class="cluster entries-top-actions"><a class="btn small alt"
-         href="{{ url_for('admin_charity_entries_csv',
-                          slug=charity.slug,
-                          filter=request.args.get('filter',''),
-                          earmark=earmark) }}">
-        Download Entries
-      </a><a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a></div></div><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=earmark) }}">All</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}</div><div class="cluster">      {% if area == 'admin' or charity.partner_dashboard_enabled %}
-        <a class="btn small alt" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
-      {% endif %}</div></div>
-
-    <details class="entry-import-disclosure">
+</details><div class="cluster entries-top-actions"><details class="entry-import-disclosure">
       <summary class="btn small alt">Import CSV</summary>
     <form method="post" class="entry-import"
           action="{{ url_for('admin_charity_entries_import_csv', slug=charity.slug) }}"
@@ -8898,7 +8906,18 @@ def admin_charity_entries(slug):
         Tip: upload a CSV previously downloaded from this campaign.
       </p>
     </form>
-    </details>
+    </details><a class="btn small alt"
+         href="{{ url_for('admin_charity_entries_csv',
+                          slug=charity.slug,
+                          filter=request.args.get('filter',''),
+                          earmark=earmark) }}">
+        Download Entries
+      </a><a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a>
+{% if area == 'admin' or charity.partner_dashboard_enabled %}
+        <a class="btn small live-dashboard-link" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
+      {% endif %}</div></div><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, earmark=earmark) }}">All</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('admin_charity_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('admin_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}</div></div>
+
+    
 
     {% if earmark_values %}
     <form method="get" class="entry-filter" action="{{ url_for('admin_charity_entries', slug=charity.slug) }}">
@@ -9806,9 +9825,10 @@ def partner_entries(slug):
     <label>Ticket number<input type="search" data-entry-search="number" autocomplete="off" inputmode="numeric"></label>
   </div>
   <p class="muted entry-search-result" role="status" hidden></p>
-</details><div class="cluster entries-top-actions"><a class="btn small alt" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=earmark) }}">Download Entries</a><a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a></div></div><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}</div><div class="cluster">      {% if area == 'admin' or charity.partner_dashboard_enabled %}
-        <a class="btn small alt" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
-      {% endif %}</div></div>
+</details><div class="cluster entries-top-actions"><a class="btn small alt" href="{{ url_for('partner_entries_csv', slug=charity.slug, filter=request.args.get('filter',''), earmark=earmark) }}">Download Entries</a><a class="btn small alt" href="{{ url_for('campaign_inventory', area=area, slug=charity.slug) }}">View numbers</a>
+{% if area == 'admin' or charity.partner_dashboard_enabled %}
+        <a class="btn small live-dashboard-link" href="{{ url_for('live_dashboard', area=area, slug=charity.slug) }}" target="_blank" rel="noopener">Live dashboard</a>
+      {% endif %}</div></div><div class="cluster entry-toolbar entry-actions"><div class="cluster"><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug) }}">All</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='paid', earmark=earmark) }}">Paid</a><a class="btn small alt" href="{{ url_for('partner_entries', slug=charity.slug, filter='unpaid', earmark=earmark) }}">Unpaid</a>{% if not charity.show_in_past %}<a class="btn small alt" href="{{ url_for('partner_new_entry', slug=charity.slug) }}">Add Entry</a>{% endif %}</div></div>
 
     {% if earmark_values %}
     <form method="get" class="entry-filter" action="{{ url_for('partner_entries', slug=charity.slug) }}">
