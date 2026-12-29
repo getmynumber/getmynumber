@@ -2665,6 +2665,36 @@ body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:10
   #main .journey-content .question-form .answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+
+body[data-entrant-theme] #main .archive-tile .tile-art{aspect-ratio:var(--poster-ratio,1.56)}
+body[data-entrant-theme] #main .archive-tile .tile-art img{position:absolute;inset:0;width:100%;height:100%;max-width:none;transform:none;object-fit:cover;object-position:center}
+body[data-entrant-theme] #main .flow .campaign-poster.has-poster{display:block;align-self:start;position:relative;min-height:0;max-width:100%;width:100%;overflow:visible}
+body[data-entrant-theme] #main .flow .campaign-poster.has-poster img{position:static;display:block;width:100%;max-width:100%;height:auto;visibility:visible}
+#main .campaign-agreement{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:8px}
+#main .campaign-agreement input{width:16px;height:16px;margin:0;align-self:start;transform:translateY(.28em);accent-color:var(--deep)}
+#main .campaign-agreement label{display:inline;font-size:.9rem;font-weight:650;line-height:1.5}
+#main .campaign-agreement a{text-decoration:underline;text-underline-offset:3px}
+body:is([data-entrant-theme=entry],[data-entrant-theme=question],[data-entrant-theme=checkout],[data-entrant-theme=reveal],[data-entrant-theme=confirm]) #main{background:#e7f2ef}
+#main .journey-content .reveal-controls .reveal-start{justify-self:center}
+#main .journey-content .reveal-numbers{padding:0;list-style:none}
+#main .journey-content .reveal-numbers:empty{display:none}
+#main .journey-content .reveal-result .ticket-numbers{justify-content:center}
+#main .journey-content .reveal-result .ticket-number:empty{display:none}
+#main .journey-content .reveal-wheel .wheel-wrap{width:min(220px,82%);height:auto;aspect-ratio:1;margin:0 auto 11px}
+#main .journey-content .reveal-wheel .wheel-face{position:absolute;inset:0;width:auto;height:auto}
+#main .journey-content .reveal-actions>.btn{justify-self:center;margin:0}
+#main .journey-content .link-button{width:auto}
+body:is([data-screen=admin_charity_entries],[data-screen=partner_entries]),body:is([data-screen=admin_charity_entries],[data-screen=partner_entries]) #main{background:#f4f6f2}
+body:is([data-screen=admin_charity_entries],[data-screen=partner_entries]) .entries-table-panel{background:#fff}
+#main .number-inventory .inventory-toolbar{justify-content:space-between}
+#main .number-inventory .inventory-sections{gap:24px}
+#main .number-inventory h2{font-size:clamp(1.35rem,3vw,2rem);margin-bottom:10px}
+#main :is(.number-inventory,.live-board) .ticket-chip{color:#146249;background:#dcf3e6;border-color:#b4d6c6;font-variant-numeric:tabular-nums}
+#main :is(.number-inventory,.live-board) .ticket-chip.ticket-taken{color:#8c2934;background:#f8e0e1;border-color:#e8bec1;text-decoration:line-through}
+body.live-dashboard-page,#main.live-dashboard-card,#main .live-board:fullscreen{background:#e7f2ef}
+#main.live-dashboard-card{width:100%;max-width:none;box-shadow:none;border:0}
+@media(max-width:720px){body[data-entrant-theme] #main .flow .campaign-poster.has-poster{max-width:390px;margin-inline:auto}}
+
 </style>{% endraw %}
 </head>
    {% set design_page = {"home":"home","live_campaigns":"live","past_campaigns":"past","how_it_works":"how","faqs":"faqs","contact":"contact","terms":"terms","privacy":"privacy","charity_page":"entry","skill_gate":"question","authorise_hold":"checkout","embedded_payment":"checkout","hold_success":"reveal","ticket_order_finish":"reveal","success":"confirm","automatic_confirmation":"confirm","no_donation_done":"confirm","continue_without_donating":"confirm","confirm_payment":"confirm","donation_success":"confirm"}.get(request.endpoint) %}
@@ -2711,7 +2741,7 @@ body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:10
      <div class="wrap">
 
     <section class="card {{ page_class or '' }}" id="main">
-    {% set workspace = {"admin_charities":"Manage campaigns","edit_charity":"Edit campaign","admin_charity_entries":"Campaign entries","partner_entries":"Campaign entries","admin_charity_users":"Partner users","admin_new_entry":"Add entry","partner_new_entry":"Add entry","admin_edit_entry":"Edit entry","partner_edit_entry":"Edit entry","entry_receipts":"Send receipts","campaign_inventory":"Taken and available numbers","live_dashboard":"Live dashboard"}.get(request.endpoint) %}
+    {% set workspace = {"admin_charities":"Manage campaigns","edit_charity":"Edit campaign","admin_charity_entries":"Campaign entries","partner_entries":"Campaign entries","admin_charity_users":"Partner users","admin_new_entry":"Add entry","partner_new_entry":"Add entry","admin_edit_entry":"Edit entry","partner_edit_entry":"Edit entry","entry_receipts":"Send receipts","campaign_inventory":"Taken and available numbers"}.get(request.endpoint) %}
     {% if request.endpoint == "admin_charities" and not ok %}{% set workspace = none %}{% endif %}
     {% if workspace %}
     {% set partner_workspace = request.path.startswith("/partner") %}
@@ -2751,7 +2781,7 @@ body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:10
       {% endwith %}
       {{ body|safe }}
       {% if journey %}</div>
-      {% if show_poster %}<aside class="campaign-poster{% if charity.poster_data %} has-poster{% endif %}" aria-label="{{ charity.name }} campaign poster">{% if charity.poster_data %}<img src="{{ charity.poster_data }}" alt="{{ charity.name }} campaign poster">{% else %}<span class="tag">{{ "Past campaign" if charity.show_in_past else (charity.campaign_status or "live").replace("_", " ")|title }}</span><strong>{{ charity.name }}</strong>{% endif %}</aside>{% endif %}
+      {% if show_poster %}<aside class="campaign-poster{% if charity.poster_data %} has-poster{% endif %}" aria-label="{{ charity.name }} campaign poster">{% if charity.poster_data %}<img class="campaign-poster-image" src="{{ charity.poster_data }}" alt="{{ charity.name }} campaign poster" decoding="async">{% else %}<span class="tag">{{ "Past campaign" if charity.show_in_past else (charity.campaign_status or "live").replace("_", " ")|title }}</span><strong>{{ charity.name }}</strong>{% endif %}</aside>{% endif %}
       </section></div>{% endif %}
       {% if workspace %}</div></section></div>{% endif %}
     </section>
@@ -2836,10 +2866,11 @@ function drawArtwork(canvas,id){
    else{ctx.fillStyle=colour;ctx.fillText(word,0,0);}
   });
  }
- function ticket(x,yp,scale,rotate,c1,c2,number='',alpha=1,numberOffset=-.108){
+ function ticket(x,yp,scale,rotate,c1,c2,number='',alpha=1,numberOffset=-.108,backing=null){
   local(x,yp,rotate,()=>{
    const w=W*scale,h=w*.48;ctx.globalAlpha=alpha;
    const p=new Path2D();p.moveTo(-w*.5,-h*.5);p.lineTo(w*.5,-h*.5);p.lineTo(w*.5,-h*.10);p.quadraticCurveTo(w*.42,0,w*.5,h*.10);p.lineTo(w*.5,h*.5);p.lineTo(-w*.5,h*.5);p.lineTo(-w*.5,h*.10);p.quadraticCurveTo(-w*.42,0,-w*.5,-h*.1);p.closePath();
+   if(backing){ctx.globalAlpha=1;ctx.fillStyle=backing;ctx.fill(p);ctx.globalAlpha=alpha;}
    ctx.shadowColor='#133d3c40';ctx.shadowBlur=18;ctx.shadowOffsetY=13;ctx.fillStyle=c1;ctx.fill(p);
    ctx.shadowColor='transparent';ctx.strokeStyle=c2;ctx.lineWidth=2;ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(w*.27,-h*.47);ctx.lineTo(w*.27,h*.47);ctx.stroke();ctx.setLineDash([]);
    ctx.strokeStyle=c2;ctx.lineWidth=1.3;ctx.strokeRect(-w*.44,-h*.37,w*.65,h*.74);
@@ -2862,17 +2893,21 @@ function drawArtwork(canvas,id){
  function paintTicket(index,x,depth,scale,heroHeight,pageHeight){
    const [rotation,c1,c2,number,alpha]=formats[index];
    const letteringOffset=x<.1?Math.min(.102,((.066*scale)-x)/scale):-.108;
-   ticket(x,heroHeight+(pageHeight-heroHeight)*depth,scale,rotation,c1,c2,number,alpha,letteringOffset);
+   ticket(x,heroHeight+(pageHeight-heroHeight)*depth,scale,rotation,c1,c2,number,alpha,letteringOffset,index===2?'#f4f6f2':null);
  }
  function drawTicketTrail(){
    const origin = Math.max(170,Math.min(340,W*.23));
    const span = Math.max(690,Math.min(1500,W*.97));
    const slots = [ .32, .49, .13, .45, .76, .69 ];
-   const spectrumBottom = hero + W*.102;
+   const spectrumBottom = homepageTicketFrame(W).hero + W*.102;
    config.tickets.forEach(([x,depth,size],i)=>{
-     const center = origin + slots[i]*span;
-     if(hero && x>.8 && center < spectrumBottom + W*size*.28) return;
-     paintTicket(i,x,slots[i],size,origin,origin+span);
+     if(x>.8){
+       const depthFromFirst = slots[i] - slots[0];
+       const start = Math.max(origin + slots[0]*span,spectrumBottom + W*.075);
+       paintTicket(i,x,depthFromFirst,size,start,start+span);
+     }else{
+       paintTicket(i,x,slots[i],size,origin,origin+span);
+     }
    });
    canvas.dataset.ticketCount=String(config.tickets.length);
    document.documentElement.dataset.artworkVerified="true";
@@ -2985,6 +3020,52 @@ getMyNumberHome.prepend(getMyNumberScene);
 const repaintHome = () => drawArtwork(getMyNumberScene, 4);
 repaintHome();
 new ResizeObserver(repaintHome).observe(getMyNumberHome);
+</script>
+<script>
+(() => {
+  const grids = [...document.querySelectorAll("#main .archive-grid, #main .campaign-grid")];
+  if (!grids.length) return;
+  function fitRowPosters() {
+    for (const grid of grids) {
+      const rows = new Map();
+      for (const card of grid.children) {
+        const artwork = card.querySelector(".tile-art");
+        if (!artwork || !card.getClientRects().length) continue;
+        const top = Math.round(card.getBoundingClientRect().top);
+        if (!rows.has(top)) rows.set(top, []);
+        rows.get(top).push(artwork);
+      }
+      for (const row of rows.values()) {
+        const heights = row.flatMap(artwork => {
+          const img = artwork.querySelector("img");
+          return img?.naturalWidth ? [img.naturalHeight / img.naturalWidth] : [];
+        });
+        const ratio = heights.length ? String(1 / Math.min(...heights)) : "";
+        for (const artwork of row) {
+          if (ratio) artwork.style.setProperty("--poster-ratio", ratio);
+          else artwork.style.removeProperty("--poster-ratio");
+        }
+      }
+    }
+  }
+  let frame;
+  function schedule() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(fitRowPosters);
+  }
+  let width = 0;
+  new ResizeObserver(entries => {
+    const next = entries[0].contentRect.width;
+    if (next === width) return;
+    width = next;
+    schedule();
+  }).observe(document.querySelector("#main"));
+  for (const img of document.querySelectorAll("#main .tile-art img")) {
+    img.addEventListener("load", schedule, {once:true});
+    img.addEventListener("error", schedule, {once:true});
+  }
+  schedule();
+})();
 </script>{% endraw %}{% endif %}</body></html>
 """
 
@@ -4175,7 +4256,7 @@ def charity_page(slug):
           {% endif %}
 
 
-          <label class="check"><input type="checkbox" name="accept_campaign_terms" value="yes" required><span>I agree to the campaign terms and eligibility rules</span></label><p class="mini campaign-eligibility"><a href="{{ url_for('terms') }}" target="_blank" rel="noopener">Terms and Conditions</a> · <a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">Privacy Policy</a>{% if charity.campaign_terms_enabled and campaign_terms %} · <a href="#campaign-terms">Campaign-specific terms</a>{% endif %}</p>
+          <div class="campaign-agreement"><input id="campaign-consent" type="checkbox" name="accept_campaign_terms" value="yes" required><div><label for="campaign-consent">I agree to the <a href="{{ url_for('terms') }}" target="_blank" rel="noopener">Terms and Conditions</a> and eligibility rules.</label></div></div>
     <div class="cluster"><button class="btn" type="submit" {% if is_blocked %}disabled{% endif %}>{{ "Continue" if charity.preauth_page_enabled else "Get My Number" }}</button></div>
     </fieldset></form></div>
         <script>
@@ -5378,23 +5459,47 @@ HOLD_SUMMARY_CARD = """
 
 
 CONFIRMATION_CONFETTI = """
-    <canvas id="confirmation-confetti" aria-hidden="true"
-            style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;"></canvas>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
-    <script>
-    (() => {
-      const canvas = document.getElementById('confirmation-confetti');
-      if (!canvas || typeof confetti !== 'function') return;
-      const celebrate = confetti.create(canvas, {resize: true, useWorker: false, disableForReducedMotion: true});
-      const end = performance.now() + 1500;
-      function frame(now) {
-        const finished = celebrate({particleCount: 10, spread: 80, startVelocity: 35, origin: {x: Math.random(), y: 0}});
-        if (now < end) requestAnimationFrame(frame);
-        else Promise.resolve(finished).finally(() => canvas.remove());
-      }
-      requestAnimationFrame(frame);
-    })();
-    </script>
+<script>
+(() => {
+function celebrateConfirmation(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const canvas=document.createElement('canvas');
+ canvas.className='full-confetti';canvas.setAttribute('aria-hidden','true');document.body.append(canvas);
+ const ctx=canvas.getContext('2d');
+ if(!ctx){canvas.remove();return;}
+ const colours=['#006e61','#2ca78e','#ade0bd','#e1b670','#3b9881','#c99ac3'];
+ const particles=[];
+ const end=performance.now()+1500;
+ let last=performance.now(),previousBurst=0;
+ function frame(now){
+  if(!canvas.isConnected)return;
+  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=devicePixelRatio||1;
+  const px=Math.round(width*dpr),py=Math.round(height*dpr);
+  if(canvas.width!==px||canvas.height!==py){canvas.width=px;canvas.height=py;}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+  const step=Math.min(2,(now-last)/16.67);last=now;
+  if(now<=end&&now-previousBurst>=16){
+   previousBurst=now;
+   const x=Math.random()*width;
+   for(let i=0;i<10;i++){
+    const angle=(Math.random()-.5)*80*Math.PI/180;
+    const speed=13+Math.random()*11;
+    particles.push({x,y:0,vx:Math.sin(angle)*speed,vy:Math.cos(angle)*speed,age:0,angle:Math.random()*6.3,colour:colours[i%colours.length]});
+   }
+  }
+  for(let i=particles.length-1;i>=0;i--){
+   const p=particles[i];
+   p.x+=p.vx*step;p.y+=p.vy*step;p.vx*=Math.pow(.975,step);p.vy=p.vy*Math.pow(.96,step)+.19*step;p.age+=step;p.angle+=.15*step;
+   if(p.age>=200||p.y>height+30){particles.splice(i,1);continue;}
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.globalAlpha=Math.min(1,(200-p.age)/50);ctx.fillStyle=p.colour;ctx.fillRect(-3,-4,6,8*Math.cos(p.angle)+2);ctx.restore();
+  }
+  if(now<=end||particles.length)requestAnimationFrame(frame);else canvas.remove();
+ }
+ requestAnimationFrame(frame);
+}
+celebrateConfirmation();
+})();
+</script>
 """
 
 
@@ -5424,14 +5529,10 @@ FIXED_CONFIRMATION = """
 
 
 TICKET_WHEEL = """
-     <div id="wheel-zone" class="reveal-wheel center" style="display:none; margin:18px auto 0; width:220px;">
-       <div class="wheel-wrap">
-         <div class="wheel-pointer wheel-pin"></div>
-         <div class="wheel wheel-face" id="wheel"></div>
-         <div class="wheel-center wheel-centre"></div>
-       </div>
-       <div class="muted" style="margin-top:10px;">Spinning...</div>
-     </div>
+    <div id="wheel-zone" class="reveal-wheel center" aria-hidden="true" style="display:none">
+      <div class="wheel-wrap"><span class="wheel-pin"></span><div id="wheel" class="wheel-face"></div><span class="wheel-centre"></span></div>
+      <p class="muted">Spinning.</p>
+    </div>
 """
 
 
@@ -5495,30 +5596,17 @@ def ticket_order_finish(slug):
     phase = "reveal"
     step, steps = flow_step_meta(order.charity, phase)
     return render("""
-    <div class="hero">
-      <div style="text-align:center;">
-        <h1>Your Ticket Numbers</h1>
-        <p id="reveal-instructions" class="muted">Press the button to reveal your ticket numbers.</p>
-      </div>
-
-      <div style="text-align:center;">
-        <button id="reveal-btn" class="btn" type="button">Get My Number</button>
-        <div id="reveal-status" class="small muted" role="status" style="display:none;">
-          Revealing your ticket numbers…
-        </div>
+    <div class="stack reveal-controls"><p id="reveal-instructions" class="muted center">Press the button to reveal your ticket numbers.</p><button id="reveal-btn" class="btn reveal-start" type="button">Get My Number</button><p id="reveal-status" class="muted center" role="status" style="display:none">Revealing your ticket numbers.</p>
         """ + TICKET_WHEEL + """
-        <ol id="multi-numbers" aria-label="Your ticket numbers"
-            style="display:flex;flex-wrap:wrap;gap:8px clamp(12px,4vw,30px);justify-content:center;list-style:none;margin-top:18px;"></ol>
-        <div id="result" style="display:none;margin-top:18px;">
-          <div class="muted" style="margin-top:6px;">
-            Ticket numbers = <strong>&pound;<span id="multi-total"></span></strong>
-          </div>
+        <ol id="multi-numbers" class="ticket-numbers center reveal-numbers" aria-label="Your ticket numbers"></ol>
+        <div id="result" class="reveal-result stack" style="display:none">
+          <span id="multi-total" hidden></span>
 
-          <div id="confirm-card" style="margin-top:14px;">
+          <div id="confirm-card" class="stack">
             """ + HOLD_SUMMARY_CARD + """
 
             {% if order.mode == "manual" and not paid %}
-            <form method="post" action="{{ checkout_url('ticket_order_finish', slug=slug) }}" data-safe-submit style="margin-top:14px;">
+            <form method="post" action="{{ checkout_url('ticket_order_finish', slug=slug) }}" data-safe-submit class="stack reveal-actions">
               {% if order.optional_donation %}
               <label style="display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">
                 <span>Donation amount (GBP)</span>
@@ -5529,22 +5617,17 @@ def ticket_order_finish(slug):
                 <button type="button" class="pill" id="use-total">Use my numbers (£<span id="use-total-value"></span>)</button>
               </div>
               {% endif %}
-              <button class="btn" type="submit" style="width:100%;margin-top:12px;">
-                {% if order.optional_donation %}Confirm Donation{% else %}Confirm &amp; Donate{% endif %}
-              </button>
+              <button class="btn" type="submit">Continue to Confirmation</button>
               {% if order.allow_zero %}
-              <div style="display:flex;justify-content:flex-end;margin-top:8px;">
-                <button class="btn btn-discreet" type="submit" name="no_donation" value="1" formnovalidate>Continue without donating</button>
+              <div class="cluster center">
+                <button class="link-button" type="submit" name="no_donation" value="1" formnovalidate>Continue without donating</button>
               </div>
               {% endif %}
             </form>
             {% else %}
             <a class="btn" style="width:100%;margin-top:12px;" href="{{ checkout_url('ticket_order_finish', slug=slug) }}">Continue to Confirmation</a>
             {% endif %}
-          </div>
-        </div>
-      </div>
-    </div>
+          </div></div></div>
     <script>
     (() => {
       const button = document.getElementById('reveal-btn');
@@ -5580,6 +5663,7 @@ def ticket_order_finish(slug):
       }
 
       async function spin(number) {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         zone.style.display = 'block';
         wheel.style.transition = 'none';
         wheel.style.transform = 'rotate(0deg)';
@@ -5600,7 +5684,7 @@ def ticket_order_finish(slug):
         try {
           const response = await fetch(endpoint, {method: 'POST', headers});
           const result = await response.json();
-          if (!response.ok) throw new Error(result.error || 'Couldn’t reveal your numbers.');
+          if (!response.ok) throw new Error(result.error || "Could not reveal your numbers.");
           for (let index = acknowledged; index < result.numbers.length; index++) {
             const number = result.numbers[index];
             if (numbers.children.length === index) {
@@ -5628,7 +5712,7 @@ def ticket_order_finish(slug):
           }
           zone.style.display = 'none';
           status.style.display = 'none';
-          document.getElementById('result').style.display = 'block';
+          document.getElementById('result').style.display = 'grid';
           button.remove();
         } catch (error) {
           zone.style.display = 'none';
@@ -5952,37 +6036,18 @@ def hold_success(slug):
 
     # Show a page with their number and a 'Confirm & Pay' button
     body = """
-     <div class="hero">
-     <div style="text-align:center;">
-       <h1>Your Ticket Number</h1>
-       <p class="muted">Press the button to reveal your ticket number.</p>
-     </div>
-
-     <div style="text-align:center;">
-       <button id="reveal-btn" class="btn" type="button">Get My Number</button>
-     <div id="reveal-status" class="small muted" style="display:none;">
-       Revealing your ticket number…
-     </div>
+     <div class="stack reveal-controls"><p id="reveal-instructions" class="muted center">Press the button to reveal your ticket number.</p><button id="reveal-btn" class="btn reveal-start" type="button">Get My Number</button><p id="reveal-status" class="muted center" role="status" style="display:none">Revealing your ticket number.</p>
 
 """ + TICKET_WHEEL + """
 
-     <div id="result" style="display:none; margin-top:18px;">
-       <div class="big-number" id="ticket-num"></div>
-
-       <div class="muted" style="margin-top:6px;">
-         Ticket number = <strong>&pound;<span id="ticket-val"></span></strong>
-       </div>
-
-       <div class="muted" style="margin-top:10px; line-height:1.45; font-size:14px;">
-         You have been allocated number <strong><span id="nudge-num"></span></strong>.
-       </div>
-
-       <div id="confirm-card" style="display:none; margin-top:14px;">
+     <div id="result" class="reveal-result stack" style="display:none">
+       <div class="ticket-numbers center"><span class="ticket-number" id="ticket-num"></span></div><span id="ticket-val" hidden></span>
+<div id="confirm-card" class="stack" style="display:none">
 
          """ + HOLD_SUMMARY_CARD + """
 
          <!-- Everything else stays in the main card (not inside secondary) -->
-         <form method="post" action="{{ checkout_url('confirm_payment', slug=charity.slug, entry_id=entry.id) }}" data-safe-submit style="margin-top:14px;">
+         <form method="post" action="{{ checkout_url('confirm_payment', slug=charity.slug, entry_id=entry.id) }}" data-safe-submit class="stack reveal-actions">
 
            {% if charity.optional_donation_enabled and not entry.auto_capture_intent %}
              <label style="display:flex; align-items:center; gap:10px; justify-content:center; flex-wrap:wrap;">
@@ -6023,19 +6088,17 @@ def hold_success(slug):
              </div>
            {% endif %}
 
-           <button class="btn" type="submit" style="width:100%; margin-top:12px;">
-             {% if charity.optional_donation_enabled and not entry.auto_capture_intent %}Confirm Donation{% else %}Confirm &amp; Donate{% endif %}
-           </button>
+           <button class="btn" type="submit">Continue to Confirmation</button>
          </form>
          {% if charity.continue_without_donating_enabled and not entry.auto_capture_intent %}        
-           <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+           <div class="cluster center">
              <form method="post"
                    action="{{ checkout_url('continue_without_donating', entry_id=entry.id) }}"
                    data-safe-submit
                    style="margin:0;">
                <button
                  id="no-donation-btn"
-                 class="btn btn-discreet"
+                 class="link-button"
                  type="submit"
                  name="no_donation"
                  value="1"
@@ -6162,10 +6225,12 @@ def hold_success(slug):
        }
 
        showStatus();
+       document.getElementById("reveal-instructions").hidden = true;
        btn.style.display = "none";
 
        // Show spinner / wheel
-       zone.style.display = "block";
+       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+       if (!reduced) zone.style.display = "block";
        wheel.style.transition = "none";
        wheel.style.transform = "rotate(0deg)";
        void wheel.offsetWidth;
@@ -6219,7 +6284,7 @@ def hold_success(slug):
        const snapped = Math.round(base / step) * step;
        const landing = snapped + (step / 2);
 
-       requestAnimationFrame(() => spinTo(landing));
+       if (!reduced) requestAnimationFrame(() => spinTo(landing));
 
        // Reveal after landing finishes
        setTimeout(() => {
@@ -6240,11 +6305,11 @@ def hold_success(slug):
            amount.value = String(data.ticket_value);
            if (amount.type !== "hidden") amount.max = String(data.hold_amount);
 
-           if (result) result.style.display = "block";
+           if (result) result.style.display = "grid";
            acknowledgeShownNumber();
 
            const confirmCard = document.getElementById("confirm-card");
-           if (confirmCard) confirmCard.style.display = "block";
+           if (confirmCard) confirmCard.style.display = "grid";
          } catch (err) {
            console.error("Reveal render failed:", err);
            zone.style.display = "none";
@@ -6252,7 +6317,7 @@ def hold_success(slug):
            revealLocked = false;
            btn.style.display = "";
          }
-       }, 3400);
+       }, reduced ? 0 : 3400);
      });
    })();
    </script>
@@ -8278,11 +8343,11 @@ def campaign_inventory(area, slug):
     else:
         abort(404)
     return render("""
-    <div class="panel stack">
-    {% if area == "admin" %}<div class="inventory-actions"><a class="btn small alt" href="{{ url_for('inventory_csv', area=area, slug=charity.slug) }}">Download numbers</a></div>{% endif %}
-    <div class="split">
-      <div><h2>Taken or reserved</h2><div class="inventory-grid">{% for n in inventory.taken %}<span class="ticket-chip ticket-taken">{{ n }}</span>{% else %}None{% endfor %}</div></div>
-      <div><h2>Available</h2><div class="inventory-grid">{% for n in inventory.available %}<span class="ticket-chip">{{ n }}</span>{% else %}None{% endfor %}</div></div>
+    <div class="panel stack number-inventory">
+    <div class="cluster inventory-toolbar"><a class="btn small alt" href="{{ url_for('admin_charity_entries' if area == 'admin' else 'partner_entries', slug=charity.slug) }}">Back to Entries</a>{% if area == "admin" %}<a class="btn small alt" href="{{ url_for('inventory_csv', area=area, slug=charity.slug) }}">Download numbers</a>{% endif %}</div>
+    <div class="stack inventory-sections">
+      <section><h2>Taken or reserved</h2><div class="inventory-grid">{% for n in inventory.taken %}<span class="ticket-chip ticket-taken">{{ n }}</span>{% else %}None{% endfor %}</div></section>
+      <section><h2>Available</h2><div class="inventory-grid">{% for n in inventory.available %}<span class="ticket-chip">{{ n }}</span>{% else %}None{% endfor %}</div></section>
     </div></div>
     """, title="Taken and available numbers", charity=charity, area=area, inventory=ticket_inventory(charity))
 
@@ -8348,7 +8413,7 @@ def live_dashboard(area, slug):
       <header>
         {% if logo %}<img src="{{ logo }}" alt="{{ charity.name }} logo">{% endif %}
         <div class="live-board-title"><h1>{{ charity.name }}</h1><p id="draw-countdown"></p></div>
-        <button class="pill" type="button" id="full-screen">Full screen</button>
+        <button class="btn small alt pill" type="button" id="full-screen">Full screen</button>
       </header>
       <main>
         <div class="inventory-grid" id="live-grid" aria-label="Ticket numbers"></div>
