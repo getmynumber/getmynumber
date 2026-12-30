@@ -2429,7 +2429,6 @@ body[data-entrant-theme=live] #main>.section+.section{background:var(--hero-ligh
 #main .faq-layout .ed-faq{gap:clamp(20px,4vw,56px)}
 #main .admin-entry-stats>div{background:var(--stats-teal);border:1px solid #a7c7c1;color:#153d3a}
 body[data-entrant-theme] #main .flow .result-layout .ticket-number{background:var(--received-teal);border-color:#91b9b0;color:#103f39}body[data-entrant-theme]:not([data-entrant-theme=home]) #main>.ticket-scene{z-index:0}
-body[data-entrant-theme]:not([data-entrant-theme=home]) #main>:not(.scene){position:relative;z-index:1}
 body[data-entrant-theme=live] #main>.section+.section{background:transparent;box-shadow:none;clip-path:none}.ticket-reference-frame{position:fixed;left:-300vw;top:0;visibility:hidden;pointer-events:none}
 .ticket-reference-frame .ed-hero .ed-summary{max-width:none}
 .ticket-reference-frame .ed-hero .ed-summary .lede{font-size:clamp(.84rem,3.65vw,1.0625rem)}
