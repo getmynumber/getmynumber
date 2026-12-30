@@ -2785,6 +2785,24 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
   body #main .archive-tile .tile-description :is(p,li){font-size:inherit;line-height:inherit}
 }
 
+
+@media(max-width:1050px){
+  body .site-preview-header .nav{grid-template-columns:minmax(0,1fr) auto}
+  body .site-preview-header .nav .nav-links{display:none}
+}
+@media(max-width:365px){
+  body .site-preview-header .nav .nav-partner{display:none}
+}
+#main .number-inventory{width:min(100%,1000px);margin-inline:auto;padding:clamp(10px,2vw,22px)}
+#main .number-inventory .inventory-sections{display:grid;gap:12px;min-width:0}
+#main .number-group{min-width:0;padding:clamp(9px,1.5vw,16px);border:1px solid #bfd1d1;border-radius:6px;background:#f7fcfa}
+#main .number-group-taken{border-color:#ead0d3;background:#fcf3f4}
+#main .number-group-available{border-color:#b4d6c6;background:#edf8f1}
+#main .number-group h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:700 1rem/1.3 var(--sans)}
+#main .number-count{font-size:.76rem;min-width:2em;text-align:center;color:#355a54;background:#fff;border-radius:99px;padding:2px 6px}
+#main .number-group .inventory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,38px),1fr));gap:4px}
+#main .number-group .ticket-chip{display:grid;min-height:29px;place-items:center;padding:3px;font-size:clamp(.74rem,1.3vw,.88rem);font-weight:650;line-height:1.2}
+
 </style>{% endraw %}
 </head>
    {% set design_page = demo_screen or {"home":"home","live_campaigns":"live","past_campaigns":"past","how_it_works":"how","faqs":"faqs","contact":"contact","terms":"terms","privacy":"privacy","charity_page":"entry","skill_gate":"question","authorise_hold":"checkout","embedded_payment":"checkout","hold_success":"reveal","ticket_order_finish":"reveal","success":"confirm","automatic_confirmation":"confirm","no_donation_done":"confirm","continue_without_donating":"confirm","confirm_payment":"confirm","donation_success":"confirm"}.get(request.endpoint) %}
@@ -3055,11 +3073,17 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
     main.style.removeProperty("--art-end-space");
     const rect = artwork.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    const compact = !hero && rect.height < 820;
+    const activeSides = sides.map(side => side.filter(({element}, index) => {
+      const omit = compact && index === side.length - 1;
+      element.style.display = omit ? "none" : "";
+      return !omit;
+    }));
     const protectedBoxes = protectedRects();
     const size = Math.min(rect.width * .242, rect.height * .21);
     main.style.setProperty("--art-ticket-width", size + "px");
     let bounds = rect;
-    let placement = sides.map(side => layoutSide(side, bounds, protectedBoxes));
+    let placement = activeSides.map(side => layoutSide(side, bounds, protectedBoxes));
     if (placement.some(side => side === null)) {
       // Some very short pages have copy in both gutters. Extend the bottom
       // only as far as needed to fit the same-sized tickets clear of that copy.
@@ -3068,14 +3092,14 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
       while (min < max) {
         const extra = Math.floor((min + max) / 2);
         bounds = {top:rect.top, height:rect.height + extra};
-        if (sides.every(side => layoutSide(side, bounds, protectedBoxes))) max = extra;
+        if (activeSides.every(side => layoutSide(side, bounds, protectedBoxes))) max = extra;
         else min = extra + 1;
       }
       // The homepage ends at the content. Keep the ticket layout clear of
       // the copy and let the artwork layer crop anything below that point.
       if (!hero) main.style.setProperty("--art-end-space", min + "px");
       bounds = {top:rect.top, height:rect.height + min};
-      placement = sides.map(side => layoutSide(side, bounds, protectedBoxes));
+      placement = activeSides.map(side => layoutSide(side, bounds, protectedBoxes));
     }
     for (const {ticket, center} of placement.flatMap(side => side || [])) {
       const origin = ticket.element.parentElement === hero ? hero.getBoundingClientRect().top : rect.top;
@@ -5546,7 +5570,7 @@ celebrateConfirmation();
 
 FIXED_CONFIRMATION = """
     {% if fixed_ticket_price %}<p><strong>Fixed ticket price · {{ fixed_ticket_price }} per ticket</strong></p>{% endif %}
-    <p class="center confirmation-thanks">{{ charity.name }} appreciates your donation. Thank you.</p>
+    <p class="center confirmation-thanks">{{ charity.name }} appreciates your donation. Thank you!</p>
     {% set shown_numbers = ticket_numbers or ([entry.number] if entry and entry.number is not none else []) %}
     {% if shown_numbers %}
     <h3 class="center">Your ticket {{ "number" if shown_numbers|length == 1 else "numbers" }}</h3>
@@ -6721,7 +6745,7 @@ def render_donation_confirmation(entry, charity, receipt_url, *, ticket_order=No
     step_current, step_total = flow_step_meta(charity, "confirmed")
    
     body = """
-    <p class="center confirmation-thanks">{{ charity.name }} appreciates your {{ "donation" if paid_gbp|float > 0 else "support" }}. Thank you.</p>
+    <p class="center confirmation-thanks">{{ charity.name }} appreciates your {{ "donation" if paid_gbp|float > 0 else "support" }}. Thank you!</p>
     {% set shown_numbers = ticket_numbers or ([entry.number] if entry and entry.number is not none else []) %}
     {% if shown_numbers %}
     <h3 class="center">Your ticket {{ "number" if shown_numbers|length == 1 else "numbers" }}</h3>
@@ -8523,9 +8547,9 @@ def campaign_inventory(area, slug):
     return render("""
     <div class="panel stack number-inventory">
     <div class="cluster inventory-toolbar"><a class="btn small alt" href="{{ url_for('admin_charity_entries' if area == 'admin' else 'partner_entries', slug=charity.slug) }}">Back to Entries</a>{% if area == "admin" %}<a class="btn small alt" href="{{ url_for('inventory_csv', area=area, slug=charity.slug) }}">Download numbers</a>{% endif %}</div>
-    <div class="stack inventory-sections">
-      <section><h2>Taken or reserved</h2><div class="inventory-grid">{% for n in inventory.taken %}<span class="ticket-chip ticket-taken">{{ n }}</span>{% else %}None{% endfor %}</div></section>
-      <section><h2>Available</h2><div class="inventory-grid">{% for n in inventory.available %}<span class="ticket-chip">{{ n }}</span>{% else %}None{% endfor %}</div></section>
+    <div class="inventory-sections">
+      <section class="number-group number-group-taken"><h2>Taken or reserved <span class="number-count">{{ inventory.taken|length }}</span></h2><div class="inventory-grid" aria-label="Taken or reserved ticket numbers">{% for n in inventory.taken %}<span class="ticket-chip ticket-taken">{{ n }}</span>{% else %}<p class="muted">None</p>{% endfor %}</div></section>
+      <section class="number-group number-group-available"><h2>Available <span class="number-count">{{ inventory.available|length }}</span></h2><div class="inventory-grid" aria-label="Available ticket numbers">{% for n in inventory.available %}<span class="ticket-chip">{{ n }}</span>{% else %}<p class="muted">None</p>{% endfor %}</div></section>
     </div></div>
     """, title="Taken and available numbers", charity=charity, area=area, inventory=ticket_inventory(charity))
 
@@ -8557,47 +8581,47 @@ def live_dashboard(area, slug):
     charity = entries_campaign(area, slug, dashboard=True)
     return render("""
     <style>
-      body.live-dashboard-page{height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
-      .live-dashboard-page > .wrap{width:100%;max-width:none;min-height:0;padding:0 10px 10px}
+      body.live-dashboard-page{min-height:100dvh;display:block;overflow-x:clip;overflow-y:auto}
+      .live-dashboard-page > .wrap{width:100%;max-width:none;min-width:0;padding:clamp(10px,2vw,24px);margin:0}
       .live-dashboard-page > .wrap > .footer{display:none}
-      .live-dashboard-card{height:100%;min-height:0;margin:0;padding:0}
-      .live-board{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(4px,1.2vh,12px);padding:clamp(5px,1.3vh,14px)}
-      .live-board:fullscreen{background:#f1fbfa;width:100%;height:100%;overflow:hidden}
-      .live-board header{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,5fr) minmax(80px,1fr);align-items:center;gap:6px}
-      .live-board header img{max-width:100%;max-height:clamp(24px,6vh,54px);object-fit:contain;justify-self:start}
-      .live-board header .pill{grid-column:3;justify-self:end;white-space:normal;text-align:center}
-      .live-board-title{grid-column:2;text-align:center;min-width:0}
-      .live-board-title h1{font-size:clamp(18px,4.2vh,42px);font-weight:900;line-height:1.05;overflow-wrap:anywhere}
-      #draw-countdown{font-size:clamp(15px,3vh,29px);font-weight:850;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
-      .live-board main{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,1fr);gap:8px;min-height:0}
-      .live-board aside{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
-      .live-board .inventory-grid{grid-template-columns:repeat(var(--ticket-columns, 1),minmax(0,1fr));grid-auto-rows:var(--ticket-row,24px);gap:2px;align-content:start;min-height:0;overflow:auto}
-      .live-board .ticket-chip{display:grid;place-items:center;font-size:var(--ticket-font,11px);line-height:1;padding:0;border-radius:3px}
-      .live-list{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;padding:6px;border-radius:8px;overflow:hidden;font-size:clamp(9px,1.6vh,15px)}
-      .live-list h2{margin:0;font-size:1.15em}
-      .live-list p{min-height:0;overflow:auto;overflow-wrap:anywhere;line-height:1.3}
-      .live-list.taken{background:#f8e0e1;color:#8c2934}
-      .live-list.available{background:#dcf3e6;color:#146249}
-      .live-board footer{font-size:clamp(10px,1.6vh,16px)}
+      #main.live-dashboard-card{height:auto;max-width:1400px;margin-inline:auto;padding:0;border:0;box-shadow:none}
+      .live-board{display:grid;align-content:start;gap:14px;padding:clamp(9px,2vw,20px);min-width:0}
+      .live-board:fullscreen{width:100%;height:100%;overflow:auto}
+      .live-board header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+      .live-board-brand{display:flex;align-items:center;gap:12px;min-width:0}
+      .live-board-brand img{width:clamp(36px,5vw,54px);height:clamp(36px,5vw,54px);object-fit:contain}
+      .live-board-title h1{font-size:clamp(1.4rem,3.5vw,2.5rem);line-height:1.08;overflow-wrap:anywhere}
+      #draw-countdown{margin-top:4px;font-size:clamp(.84rem,1.8vw,1.1rem);font-variant-numeric:tabular-nums;color:var(--muted)}
+      .live-board-actions{display:flex;flex-wrap:wrap;gap:7px}
+      .live-board main{display:grid;grid-template-columns:minmax(0,3fr) minmax(155px,1fr);gap:12px}
+      .live-board main>section,.live-board aside,.live-board footer{min-width:0}
+      .live-board .inventory-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,38px),1fr));gap:4px;align-content:start}
+      .live-board aside{display:grid;align-content:start;gap:10px}
+      .live-board-number-list{margin:0;max-height:16rem;overflow:auto;font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}
+      .live-board footer{padding:10px 12px;border:1px solid #bfd1d1;border-radius:6px;background:#f5fbf8;font-size:.9rem}
       #live-update:empty,#fullscreen-status:empty{display:none}
       @media(max-width:600px){
-        .live-board main{grid-template-columns:minmax(0,1fr) minmax(0,30%)}
-        .live-board header{grid-template-columns:minmax(52px,1fr) minmax(0,5fr) minmax(52px,1fr)}
-        .live-board header .pill{font-size:10px;padding:4px}
-        .live-dashboard-page > .wrap{padding:0 4px 4px}
+        .live-board main{grid-template-columns:minmax(0,1fr)}
+        .live-board aside{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .live-board-number-list{max-height:10rem}
       }
     </style>
     <section class="live-board" id="live-board">
       <header>
-        {% if logo %}<img src="{{ logo }}" alt="{{ charity.name }} logo">{% endif %}
-        <div class="live-board-title"><h1>{{ charity.name }}</h1><p id="draw-countdown"></p></div>
-        <button class="btn small alt pill" type="button" id="full-screen">Full screen</button>
+        <div class="live-board-brand">
+          {% if logo %}<img src="{{ logo }}" alt="{{ charity.name }} logo">{% endif %}
+          <div class="live-board-title"><h1>{{ charity.name }}</h1><p id="draw-countdown"></p></div>
+        </div>
+        <div class="live-board-actions">
+          <a class="btn small alt" href="{{ url_for('admin_charity_entries' if area == 'admin' else 'partner_entries', slug=charity.slug) }}">Back to Entries</a>
+          <button class="btn small alt" type="button" id="full-screen">Full screen</button>
+        </div>
       </header>
       <main>
-        <div class="inventory-grid" id="live-grid" aria-label="Ticket numbers"></div>
-        <aside>
-          <div class="live-list taken"><h2>Taken</h2><p id="live-taken"></p></div>
-          <div class="live-list available"><h2>Available</h2><p id="live-available"></p></div>
+        <section class="number-group"><h2>Ticket numbers</h2><div class="inventory-grid" id="live-grid" aria-label="Ticket numbers"></div></section>
+        <aside aria-label="Ticket status">
+          <section class="number-group number-group-taken"><h2>Taken</h2><p class="live-board-number-list" id="live-taken"></p></section>
+          <section class="number-group number-group-available"><h2>Available</h2><p class="live-board-number-list" id="live-available"></p></section>
         </aside>
       </main>
       <footer>
@@ -8619,31 +8643,6 @@ def live_dashboard(area, slug):
       let fingerprint = '';
       const ticketGrid = byId('live-grid');
 
-      function fitTickets() {
-        const count = ticketGrid.childElementCount;
-        if (!count) return;
-        const width = ticketGrid.clientWidth;
-        const height = ticketGrid.clientHeight;
-        const minWidth = count >= 1000 ? 21 : count >= 100 ? 16 : 14;
-        const maxColumns = Math.max(1, Math.min(count, Math.floor((width + 2) / (minWidth + 2))));
-        let columns = 1;
-        let bestSize = 0;
-        for (let candidate = 1; candidate <= maxColumns; candidate++) {
-          const rows = Math.ceil(count / candidate);
-          const cellWidth = (width + 2) / candidate - 2;
-          const cellHeight = (height + 2) / rows - 2;
-          const size = Math.min(cellWidth / 1.25, cellHeight);
-          if (size > bestSize) {
-            bestSize = size;
-            columns = candidate;
-          }
-        }
-        const rowSize = Math.floor((height + 2) / Math.ceil(count / columns) - 2);
-        ticketGrid.style.setProperty('--ticket-columns', columns);
-        ticketGrid.style.setProperty('--ticket-row', Math.max(10, Math.min(34, rowSize)) + 'px');
-        ticketGrid.style.setProperty('--ticket-font', Math.max(7, Math.min(16, Math.floor(bestSize * .7))) + 'px');
-      }
-      new ResizeObserver(fitTickets).observe(ticketGrid);
       const fullscreenStatus = byId('fullscreen-status');
       button.addEventListener('click', async () => {
         try {
@@ -8692,7 +8691,6 @@ def live_dashboard(area, slug):
               grid.appendChild(chip);
             }
             ticketGrid.replaceChildren(grid);
-             fitTickets();
             byId('live-taken').textContent = data.taken.join(', ') || 'None';
             byId('live-available').textContent = data.available.join(', ') || 'None';
             fingerprint = next;
