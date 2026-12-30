@@ -9245,36 +9245,92 @@ def admin_charity_entries_import_csv(slug):
         flash("Please choose a CSV file to upload.")
         return redirect(url_for("admin_charity_entries", slug=slug))
 
+    entries_url = url_for("admin_charity_entries", slug=slug)
     try:
-        raw = f.read().decode("utf-8", errors="replace")
-    except Exception:
-        flash("Could not read that file as UTF-8.")
-        return redirect(url_for("admin_charity_entries", slug=slug))
+        raw = f.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        flash("This file is not UTF-8. Save it as CSV UTF-8 or use Download Entries.")
+        return redirect(entries_url)
 
-    reader = csv.DictReader(io.StringIO(raw))
+    header = next((line for line in raw.splitlines() if line.strip()), "")
+    try:
+        dialect = csv.Sniffer().sniff(header, delimiters=",;\t")
+    except csv.Error:
+        dialect = "excel"
+    reader = csv.DictReader(io.StringIO(raw.lstrip("\r\n")), dialect=dialect, strict=True)
+    try:
+        headings = [
+            re.sub(r"[\s-]+", "_", field.strip().casefold()) for field in (reader.fieldnames or [])
+        ]
+        if "number" not in headings and "ticket_number" in headings:
+            headings[headings.index("ticket_number")] = "number"
+        if "number" not in headings or not {"name", "email"}.intersection(headings):
+            flash("This CSV needs a Number or Ticket Number column and a Name or Email column. Use Download Entries, rather than Download numbers.")
+            return redirect(entries_url)
+        if len(set(headings)) != len(headings):
+            flash("This CSV contains duplicate column headings. Use Download Entries for the correct format.")
+            return redirect(entries_url)
+        reader.fieldnames = headings
+        rows = list(reader)
+    except csv.Error:
+        flash("This CSV could not be read. Check its formatting or use Download Entries.")
+        return redirect(entries_url)
 
-    # Expecting headers like your export:
-    # id,name,email,phone,earmark,number,payment_intent_id,created_at,paid,paid_at,charity_slug,charity_name
-    imported = 0
-    updated = 0
-    skipped = 0
-    used_refs = {ref for (ref,) in db.session.query(Entry.payment_ref).filter_by(charity_id=charity.id) if ref is not None}
+    def imported_ref(row):
+        value = (row.get("payment_ref") or "").strip()
+        if value.isascii() and value.isdecimal() and len(value) <= 10:
+            ref = int(value)
+            if 0 < ref <= 2_147_483_647:
+                return ref
+        return None
 
-    for row in reader:
-        try:
-            number = int((row.get("number") or "").strip())
-        except Exception:
-            skipped += 1
-            continue
+    campaign_entries = Entry.query.filter_by(charity_id=charity.id).all()
+    entries_by_number = {entry.number: entry for entry in campaign_entries}
+    used_refs = {entry.payment_ref for entry in campaign_entries if entry.payment_ref is not None}
+    reserved_refs = {imported_ref(row) for row in rows if (row.get("charity_slug") or "").strip() in ("", slug)}
+    next_ref = max(used_refs, default=0) + 1
 
-        if not 1 <= number <= charity.max_number:
-            skipped += 1
-            continue
+    def allocate_ref(row):
+        nonlocal next_ref
+        ref = imported_ref(row)
+        if ref is None or ref in used_refs:
+            while next_ref in used_refs or next_ref in reserved_refs:
+                next_ref += 1
+            ref = next_ref
+            next_ref += 1
+        used_refs.add(ref)
+        return ref
 
-        # Only import rows for THIS charity
+    def parse_date(value):
+        if value:
+            try:
+                return datetime.fromisoformat(value.strip().removesuffix("Z"))
+            except ValueError:
+                pass
+        return None
+
+    imported = updated = 0
+    skipped = {}
+
+    def skip(reason):
+        skipped[reason] = skipped.get(reason, 0) + 1
+
+    for row in rows:
         row_slug = (row.get("charity_slug") or "").strip()
-        if row_slug and row_slug != charity.slug:
-            skipped += 1
+        if row_slug and row_slug != slug:
+            skip("belong to another campaign")
+            continue
+        if None in row:
+            skip("have more fields than the header")
+            continue
+
+        number_text = (row.get("number") or "").strip()
+        try:
+            number = int(number_text)
+        except ValueError:
+            number = 0
+        if not 1 <= number <= charity.max_number:
+            skip(f"need a ticket number from 1 to {charity.max_number}")
             continue
 
         name = (row.get("name") or "").strip()
@@ -9282,67 +9338,45 @@ def admin_charity_entries_import_csv(slug):
         phone = (row.get("phone") or "").strip() or None
         earmark = (row.get("earmark") or "").strip() or None
         payment_intent_id = (row.get("payment_intent_id") or "").strip() or None
+        paid = (row.get("paid") or "").strip().casefold() in ("1", "true", "yes")
 
-        paid_raw = (row.get("paid") or "").strip()
-        paid = True if paid_raw in ("1", "true", "True", "yes", "Yes") else False
-
-        created_at = None
-        created_raw = (row.get("created_at") or "").strip()
-        if created_raw:
-            try:
-                created_at = datetime.fromisoformat(created_raw.replace("Z", ""))
-            except Exception:
-                created_at = None
-
-        paid_at = None
-        paid_at_raw = (row.get("paid_at") or "").strip()
-        if paid_at_raw:
-            try:
-                paid_at = datetime.fromisoformat(paid_at_raw.replace("Z", ""))
-            except Exception:
-                paid_at = None
-        
-        payment_ref_raw = (row.get("payment_ref") or "").strip()
-        payment_ref = None
-        if payment_ref_raw:
-            try:
-                payment_ref = int(payment_ref_raw)
-            except ValueError:
-                payment_ref = None
-
-        donation_amount = None
+        created_at = parse_date(row.get("created_at"))
+        paid_at = parse_date(row.get("paid_at")) if paid else None
         raw_amount = (row.get("donation_amount_pence") or "").strip()
-        if raw_amount.isdecimal() and len(raw_amount) <= 9:
-            donation_amount = int(raw_amount)
+        donation_amount = int(raw_amount) if raw_amount.isdecimal() and len(raw_amount) <= 9 else None
 
-        # Upsert based on unique constraint (charity_id, number)
-        existing = Entry.query.filter_by(charity_id=charity.id, number=number).first()
+        existing = entries_by_number.get(number)
         if (existing and pending_fixed_entry(existing)) or (payment_intent_id or "").startswith("pending:"):
-            skipped += 1
+            skip("have a pending checkout")
             continue
         if existing:
             existing.name = name or existing.name
             existing.email = email or existing.email
-            existing.phone = phone
-            existing.earmark_arm = earmark
-            if not existing.auto_capture_intent:
-                existing.payment_intent_id = payment_intent_id
+            if "phone" in row:
+                existing.phone = phone
+            if "earmark" in row:
+                existing.earmark_arm = earmark
+            if not existing.auto_capture_intent and not existing.ticket_order_token:
+                if "payment_intent_id" in row:
+                    existing.payment_intent_id = payment_intent_id
                 if donation_amount is not None:
                     existing.donation_amount_pence = donation_amount
             existing.created_at = created_at or existing.created_at
-            existing.paid = paid
-            existing.paid_at = paid_at if paid else None
-            updated += 1
+            if "paid" in row:
+                if existing.entries_paid_override is not None or existing.ticket_order_token or existing.auto_capture_intent:
+                    existing.set_entries_paid(paid, paid_at or datetime.utcnow())
+                else:
+                    existing.paid = paid
+                    existing.paid_at = paid_at
             if existing.payment_ref is None:
-                existing.payment_ref = payment_ref or next_payment_ref(charity.id)
-        elif charity.show_in_past:
-            skipped += 1
+                existing.payment_ref = allocate_ref(row)
+            updated += 1
+        elif charity.show_in_past and row_slug != slug:
+            skip("need the matching charity_slug to restore missing tickets to a past campaign")
         else:
-            ref = payment_ref if payment_ref and payment_ref > 0 and payment_ref not in used_refs else max(used_refs, default=0) + 1
-            used_refs.add(ref)
-            e = Entry(
+            entry = Entry(
                 charity_id=charity.id,
-                payment_ref=ref,
+                payment_ref=allocate_ref(row),
                 donation_amount_pence=donation_amount,
                 name=name or "Unknown",
                 email=email or "unknown@example.com",
@@ -9351,14 +9385,25 @@ def admin_charity_entries_import_csv(slug):
                 earmark_arm=earmark,
                 created_at=created_at or datetime.utcnow(),
                 paid=paid,
-                paid_at=(paid_at if paid else None),
+                paid_at=paid_at,
                 payment_intent_id=payment_intent_id,
             )
-            db.session.add(e)
+            db.session.add(entry)
+            entries_by_number[number] = entry
             imported += 1
 
-    db.session.commit()
-    flash(f"CSV import complete. Imported {imported}, updated {updated}, skipped {skipped}.")
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("The CSV could not be saved because an entry changed or conflicts with the import. No rows were saved. Refresh Entries and try again.")
+        return redirect(entries_url)
+    result = f"CSV import complete. Imported {imported}, updated {updated}, skipped {sum(skipped.values())}."
+    if skipped:
+        result += " Skipped rows: " + "; ".join(f"{count} {reason}" for reason, count in skipped.items()) + "."
+    if not rows:
+        result = "This CSV contains column headings but no entries."
+    flash(result)
     return redirect(url_for("admin_charity_entries", slug=slug))
 
 @app.route("/partner/<slug>/entries.csv")
