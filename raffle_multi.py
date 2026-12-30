@@ -2746,7 +2746,6 @@ body #main .ops>aside[aria-label="Workspace navigation"]{background:transparent}
 
 
 body[data-entrant-theme] #main{position:relative;isolation:isolate;container-type:inline-size}
-body[data-entrant-theme]>.wrap>#main.card{padding-bottom:var(--art-end-space,0px)}
 body[data-entrant-theme] #main>.public-art{position:absolute;z-index:0;inset:0;overflow:clip;pointer-events:none}
 body[data-entrant-theme] #main>:not(.public-art){position:relative;z-index:1}
 body[data-entrant-theme=home]{overflow-x:clip}
@@ -3002,6 +3001,21 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
   const hero = main.querySelector(".ed-hero");
   const spectrum = hero?.querySelector(".spin-spectrum");
   const padding = 5;
+  // Use the homepage's content height as the reference for its artwork slots,
+  // regardless of how much content an individual public page has.
+  const homeSizes = [
+    [305, 2216], [375, 2239], [585, 2675], [753, 2870],
+    [899, 2121], [1265, 2650], [1425, 2810], [1905, 2839],
+  ];
+
+  function homeHeight(width) {
+    const upper = homeSizes.findIndex(([w]) => w >= width);
+    if (upper === -1) return homeSizes.at(-1)[1];
+    if (upper === 0) return homeSizes[0][1];
+    const [leftWidth, leftHeight] = homeSizes[upper - 1];
+    const [rightWidth, rightHeight] = homeSizes[upper];
+    return leftHeight + (rightHeight - leftHeight) * (width - leftWidth) / (rightWidth - leftWidth);
+  }
 
   function protectedRects() {
     const boxes = [];
@@ -3033,8 +3047,8 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
     return center;
   }
 
-  function layoutSide(side, bounds, protectedBoxes) {
-    const fitted = side.map(ticket => {
+  function fitGeometry(side, bounds, protectedBoxes) {
+    return side.map(ticket => {
       const shape = ticket.shape.getBoundingClientRect();
       const half = shape.height / 2;
       const ranges = protectedBoxes
@@ -3049,6 +3063,10 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
         }, []);
       return {ticket, half, ranges};
     });
+  }
+
+  function layoutSide(side, bounds, protectedBoxes) {
+    const fitted = fitGeometry(side, bounds, protectedBoxes);
 
     let bottom = bounds.height - padding;
     for (const item of [...fitted].reverse()) {
@@ -3067,23 +3085,46 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
     return fitted;
   }
 
+  function placeInnerPage(rect, protectedBoxes) {
+    const size = rect.width * .242;
+    main.style.setProperty("--art-ticket-width", size + "px");
+    const referenceHeight = homeHeight(rect.width);
+    const maxShift = Math.min(86, size * .72);
+    for (const side of sides) {
+      let previousBottom = 0;
+      for (const ticket of side) ticket.element.style.display = "";
+      for (const {ticket, half, ranges} of fitGeometry(side, rect, protectedBoxes)) {
+        const preferred = referenceHeight * ticket.position;
+        const minimum = previousBottom + half + padding;
+        const options = [
+          findSlot(ranges, Math.max(preferred, minimum), 1),
+          findSlot(ranges, preferred, -1),
+        ].filter(center => center >= minimum && center - half < rect.height &&
+                          Math.abs(center - preferred) <= maxShift);
+        options.sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred));
+        if (preferred - half >= rect.height || !options.length) {
+          ticket.element.style.display = "none";
+          continue;
+        }
+        ticket.element.style.top = options[0] + "px";
+        previousBottom = options[0] + half;
+      }
+    }
+  }
+
   function place() {
-    // Temporarily restore the content's natural height so the result can adapt
-    // when a device rotates or a disclosure opens or closes.
-    main.style.removeProperty("--art-end-space");
     const rect = artwork.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const compact = !hero && rect.height < 820;
-    const activeSides = sides.map(side => side.filter(({element}, index) => {
-      const omit = compact && index === side.length - 1;
-      element.style.display = omit ? "none" : "";
-      return !omit;
-    }));
     const protectedBoxes = protectedRects();
+    if (!hero) {
+      placeInnerPage(rect, protectedBoxes);
+      main.dataset.artReady = "";
+      return;
+    }
     const size = Math.min(rect.width * .242, rect.height * .21);
     main.style.setProperty("--art-ticket-width", size + "px");
     let bounds = rect;
-    let placement = activeSides.map(side => layoutSide(side, bounds, protectedBoxes));
+    let placement = sides.map(side => layoutSide(side, bounds, protectedBoxes));
     if (placement.some(side => side === null)) {
       // Some very short pages have copy in both gutters. Extend the bottom
       // only as far as needed to fit the same-sized tickets clear of that copy.
@@ -3092,14 +3133,13 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
       while (min < max) {
         const extra = Math.floor((min + max) / 2);
         bounds = {top:rect.top, height:rect.height + extra};
-        if (activeSides.every(side => layoutSide(side, bounds, protectedBoxes))) max = extra;
+        if (sides.every(side => layoutSide(side, bounds, protectedBoxes))) max = extra;
         else min = extra + 1;
       }
       // The homepage ends at the content. Keep the ticket layout clear of
       // the copy and let the artwork layer crop anything below that point.
-      if (!hero) main.style.setProperty("--art-end-space", min + "px");
       bounds = {top:rect.top, height:rect.height + min};
-      placement = activeSides.map(side => layoutSide(side, bounds, protectedBoxes));
+      placement = sides.map(side => layoutSide(side, bounds, protectedBoxes));
     }
     for (const {ticket, center} of placement.flatMap(side => side || [])) {
       const origin = ticket.element.parentElement === hero ? hero.getBoundingClientRect().top : rect.top;
