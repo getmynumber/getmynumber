@@ -9000,8 +9000,8 @@ def admin_new_entry(slug):
         number_raw = request.form.get("number","").strip()
         earmark_arm = (request.form.get("earmark_arm","") or "").strip() or None
 
-        if not name or not email:
-            msg = "Name and Email required."
+        if not name:
+            msg = "Name is required."
         else:
             # Use specific number if provided; otherwise auto-assign
             num = None
@@ -9068,7 +9068,7 @@ def admin_new_entry(slug):
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit>
       <label>Name <input type="text" name="name" required></label>
-      <label>Email <input type="email" name="email" required></label>
+      <label>Email (optional) <input type="email" name="email"></label>
       <label>Phone <input type="tel" name="phone"></label>
       <label>Earmark (optional) <input type="text" name="earmark_arm" placeholder="e.g. Youth programme"></label>
       <label>Number (leave blank to auto-assign) 
@@ -9138,7 +9138,7 @@ def admin_edit_entry(slug, entry_id):
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit>
       <label>Name <input type="text" name="name" value="{{ e.name }}" required></label>
-      <label>Email <input type="email" name="email" value="{{ e.email }}" required></label>
+      <label>Email (optional) <input type="email" name="email" value="{{ e.email }}"></label>
       <label>Phone <input type="tel" name="phone" value="{{ e.phone or '' }}"></label>
       <label>Number <input type="number" name="number" value="{{ e.number }}" min="1" max="{{ charity.max_number }}"></label>
 
@@ -9694,28 +9694,37 @@ def admin_delete_user(slug, uid):
 def partner_login():
     msg = None
     if request.method == "POST":
-        slug = request.form.get("slug","").strip().lower()
-        username = request.form.get("username","").strip().lower()
-        password = request.form.get("password","").strip()
-        charity = Charity.query.filter_by(slug=slug).first()
-        if not charity:
-            msg = "Unknown charity slug."
+        charity_name = " ".join(request.form.get("charity_name", "").casefold().split())
+        username = request.form.get("username", "").strip().lower()
+        password = request.form.get("password", "").strip()
+        matching_users = (
+            db.session.query(CharityUser, Charity)
+            .join(Charity, Charity.id == CharityUser.charity_id)
+            .filter(CharityUser.username == username)
+            .all()
+        )
+        authenticated = [
+            charity for user, charity in matching_users
+            if " ".join(charity.name.casefold().split()) == charity_name and user.check_password(password)
+        ]
+        if len(authenticated) == 1:
+            charity = authenticated[0]
+            session.clear()
+            session.permanent = True
+            session["partner_ok"] = True
+            session["partner_slug"] = charity.slug
+            session["partner_charity_id"] = charity.id
+            session["partner_username"] = username
+            return redirect(url_for("partner_entries", slug=charity.slug))
+        if authenticated:
+            msg = "More than one campaign matches these details. Ask your administrator for a campaign-specific username."
         else:
-            u = CharityUser.query.filter_by(charity_id=charity.id, username=username).first()
-            if u and u.check_password(password):
-                session.clear(); session.permanent = True
-                session["partner_ok"] = True
-                session["partner_slug"] = slug
-                session["partner_charity_id"] = charity.id
-                session["partner_username"] = username
-                return redirect(url_for("partner_entries", slug=slug))
-            else:
-                msg = "Invalid username or password."
+            msg = "Check your charity name, username and password."
     body = """
     <header class="page-intro login-heading"><div class="shell"><h1>Partner <span class="accent">Log In</span></h1><p class="lede">Manage entries for your charity campaign.</p></div></header><section class="shell narrow section">
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit class="panel stack">
-      <label>Charity name <input type="text" name="slug" required></label>
+      <label>Charity name <input type="text" name="charity_name" required></label>
       <label>Username <input type="text" name="username" required></label>
       <label>Password <input type="password" name="password" required></label>
       <div style="margin-top:8px"><button class="btn">Log In</button> <a href="{{ url_for('home') }}">Back to home</a></div>
@@ -9969,8 +9978,8 @@ def partner_new_entry(slug):
         if (not earmark_arm) or (earmark_arm not in earmark_opts):
             earmark_arm = None
 
-        if not name or not email:
-            msg = "Name and Email required."
+        if not name:
+            msg = "Name is required."
         else:
             if number_raw:
                 try:
@@ -10003,7 +10012,7 @@ def partner_new_entry(slug):
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit>
       <label>Name <input type="text" name="name" required></label>
-      <label>Email <input type="email" name="email" required></label>
+      <label>Email (optional) <input type="email" name="email"></label>
       <label>Phone <input type="tel" name="phone"></label>
       <label>Number (leave blank to auto-assign) <input type="number" name="number" min="1" max="{{ charity.max_number }}"></label>
       {% if earmark_opts and (earmark_opts|length) > 0 %}
@@ -10067,7 +10076,7 @@ def partner_edit_entry(slug, entry_id):
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit>
       <label>Name <input type="text" name="name" value="{{ e.name }}" required></label>
-      <label>Email <input type="email" name="email" value="{{ e.email }}" required></label>
+      <label>Email (optional) <input type="email" name="email" value="{{ e.email }}"></label>
       <label>Phone <input type="tel" name="phone" value="{{ e.phone or '' }}"></label>
       <label>Number <input type="number" name="number" value="{{ e.number }}" min="1" max="{{ charity.max_number }}"></label>
       {% if earmark_opts and (earmark_opts|length) > 0 %}
