@@ -2642,7 +2642,7 @@ body #main .archive-tile .tile-body{gap:9px}
 body #main .archive-tile .tile-body h3,body #main .archive-tile .tile-body .prize,body #main .archive-tile .tile-description{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
 body #main .archive-tile .tile-body :is(h3,.prize){block-size:2.7em;-webkit-line-clamp:2}
 body #main .archive-tile .tile-description{block-size:4.05em;-webkit-line-clamp:3}
-body #main .archive-tile .tile-body{gap:6px}
+body[data-entrant-theme] #main .archive-tile .tile-body{gap:6px}
 body #main .archive-tile .tile-body .prize{block-size:auto;max-block-size:2.7em}
 body #main .archive-tile .tile-body .prize+.tile-description{margin-top:0}
 body[data-entrant-theme] #main .campaign-grid .archive-tile .tile-art{aspect-ratio:max(1.4,var(--poster-ratio,1.56))}
@@ -2657,6 +2657,11 @@ body[data-entrant-theme] #main .campaign-grid .archive-tile .tile-art{aspect-rat
   body[data-entrant-theme] #main .campaign-grid>.archive-tile:only-child{flex-basis:calc((100% - 12px)/2);width:calc((100% - 12px)/2);max-width:267px}
   #main .question-actions button{font-size:clamp(.68rem,3.4vw,.9rem);padding-inline:clamp(6px,2vw,13px);white-space:nowrap}
 }
+@media(max-width:360px){
+  #main .question-actions .question-back{font-size:.69rem;padding-inline:4px;gap:3px;min-width:0;max-width:100%;justify-content:center}
+  #main .question-actions button{padding-inline:5px}
+}
+
 
 body[data-entrant-theme] #main .journey-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(12px,2vw,24px);align-items:center}
 body[data-entrant-theme] #main .journey-heading.has-campaign-logo{grid-template-columns:auto minmax(0,1fr)}
