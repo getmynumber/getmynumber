@@ -2867,7 +2867,7 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
     {% if journey %}
     {% set heading_names = {"entry": charity.name, "question": "Answer a campaign question", "checkout": "Checkout", "reveal": "Get your number", "confirm": "Thank You!"} %}
     <div class="shell flow">
-    <header class="page-intro journey-heading{% if journey_logo %} has-campaign-logo{% endif %}">{% if journey_logo %}<img class="journey-logo" src="{{ journey_logo }}" alt="">{% endif %}<div class="journey-heading-copy">{% if design_page != "entry" %}<p class="label">{{ charity.name }}</p>{% endif %}<h1>{{ heading_names[design_page] }}</h1></div></header>
+    <header class="page-intro journey-heading{% if journey_logo %} has-campaign-logo{% endif %}">{% if journey_logo %}<img class="journey-logo" src="{{ campaign_artwork_url(charity.slug, journey_logo, 'campaign_receipt_logo') }}" decoding="async" alt="">{% endif %}<div class="journey-heading-copy">{% if design_page != "entry" %}<p class="label">{{ charity.name }}</p>{% endif %}<h1>{{ heading_names[design_page] }}</h1></div></header>
     {% if demo_screen %}<p class="notice demo-notice"><strong>Campaign demo.</strong> No card details, payments or entries are recorded. <a href="{{ url_for('admin_charities') }}">Back to Manage Campaigns</a></p>{% endif %}
     {% if step_current is defined and step_current %}
     {% set stages = ["Campaign & entry"] + (["Campaign question"] if charity.skill_enabled else []) + ["Checkout"] + ([] if charity.fixed_price_enabled else ["Get your number"]) + ["Confirmation"] %}
@@ -8690,7 +8690,7 @@ def live_dashboard(area, slug):
     <section class="live-board" id="live-board">
       <header>
         <div class="live-board-brand">
-          {% if logo %}<img src="{{ logo }}" alt="{{ charity.name }} logo">{% endif %}
+          {% if logo %}<img src="{{ campaign_artwork_url(charity.slug, logo, 'campaign_receipt_logo') }}" alt="{{ charity.name }} logo" decoding="async">{% endif %}
           <div class="live-board-title"><h1>{{ charity.name }}</h1><p id="draw-countdown"></p></div>
         </div>
         <div class="live-board-actions">
