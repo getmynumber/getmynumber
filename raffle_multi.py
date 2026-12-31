@@ -198,7 +198,7 @@ def add_security_headers(resp):
         "base-uri 'self'",
     ]
 
-    if request.endpoint == "embedded_payment" and staging_embedded_checkout_enabled():
+    if request.endpoint == "embedded_payment" and embedded_checkout_enabled():
         stripe_sources = {
             "script-src": "https://checkout.stripe.com https://*.js.stripe.com",
             "frame-src": "https://checkout.stripe.com https://*.js.stripe.com https://link.com https://*.link.com",
@@ -2753,7 +2753,8 @@ body[data-entrant-theme] #main .art-ticket{
   position:absolute;left:var(--x);width:var(--art-ticket-width,24.2cqw);height:auto;overflow:visible;
   transform:translate(-50%,-50%);pointer-events:none;
 }
-body[data-entrant-theme] #main:not([data-art-ready]) .art-ticket{visibility:hidden}
+body[data-entrant-theme] #main:not([data-art-ready]) .art-ticket,
+body[data-entrant-theme=home] #main:not([data-art-ready]) .spin-spectrum{visibility:hidden}
 .art-ticket text{font:italic 21px Georgia,serif}
 .art-stub{filter:drop-shadow(0 5px 6px #133d3c40)}
 .ticket-trail-end{display:contents}
@@ -2889,7 +2890,7 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
       {% endwith %}
       {{ body|safe }}
       {% if journey %}</div>
-      {% if show_poster %}<aside class="campaign-poster{% if charity.poster_data %} has-poster{% endif %}" aria-label="{{ charity.name }} campaign poster">{% if charity.poster_data %}<img class="campaign-poster-image" src="{{ charity.poster_data }}" alt="{{ charity.name }} campaign poster" decoding="async">{% else %}<span class="tag">{{ "Past campaign" if charity.show_in_past else (charity.campaign_status or "live").replace("_", " ")|title }}</span><strong>{{ charity.name }}</strong>{% endif %}</aside>{% endif %}
+      {% if show_poster %}<aside class="campaign-poster{% if charity.poster_data %} has-poster{% endif %}" aria-label="{{ charity.name }} campaign poster">{% if charity.poster_data %}<img class="campaign-poster-image" src="{{ campaign_artwork_url(charity.slug, charity.poster_data, 'campaign_poster_asset') }}" alt="{{ charity.name }} campaign poster" decoding="async">{% else %}<span class="tag">{{ "Past campaign" if charity.show_in_past else (charity.campaign_status or "live").replace("_", " ")|title }}</span><strong>{{ charity.name }}</strong>{% endif %}</aside>{% endif %}
       </section></div>{% endif %}
       {% if workspace %}</div></section></div>{% endif %}
     </section>
@@ -3065,10 +3066,9 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
     });
   }
 
-  function layoutSide(side, bounds, protectedBoxes) {
-    const fitted = fitGeometry(side, bounds, protectedBoxes);
+  function layoutSide(fitted, height) {
 
-    let bottom = bounds.height - padding;
+    let bottom = height - padding;
     for (const item of [...fitted].reverse()) {
       item.latest = findSlot(item.ranges, bottom - item.half, -1);
       bottom = item.latest - item.half - padding;
@@ -3077,7 +3077,7 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
 
     let top = padding;
     for (const item of fitted) {
-      const preferred = Math.min(item.latest, Math.max(top + item.half, bounds.height * item.ticket.position));
+      const preferred = Math.min(item.latest, Math.max(top + item.half, height * item.ticket.position));
       const later = findSlot(item.ranges, preferred, 1);
       item.center = later <= item.latest ? later : findSlot(item.ranges, preferred, -1);
       top = item.center + item.half + padding;
@@ -3123,8 +3123,9 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
     }
     const size = Math.min(rect.width * .242, rect.height * .21);
     main.style.setProperty("--art-ticket-width", size + "px");
-    let bounds = rect;
-    let placement = sides.map(side => layoutSide(side, bounds, protectedBoxes));
+    const geometry = sides.map(side => fitGeometry(side, rect, protectedBoxes));
+    const measure = height => geometry.map(side => layoutSide(side, height));
+    let placement = measure(rect.height);
     if (placement.some(side => side === null)) {
       // Some very short pages have copy in both gutters. Extend the bottom
       // only as far as needed to fit the same-sized tickets clear of that copy.
@@ -3132,14 +3133,12 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
       let max = Math.ceil(size * 5 + padding * 12);
       while (min < max) {
         const extra = Math.floor((min + max) / 2);
-        bounds = {top:rect.top, height:rect.height + extra};
-        if (sides.every(side => layoutSide(side, bounds, protectedBoxes))) max = extra;
+        if (measure(rect.height + extra).every(Boolean)) max = extra;
         else min = extra + 1;
       }
       // The homepage ends at the content. Keep the ticket layout clear of
       // the copy and let the artwork layer crop anything below that point.
-      bounds = {top:rect.top, height:rect.height + min};
-      placement = sides.map(side => layoutSide(side, bounds, protectedBoxes));
+      placement = measure(rect.height + min);
     }
     for (const {ticket, center} of placement.flatMap(side => side || [])) {
       const origin = ticket.element.parentElement === hero ? hero.getBoundingClientRect().top : rect.top;
@@ -3788,11 +3787,11 @@ def home():
     body = """
 {% macro showcase(t, past=False) %}
 <article class="tile archive-tile"><div class="tile-art">
-{% if t.poster %}<img src="{{ t.poster }}" alt="{{ t.name }} campaign poster">
-{% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
+{% if t.poster %}<img src="{{ campaign_artwork_url(t.slug, t.poster, 'campaign_poster_asset') }}" alt="{{ t.name }} campaign poster" loading="lazy" decoding="async">
+{% elif t.img %}<img src="{{ campaign_artwork_url(t.slug, t.img, 'campaign_receipt_logo') }}" alt="{{ t.name }} logo" loading="lazy" decoding="async">
 {% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
-<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ url_for('campaign_receipt_logo', slug=t.slug) }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
+<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ campaign_artwork_url(t.slug, t.img, 'campaign_receipt_logo') }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
@@ -3835,11 +3834,11 @@ def live_campaigns():
     return render("""
 {% macro showcase(t, past=False) %}
 <article class="tile archive-tile"><div class="tile-art">
-{% if t.poster %}<img src="{{ t.poster }}" alt="{{ t.name }} campaign poster">
-{% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
+{% if t.poster %}<img src="{{ campaign_artwork_url(t.slug, t.poster, 'campaign_poster_asset') }}" alt="{{ t.name }} campaign poster" loading="lazy" decoding="async">
+{% elif t.img %}<img src="{{ campaign_artwork_url(t.slug, t.img, 'campaign_receipt_logo') }}" alt="{{ t.name }} logo" loading="lazy" decoding="async">
 {% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
-<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ url_for('campaign_receipt_logo', slug=t.slug) }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
+<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ campaign_artwork_url(t.slug, t.img, 'campaign_receipt_logo') }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
@@ -3864,11 +3863,11 @@ def past_campaigns():
     body = """
 {% macro showcase(t, past=False) %}
 <article class="tile archive-tile"><div class="tile-art">
-{% if t.poster %}<img src="{{ t.poster }}" alt="{{ t.name }} campaign poster">
-{% elif t.img %}<img src="{{ t.img }}" alt="{{ t.name }} logo">
+{% if t.poster %}<img src="{{ campaign_artwork_url(t.slug, t.poster, 'campaign_poster_asset') }}" alt="{{ t.name }} campaign poster" loading="lazy" decoding="async">
+{% elif t.img %}<img src="{{ campaign_artwork_url(t.slug, t.img, 'campaign_receipt_logo') }}" alt="{{ t.name }} logo" loading="lazy" decoding="async">
 {% else %}<b aria-hidden="true">{{ t.name.split()[:2]|map("first")|join("")|upper }}</b>{% endif %}
 </div><div class="tile-body"><div><span class="tag">{{ "Past Campaign" if past else t.status.replace("_", " ")|title }}</span></div>
-<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ url_for('campaign_receipt_logo', slug=t.slug) }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
+<h3 class="campaign-tile-title">{% if t.img %}<img class="campaign-tile-logo" src="{{ campaign_artwork_url(t.slug, t.img, 'campaign_receipt_logo') }}" alt="" width="30" height="30" loading="lazy">{% endif %}<span>{{ t.name }}</span></h3>
 {% if t.prizes %}<p class="prize"><span>{{ "Prize" if t.prizes|length == 1 else "Prizes" }}</span> · {{ t.prizes|join(" • ") }}</p>{% endif %}
 <div class="muted tile-description">{{ t.about|safe }}</div>
 <a class="btn small tile-action{{ ' alt' if past else '' }}" href="{{ url_for('charity_page', slug=t.slug) }}">{{ "View Past Campaign" if past else "View Campaign" }}</a></div></article>
@@ -5219,13 +5218,32 @@ def staging_checkout_qa_enabled():
     )
 
 
-def staging_embedded_checkout_enabled():
-    return staging_checkout_qa_enabled() and STRIPE_PUBLISHABLE_KEY.startswith("pk_test_")
+def embedded_checkout_enabled():
+    if staging_checkout_qa_enabled():
+        return STRIPE_PUBLISHABLE_KEY.startswith("pk_test_")
+    return (
+        live_stripe_mode()
+        and STRIPE_PUBLISHABLE_KEY.startswith("pk_live_")
+        and os.getenv("LIVE_EMBEDDED_CHECKOUT") == "1"
+    )
+
+
+def live_stripe_mode():
+    return (
+        os.getenv("RENDER_SERVICE_ID") == "srv-d46fe8mmcj7s73ee4dn0"
+        and STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_"))
+    )
+
+
+def gmn_receipts_enabled():
+    return staging_checkout_qa_enabled() or (
+        live_stripe_mode() and os.getenv("LIVE_GMN_RECEIPTS") == "1"
+    )
 
 
 def create_payment_checkout(charity, endpoint, *, idempotency_key=None, **options):
     return_url = stripe_return_url(endpoint, charity.slug)
-    if staging_embedded_checkout_enabled():
+    if embedded_checkout_enabled():
         options.update(
             ui_mode="embedded_page",
             redirect_on_completion="always",
@@ -5249,7 +5267,7 @@ def create_payment_checkout(charity, endpoint, *, idempotency_key=None, **option
 
 
 def open_payment_checkout(charity, checkout, account, return_endpoint, *, fixed):
-    if not staging_embedded_checkout_enabled():
+    if not embedded_checkout_enabled():
         return redirect(checkout.url)
     checkout_state()["embedded_payment"] = {
         "slug": charity.slug,
@@ -5263,7 +5281,7 @@ def open_payment_checkout(charity, checkout, account, return_endpoint, *, fixed)
 
 @app.get("/<slug>/checkout")
 def embedded_payment(slug):
-    if not staging_embedded_checkout_enabled():
+    if not embedded_checkout_enabled():
         abort(404)
     charity = get_charity_or_404(slug)
     payment = checkout_state().get("embedded_payment")
@@ -5280,7 +5298,7 @@ def embedded_payment(slug):
             503,
             {"Cache-Control": "no-store"},
         )
-    if stripe_field(checkout, "livemode") is not False:
+    if stripe_field(checkout, "livemode") is not live_stripe_mode():
         abort(409)
     if checkout.status == "complete":
         return redirect(checkout_url(
@@ -5952,7 +5970,7 @@ def start_hold(slug):
             return redirect(url_for("charity_page", slug=charity.slug))
         # Keep one Stripe hold per embedded or automatic checkout attempt.
         checkout_options = {}
-        if charity.auto_capture_enabled or staging_embedded_checkout_enabled():
+        if charity.auto_capture_enabled or embedded_checkout_enabled():
             if not pending.get("checkout_token"):
                 pending["checkout_token"] = uuid4().hex
                 flow["pending_entry"] = pending
@@ -7091,17 +7109,19 @@ def send_charity_receipt(charity, ticket_numbers, account, intent, *, entrant):
 
 def receipt_payment_available(entry):
     return (
-        staging_checkout_qa_enabled()
+        gmn_receipts_enabled()
         and entry.paid
         and (entry.ticket_order_token or (entry.donation_amount_pence or 0) > 0)
         and (entry.payment_intent_id or "").startswith("pi_")
     )
 
 
-def receipt_test_recipient(intent):
-    if stripe_field(intent, "livemode") is not False:
+def receipt_recipient(entry, intent):
+    if stripe_field(intent, "livemode") is not live_stripe_mode():
         return None
     recipient = (stripe_field(intent, "receipt_email") or "").strip()
+    if live_stripe_mode():
+        return recipient if recipient and recipient.casefold() == (entry.email or "").strip().casefold() else None
     permitted = {
         address.strip().lower()
         for address in os.getenv("STAGING_RECEIPT_TEST_EMAILS", CONTACT_EMAIL).split(",")
@@ -7109,15 +7129,23 @@ def receipt_test_recipient(intent):
     return recipient if recipient and recipient.lower() in permitted else None
 
 
+def campaign_image_source(data):
+    return re.fullmatch(r"data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=\s]+)", data or "")
+
+
 def receipt_logo_source(charity):
-    logo = charity.logo_data or (KEHILLA_LOGO_DATA_URI if charity.slug == "thekehilla" else "")
-    return re.fullmatch(r"data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=\s]+)", logo or "")
+    return campaign_image_source(charity.logo_data or (KEHILLA_LOGO_DATA_URI if charity.slug == "thekehilla" else ""))
 
 
-@app.get("/campaign-logo/<slug>")
-def campaign_receipt_logo(slug):
-    charity = get_charity_or_404(slug)
-    source = receipt_logo_source(charity)
+@app.template_global()
+def campaign_artwork_url(slug, data, endpoint):
+    if not campaign_image_source(data):
+        return data
+    version = sha256(data.encode("utf-8")).hexdigest()[:16]
+    return url_for(endpoint, slug=slug, v=version)
+
+
+def campaign_image_response(source):
     if not source:
         abort(404)
     mime_type, encoded = source.groups()
@@ -7125,7 +7153,18 @@ def campaign_receipt_logo(slug):
         raw = base64.b64decode("".join(encoded.split()), validate=True)
     except ValueError:
         abort(404)
-    return send_file(io.BytesIO(raw), mimetype=mime_type, max_age=3600)
+    return send_file(io.BytesIO(raw), mimetype=mime_type, max_age=3600, etag=sha256(raw).hexdigest())
+
+
+@app.get("/campaign-logo/<slug>")
+def campaign_receipt_logo(slug):
+    return campaign_image_response(receipt_logo_source(get_charity_or_404(slug)))
+
+
+@app.get("/campaign-poster/<slug>")
+def campaign_poster_asset(slug):
+    charity = get_charity_or_404(slug)
+    return campaign_image_response(campaign_image_source(charity.poster_data))
 
 
 def entrant_receipt_payload(entry, intent, recipient, *, order=None):
@@ -7141,12 +7180,14 @@ def entrant_receipt_payload(entry, intent, recipient, *, order=None):
         f"Amount paid: £{format_pounds(amount)}\n"
         f"{label}: {', '.join(str(number) for number in tickets)}"
     )
+    mode_label = "" if live_stripe_mode() else "test "
+    heading = "Payment receipt" if live_stripe_mode() else "Test payment receipt"
     return {
         "to": [recipient],
-        "subject": f"GetMyNumber test receipt · {entry.charity.name}",
-        "text": (f"GetMyNumber\n{charity.name}\n\nTest payment receipt\n\n{message}\n\n"
+        "subject": f"GetMyNumber {mode_label}receipt · {entry.charity.name}",
+        "text": (f"GetMyNumber\n{charity.name}\n\n{heading}\n\n{message}\n\n"
                  f"{body}\n\nGetMyNumber support: {CONTACT_EMAIL}"),
-        "html": charity_receipt_html(f"Test payment receipt\n\n{message}\n\n{body}", include_support=True,
+        "html": charity_receipt_html(f"{heading}\n\n{message}\n\n{body}", include_support=True,
                                     campaign_logo_url=logo_url, campaign_name=charity.name),
     }
 
@@ -7156,7 +7197,7 @@ def send_automatic_entrant_receipt(entry, account, intent, *, order=None):
         return
     if stripe_field(intent, "currency") != "gbp" or (stripe_field(intent, "amount_received") or 0) <= 0:
         return
-    recipient = receipt_test_recipient(intent)
+    recipient = receipt_recipient(entry, intent)
     if not recipient:
         return
     intent_id = intent["id"]
@@ -8975,7 +9016,7 @@ def admin_charity_entries(slug):
         charity=charity,
         entries=entries,
         area="admin",
-        receipts_enabled=staging_checkout_qa_enabled(),
+        receipts_enabled=gmn_receipts_enabled(),
         inventory=ticket_inventory(charity),
         earmark_values=earmark_values,
         earmark=earmark,
@@ -9482,7 +9523,7 @@ ENTRY_RECEIPT_ACTION = """
 
 @app.route("/<area>/campaign/<slug>/entries/<int:entry_id>/receipts", methods=["GET", "POST"])
 def entry_receipts(area, slug, entry_id):
-    if not staging_checkout_qa_enabled():
+    if not gmn_receipts_enabled():
         abort(404)
     charity = entries_campaign(area, slug)
     entry = Entry.query.filter_by(id=entry_id, charity_id=charity.id).first_or_404()
@@ -9516,7 +9557,7 @@ def entry_receipts(area, slug, entry_id):
         flash("The payment could not be verified. Try again later.")
         return entries_redirect(entries_url)
 
-    recipient = receipt_test_recipient(intent)
+    recipient = receipt_recipient(entry, intent)
     charge = stripe_field(intent, "latest_charge")
     if (
         stripe_field(intent, "status") != "succeeded" or stripe_field(intent, "currency") != "gbp"
@@ -9532,7 +9573,8 @@ def entry_receipts(area, slug, entry_id):
 
     stripe_payment_url = None
     if re.fullmatch(r"acct_[A-Za-z0-9]+", account) and re.fullmatch(r"pi_[A-Za-z0-9]+", entry.payment_intent_id):
-        stripe_payment_url = f"https://dashboard.stripe.com/{account}/test/payments/{entry.payment_intent_id}"
+        mode_path = "" if live_stripe_mode() else "/test"
+        stripe_payment_url = f"https://dashboard.stripe.com/{account}{mode_path}/payments/{entry.payment_intent_id}"
     if request.method == "POST":
         if request.form.get("receipt") != "gmn":
             abort(400)
@@ -9540,7 +9582,7 @@ def entry_receipts(area, slug, entry_id):
             send_site_email(entrant_receipt_payload(entry, intent, recipient, order=order),
                             f"manual-gmn-receipt-{token}")
         except (URLError, ValueError):
-            app.logger.warning("Staging receipt email delivery failed")
+            app.logger.warning("Receipt email delivery failed")
             flash("The GetMyNumber receipt could not be sent. Retry from this page.")
         else:
             session.pop("entry_receipt_confirmation", None)
@@ -9942,7 +9984,7 @@ def partner_entries(slug):
         charity=charity,
         entries=entries,
         area="partner",
-        receipts_enabled=staging_checkout_qa_enabled(),
+        receipts_enabled=gmn_receipts_enabled(),
         inventory=ticket_inventory(charity),
         connect=connect,
         status=status,
@@ -10316,9 +10358,22 @@ def seed_staging_campaign_catalogue():
         with urlopen(artwork_request, timeout=15) as response:
             parser = CampaignArtworkParser()
             parser.feed(response.read(24 * 1024 * 1024).decode("utf-8"))
-        if any(set(parser.artwork.get(row["slug"], {})) != {"logo_data", "poster_data"}
-               for row in campaigns):
-            raise ValueError("Missing catalogue artwork")
+        for row in campaigns:
+            slug = row["slug"]
+            images = parser.artwork.setdefault(slug, {})
+            for field, route in (("logo_data", "campaign-logo"), ("poster_data", "campaign-poster")):
+                if field in images:
+                    continue
+                image_request = Request(
+                    f"https://getmynumber.onrender.com/{route}/{slug}",
+                    headers={"User-Agent": "GetMyNumber staging catalogue"},
+                )
+                with urlopen(image_request, timeout=8) as image:
+                    mime = image.headers.get_content_type()
+                    raw = image.read(12 * 1024 * 1024 + 1)
+                if mime not in {"image/png", "image/jpeg", "image/gif", "image/webp"} or not 0 < len(raw) <= 12 * 1024 * 1024:
+                    raise ValueError("Missing catalogue artwork")
+                images[field] = f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
     except (OSError, ValueError) as exc:
         app.logger.warning("Staging catalogue artwork could not be loaded (%s)", type(exc).__name__)
         return
