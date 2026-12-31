@@ -2642,6 +2642,22 @@ body #main .archive-tile .tile-body{gap:9px}
 body #main .archive-tile .tile-body h3,body #main .archive-tile .tile-body .prize,body #main .archive-tile .tile-description{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35}
 body #main .archive-tile .tile-body :is(h3,.prize){block-size:2.7em;-webkit-line-clamp:2}
 body #main .archive-tile .tile-description{block-size:4.05em;-webkit-line-clamp:3}
+body #main .archive-tile .tile-body{gap:6px}
+body #main .archive-tile .tile-body .prize{block-size:auto;max-block-size:2.7em}
+body #main .archive-tile .tile-body .prize+.tile-description{margin-top:0}
+body[data-entrant-theme] #main .campaign-grid .archive-tile .tile-art{aspect-ratio:max(1.4,var(--poster-ratio,1.56))}
+#main .campaign-agreement{font:inherit;font-size:.84rem;line-height:1.5;text-align:center}
+#main .campaign-agreement a{text-decoration:underline;text-underline-offset:.15em}
+#main .campaign-entry-actions{justify-content:center}
+#main .campaign-progress p span{font-family:inherit;font-size:inherit;font-weight:700}
+#main .question-actions{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+#main .question-actions .question-back{grid-column:1;justify-self:start;font-size:.8rem;padding-inline:clamp(5px,2vw,12px);white-space:nowrap}
+#main .question-actions button{grid-column:2;justify-self:center}
+@media(max-width:720px){
+  body[data-entrant-theme] #main .campaign-grid>.archive-tile:only-child{flex-basis:calc((100% - 12px)/2);width:calc((100% - 12px)/2);max-width:267px}
+  #main .question-actions button{font-size:clamp(.68rem,3.4vw,.9rem);padding-inline:clamp(6px,2vw,13px);white-space:nowrap}
+}
+
 body[data-entrant-theme] #main .journey-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(12px,2vw,24px);align-items:center}
 body[data-entrant-theme] #main .journey-heading.has-campaign-logo{grid-template-columns:auto minmax(0,1fr)}
 body[data-entrant-theme] #main .journey-logo{display:block;width:clamp(46px,7vw,86px);height:clamp(46px,7vw,86px);object-fit:contain}
@@ -4365,8 +4381,13 @@ def render_campaign_entry(charity, poster_data, status, quantity_limit, draw_dea
           {% endif %}
 
 
-          <div class="campaign-agreement"><input id="campaign-consent" type="checkbox" name="accept_campaign_terms" value="yes" required><div><label for="campaign-consent">I agree to the <a href="{{ url_for('terms') }}" target="_blank" rel="noopener">Terms and Conditions</a> and eligibility rules.</label></div></div>
-    <div class="cluster"><button class="btn" type="submit" {% if is_blocked %}disabled{% endif %}>{{ "Continue" if charity.preauth_page_enabled else "Get My Number" }}</button></div>
+          <input type="hidden" name="accept_campaign_terms" value="yes">
+          <p class="campaign-agreement muted center">
+            By continuing, you agree to the
+            <a href="{{ url_for('terms') }}" target="_blank" rel="noopener">Campaign Terms &amp; Conditions</a>{% if charity.campaign_terms_enabled and campaign_terms %}, the <a href="#campaign-terms">Campaign-specific terms</a>{% endif %}
+            and the <a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">Privacy Policy</a>.
+          </p>
+          <div class="cluster center campaign-entry-actions"><button class="btn" type="submit" {% if is_blocked %}disabled{% endif %}>{{ "Continue" if charity.preauth_page_enabled else "Get My Number" }}</button></div>
     </fieldset></form></div>
         <script>
         (function () {
@@ -4623,8 +4644,7 @@ def skill_gate(slug):
             {% for opt in options %}<label class="answer panel"><input type="radio" name="answer" value="{{ opt }}" required><span>{{ opt }}</span></label>{% endfor %}
           </div>
           <p id="skillAlert" class="notice error" role="alert" {% if not last_attempt %}style="display:none"{% endif %}>{% if last_attempt %}This is your last attempt.{% endif %}</p>
-          <div class="cluster question-actions"><button id="skillSubmit" class="btn" type="submit">Continue to Checkout</button>
-      <a href="{{ url_for('charity_page', slug=charity.slug) }}">Back</a></div>
+          <div class="question-actions"><a class="btn alt question-back" href="{{ url_for('charity_page', slug=charity.slug) }}"><span aria-hidden="true">←</span> Back</a><button id="skillSubmit" class="btn" type="submit">Continue to Checkout</button></div>
         </form>
         <script>
         (function(){
@@ -4865,8 +4885,7 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
           {% endif %}
         </div>
       {% endfor %}
-      <div class="cluster question-actions"><button id="skillSubmit" class="btn" type="submit">Continue to Checkout</button>
-      <a href="{{ url_for('charity_page', slug=charity.slug) }}">Back</a></div>
+      <div class="question-actions"><a class="btn alt question-back" href="{{ url_for('charity_page', slug=charity.slug) }}"><span aria-hidden="true">←</span> Back</a><button id="skillSubmit" class="btn" type="submit">Continue to Checkout</button></div>
     </form>
     """, charity=charity, questions=questions, progress=progress, title="Campaign questions",
         page_class="page-skill", skill_page_styles=SKILL_PAGE_STYLES,
@@ -4973,10 +4992,10 @@ def render_checkout_review(charity, pending, *, demo_next=None):
         if automatic:
             if multiple:
                 intro_2 = ("When you press Get My Number, you agree to be charged the combined value of your "
-                           "ticket numbers in pounds. Any unused portion of the hold is released after the charge.")
+                           "ticket numbers in GBP. Any unused portion of the hold is released after the charge.")
             else:
                 intro_2 = (
-                    f"When you press Get My Number, you agree to be charged the revealed number in pounds "
+                    f"When you press Get My Number, you agree to be charged the revealed number in GBP "
                     f"(£1 to £{charity.max_number}). Any unused portion of the hold is released after the charge."
                 )
         button_text = "Continue to Card Authorisation"
@@ -5556,17 +5575,28 @@ def ticket_order_reveal(slug):
     if order.state not in ("authorised", "paid"):
         return jsonify(error="These tickets are no longer reserved."), 409
     numbers = json.loads(order.numbers_json)
-    if "shown" in request.form:
-        number = request.form.get("shown", type=int)
-        if flow.get("multi_reveal_started") != order.token or number not in numbers:
+    confirmation_shown = request.form.get("confirmation_shown") == "1"
+    if confirmation_shown or "shown" in request.form:
+        if flow.get("multi_reveal_started") != order.token:
             abort(403)
         pending_entries = Entry.query.filter_by(ticket_order_token=order.token, number_display_pending=True)
-        pending_entries.filter_by(number=number).update(
-            {"number_display_pending": False}, synchronize_session=False,
-        )
-        if pending_entries.first() is None:
+        if confirmation_shown:
+            if order.mode != "fixed" or order.state != "paid":
+                abort(403)
+            pending_entries.update({"number_display_pending": False}, synchronize_session=False)
+        else:
+            number = request.form.get("shown", type=int)
+            if number not in numbers or order.mode == "fixed":
+                abort(403)
+            pending_entries.filter_by(number=number).update(
+                {"number_display_pending": False}, synchronize_session=False,
+            )
+        all_shown = pending_entries.first() is None
+        if all_shown:
             flow["multi_numbers_revealed"] = order.token
         db.session.commit()
+        if all_shown and order.state == "paid":
+            release_queued_charity_receipt(Entry.query.filter_by(ticket_order_token=order.token).first())
         return ("", 204)
 
     amount = sum(numbers) * 100
@@ -5654,15 +5684,33 @@ FIXED_CONFIRMATION = """
       <a class="btn alt" href="{{ url_for('home') }}">Back to Homepage</a>
       <a class="btn" href="{{ url_for('charity_page', slug=charity.slug) }}">Back to {{ charity.name }}</a>{% endif %}
     </div>
-    {% if entry and entry.number_display_pending %}
+    {% if reveal_token and (entry or fixed_order_confirmation) %}
       <script>
       window.addEventListener("DOMContentLoaded", () => {
-        fetch({{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }}, {
-          method:"POST", keepalive:true, headers:{"X-Reveal-Token":{{ reveal_token|tojson }}}
-        }).catch(() => {});
+        const paint = () => new Promise(resolve => requestAnimationFrame(resolve));
+        async function acknowledgeConfirmation() {
+          await paint();
+          await paint();
+          {% if fixed_order_confirmation %}
+          const endpoint = {{ checkout_url('ticket_order_reveal', slug=charity.slug)|tojson }};
+          const body = new URLSearchParams({confirmation_shown:'1'});
+          {% else %}
+          const endpoint = {{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }};
+          const body = undefined;
+          {% endif %}
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const response = await fetch(endpoint, {
+                method:"POST", keepalive:true, body, headers:{"X-Reveal-Token":{{ reveal_token|tojson }}}
+              });
+              if (response.ok || response.status === 403 || response.status === 404) return;
+            } catch {}
+          }
+        }
+        acknowledgeConfirmation();
       });
       </script>
-      {% endif %}
+    {% endif %}
     """ + CONFIRMATION_CONFETTI
 
 
@@ -5706,15 +5754,14 @@ def ticket_order_finish(slug):
 
     paid = order.state == "paid"
     if paid and order.mode == "fixed":
-        pending_entries = Entry.query.filter_by(ticket_order_token=order.token, number_display_pending=True)
-        if pending_entries.update({"number_display_pending": False}, synchronize_session=False):
-            db.session.commit()
+        flow["multi_reveal_started"] = order.token
         log_staging_checkout_qa(order, "confirmed directly after checkout")
         total_paid = format_pounds(order.unit_pence * order.quantity)
         charity = order.charity
         step, steps = flow_step_meta(charity, "confirmed")
         return render(
             FIXED_CONFIRMATION, charity=charity, entry=None, ticket_numbers=numbers, paid_gbp=total_paid,
+            fixed_order_confirmation=True, reveal_token=flow.setdefault("multi_reveal_token", uuid4().hex),
             receipt_url=order.receipt_url, title=f"{charity.name} – Thank you",
             fixed_ticket_price=f"£{display_amount_pounds(order.unit_pence)}",
             ticks_block_final=build_ticks_block([
@@ -5833,6 +5880,7 @@ def ticket_order_finish(slug):
               numbers.appendChild(chip);
               status.textContent = 'Ticket ' + (index + 1) + ' of ' + result.numbers.length + ': ' + number;
             }
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const acknowledgement = await fetch(endpoint, {
               method: 'POST', headers, body: new URLSearchParams({shown: number}), keepalive: true
             });
@@ -6336,6 +6384,7 @@ def hold_success(slug):
      }
 
      async function acknowledgeShownNumber() {
+       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
        const endpoint = {{ checkout_url('acknowledge_revealed_number', entry_id=entry.id)|tojson }};
        const options = {method: "POST", keepalive: true, headers: {"X-Reveal-Token": {{ reveal_token|tojson }}}};
        for (let attempt = 0; attempt < 3; attempt++) {
@@ -6593,6 +6642,7 @@ def acknowledge_revealed_number(entry_id):
     if entry.number_display_pending:
         entry.number_display_pending = False
         db.session.commit()
+    release_queued_charity_receipt(entry)
     return ("", 204)
 
 
@@ -6672,7 +6722,7 @@ def confirm_payment(entry_id):
     Called when user clicks 'Confirm & Donate' after their number is assigned.
 
     - Captures part of the original PaymentIntent (the hold),
-      equal to the raffle number in pounds.
+      equal to the raffle number in GBP.
     - The rest of the authorised amount is released by the bank.
     - Then fetches the related Charge from Stripe to get a receipt_url.
     """
@@ -7107,8 +7157,31 @@ def send_charity_receipt(charity, ticket_numbers, account, intent, *, entrant):
             receipt = db.session.get(CharityReceipt, key)
             if receipt is None:
                 raise
-    if receipt.sent_at is not None:
+    deliver_charity_receipt_if_revealed(entrant, receipt)
+
+
+def release_queued_charity_receipt(entry):
+    if not entry or not entry.paid or not entry.payment_intent_id:
         return
+    account = entry.stripe_account_id or entry.charity.stripe_account_id
+    receipt = db.session.get(CharityReceipt, (entry.payment_intent_id, account)) if account else None
+    if not receipt:
+        return
+    try:
+        deliver_charity_receipt_if_revealed(entry, receipt)
+    except (OSError, ValueError):
+        app.logger.warning("Charity receipt delivery failed after reveal")
+
+
+def deliver_charity_receipt_if_revealed(entry, receipt):
+    if not entry or receipt.sent_at is not None:
+        return
+    pending = Entry.query.filter_by(number_display_pending=True)
+    pending = (pending.filter_by(ticket_order_token=entry.ticket_order_token) if entry.ticket_order_token
+               else pending.filter_by(id=entry.id))
+    if pending.first() is not None:
+        return
+    account, intent_id = receipt.stripe_account_id, receipt.payment_intent_id
     delivery_key = sha256(f"{account}:{intent_id}".encode()).hexdigest()
     payload = {"to": [receipt.recipient], "subject": receipt.subject, "text": receipt.message}
     # Keep the original payload for retries of receipts created before the HTML template.
@@ -7176,7 +7249,9 @@ def campaign_receipt_logo(slug):
 @app.get("/campaign-poster/<slug>")
 def campaign_poster_asset(slug):
     charity = get_charity_or_404(slug)
-    return campaign_image_response(campaign_image_source(charity.poster_data))
+    response = campaign_image_response(campaign_image_source(charity.poster_data))
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    return response
 
 
 def entrant_receipt_payload(entry, intent, recipient, *, order=None):
@@ -7574,7 +7649,7 @@ def admin_campaign_demo(slug):
               </div>
             </div>
           {% endfor %}
-          <div class="cluster"><button class="btn">Continue to Checkout</button><a href="{{ back_url }}">Back</a></div>
+          <div class="question-actions"><a class="btn alt question-back" href="{{ back_url }}"><span aria-hidden="true">←</span> Back</a><button class="btn" type="submit">Continue to Checkout</button></div>
         </form>
         """, "question", questions=questions, incorrect=submitted, current_url=demo_url("skill"),
                          back_url=demo_url("details"))
