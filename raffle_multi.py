@@ -430,6 +430,7 @@ class CharityUser(db.Model):
 LAYOUT = """
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#d7e9e8">
 <title>{{ title or "Get My Number" }}</title>
 <link rel="icon" type="image/png" sizes="128x128" href="{{ url_for('favicon_png') }}">
 <link rel="apple-touch-icon" sizes="128x128" href="{{ url_for('favicon_png') }}">
@@ -2704,6 +2705,17 @@ body.live-dashboard-page,#main.live-dashboard-card,#main .live-board:fullscreen{
 :root{--site-bar-color:#d7e9e8;--live-section-color:#f4f6f2}
 body .site-preview-header,body .footer{background:var(--site-bar-color)}
 body .site-preview-header{border-bottom-color:var(--site-bar-color)}
+body.editorial:not(.live-dashboard-page){
+  display:flex;flex-direction:column;min-height:100vh;min-height:100dvh
+}
+body.editorial:not(.live-dashboard-page)>.site-preview-header{flex-shrink:0}
+body.editorial:not(.live-dashboard-page)>.wrap{
+  flex:1 0 auto;display:flex;flex-direction:column;padding-bottom:0
+}
+body.editorial:not(.live-dashboard-page)>.wrap>.footer{
+  flex:1 0 auto;padding-bottom:env(safe-area-inset-bottom,0px)
+}
+
 body>.wrap>#main{margin-top:0}
 body #main .left-ticket-overlay{position:absolute;left:0;z-index:0;pointer-events:none}
 body[data-entrant-theme=home] #main .ed-hero{overflow:visible}
@@ -7889,10 +7901,10 @@ def edit_charity(slug):
 
         # Validation: if enabled, correct answer must match one of the answers (case-insensitive)
         if charity.skill_enabled:
-            if charity.skill_correct_answer and answers:
-                bank_lower = {a.lower() for a in answers}
-                if charity.skill_correct_answer.lower() not in bank_lower:
-                    msg = "Skill question: the correct answer must exactly match one of the answers you entered."
+            if not charity.skill_question or len({answer.casefold() for answer in answers}) < 2:
+                msg = "Enter a skill question and at least two different answers before enabling it."
+            elif charity.skill_correct_answer.casefold() not in {answer.casefold() for answer in answers}:
+                msg = "Skill question: the correct answer must match one of the answers you entered."
 
         if "skill_question_count" in request.form:
             count = request.form.get("skill_question_count", type=int)
@@ -7937,11 +7949,18 @@ def edit_charity(slug):
         charity.auto_live_enabled = bool(request.form.get("auto_live_enabled"))
         charity.auto_end_enabled = bool(request.form.get("auto_end_enabled"))
 
-        auto_live_at_raw = (request.form.get("auto_live_at") or "").strip()
-        charity.auto_live_at = datetime.fromisoformat(auto_live_at_raw) if auto_live_at_raw else None
-
-        auto_end_at_raw = (request.form.get("auto_end_at") or "").strip()
-        charity.auto_end_at = datetime.fromisoformat(auto_end_at_raw) if auto_end_at_raw else None
+        for date_field, enabled, label in (
+            ("auto_live_at", charity.auto_live_enabled, "Auto Live"),
+            ("auto_end_at", charity.auto_end_enabled, "Auto End"),
+        ):
+            value = (request.form.get(date_field) or "").strip()
+            try:
+                date = datetime.fromisoformat(value) if value else None
+                if enabled and date is None:
+                    msg = f"Choose a date and time before enabling {label}."
+                setattr(charity, date_field, date)
+            except ValueError:
+                msg = f"Enter a valid date and time for {label}."
 
         # Earmark options: one per line in admin textarea
         earmark_raw = (request.form.get("earmark_options") or "").strip()
@@ -7979,6 +7998,8 @@ def edit_charity(slug):
         charity.fixed_price_enabled = bool(request.form.get("fixed_price_enabled"))
         fixed_price_raw = request.form.get("fixed_ticket_price_gbp")
         charity.fixed_ticket_price_pence = price_to_pence(fixed_price_raw, charity.fixed_ticket_price_pence or 0)
+        if charity.fixed_price_enabled and charity.fixed_ticket_price_pence < 100:
+            msg = "Set a fixed ticket price of at least £1 before enabling Fixed Price Mode."
 
         if "auto_capture_setting" in request.form:
             charity.auto_capture_enabled = bool(request.form.get("auto_capture_enabled"))
@@ -9761,12 +9782,12 @@ def partner_login():
         if authenticated:
             msg = "More than one campaign matches these details. Ask your administrator for a campaign-specific username."
         else:
-            msg = "Check your charity name, username and password."
+            msg = "Check your campaign name, username and password."
     body = """
     <header class="page-intro login-heading"><div class="shell"><h1>Partner <span class="accent">Log In</span></h1><p class="lede">Manage entries for your charity campaign.</p></div></header><section class="shell narrow section">
     {% if msg %}<div style="margin:6px 0;color:#ffd29f">{{ msg }}</div>{% endif %}
     <form method="post" data-safe-submit class="panel stack">
-      <label>Charity name <input type="text" name="charity_name" required></label>
+      <label>Campaign name <input type="text" name="charity_name" required></label>
       <label>Username <input type="text" name="username" required></label>
       <label>Password <input type="password" name="password" required></label>
       <div style="margin-top:8px"><button class="btn">Log In</button> <a href="{{ url_for('home') }}">Back to home</a></div>
