@@ -1951,7 +1951,6 @@ LAYOUT = """
   .ticket-chip{text-align:center;padding:3px;border-radius:5px;font-weight:650;background:#dcf3e6;color:#146249}
   .ticket-taken{background:#f8e0e1;color:#8c2934;text-decoration:line-through}
   .countdown-card.campaign-terms{display:block;text-align:left;overflow-wrap:anywhere;background:var(--card);font-size:10pt;border-bottom:0;margin-bottom:0}
-  #campaign_terms_editor{font-size:10pt}
   .campaign-terms ul,.campaign-terms ol{padding-left:1.6em}
   .footer-contact{margin-top:6px}
   .contact-trap{position:absolute;left:-10000px}
@@ -2645,7 +2644,6 @@ body #main .archive-tile .tile-description{block-size:4.05em;-webkit-line-clamp:
 body[data-entrant-theme] #main .archive-tile .tile-body{gap:6px}
 body #main .archive-tile .tile-body .prize{block-size:auto;max-block-size:2.7em}
 body #main .archive-tile .tile-body .prize+.tile-description{margin-top:0}
-body[data-entrant-theme] #main .campaign-grid .archive-tile .tile-art{aspect-ratio:max(1.4,var(--poster-ratio,1.56))}
 #main .campaign-agreement{font:inherit;font-size:.84rem;line-height:1.5;text-align:center}
 #main .campaign-agreement a{text-decoration:underline;text-underline-offset:.15em}
 #main .campaign-entry-actions{justify-content:center}
@@ -2693,14 +2691,25 @@ body[data-entrant-theme] #main .flow .campaign-poster img{display:block;width:10
 }
 
 
-body[data-entrant-theme] #main .archive-tile .tile-art{aspect-ratio:var(--poster-ratio,1.56)}
+body[data-entrant-theme] #main .archive-tile .tile-art{aspect-ratio:1529 / 2048}
 body[data-entrant-theme] #main .archive-tile .tile-art img{position:absolute;inset:0;width:100%;height:100%;max-width:none;transform:none;object-fit:cover;object-position:center}
 body[data-entrant-theme] #main .flow .campaign-poster.has-poster{display:block;align-self:start;position:relative;min-height:0;max-width:100%;width:100%;overflow:visible}
 body[data-entrant-theme] #main .flow .campaign-poster.has-poster img{position:static;display:block;width:100%;max-width:100%;height:auto;visibility:visible}
-#main .campaign-agreement{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:8px}
-#main .campaign-agreement input{width:16px;height:16px;margin:0;align-self:start;transform:translateY(.28em);accent-color:var(--deep)}
-#main .campaign-agreement label{display:inline;font-size:.9rem;font-weight:650;line-height:1.5}
+#main .campaign-agreement{display:block}
+#main .campaign-agreement a{display:inline;white-space:normal}
 #main .campaign-agreement a{text-decoration:underline;text-underline-offset:3px}
+#main .campaign-terms-panel{padding:clamp(16px,3vw,26px);border:1px solid var(--line);border-radius:6px;background:var(--card);text-align:start;overflow-wrap:anywhere}
+#main .campaign-terms-panel>h2{font:700 clamp(1.05rem,2.6vw,1.25rem)/1.3 var(--sans);letter-spacing:normal;margin:0 0 .75em}
+#main :is(.campaign-rich-text,.about-editor){font-family:var(--sans);font-size:1rem;line-height:1.55;text-align:start;overflow-wrap:anywhere}
+#main :is(.campaign-rich-text,.about-editor) :is(p,ol,ul,blockquote){margin-block:0 .65em}
+#main :is(.campaign-rich-text,.about-editor) :is(ol,ul){padding-inline-start:1.9em;list-style-position:outside}
+#main :is(.campaign-rich-text,.about-editor) ol{list-style-type:decimal}
+#main :is(.campaign-rich-text,.about-editor) ul{list-style-type:disc}
+#main :is(.campaign-rich-text,.about-editor) li{margin-block:.22em;padding-inline-start:.15em}
+#main :is(.campaign-rich-text,.about-editor) li>:is(p,ul,ol){margin-block:.2em}
+#main :is(.campaign-rich-text,.about-editor) :is(h3,h4){font:700 1.12em/1.35 var(--sans);letter-spacing:normal;margin-block:.75em .35em}
+#main :is(.campaign-rich-text,.about-editor) blockquote{margin-inline-start:.5em;padding-inline-start:1em;border-inline-start:2px solid var(--line)}
+#main :is(.campaign-rich-text,.about-editor)>:last-child{margin-bottom:0}
 body:is([data-entrant-theme=entry],[data-entrant-theme=question],[data-entrant-theme=checkout],[data-entrant-theme=reveal],[data-entrant-theme=confirm]) #main{background:#e7f2ef}
 #main .journey-content .reveal-controls .reveal-start{justify-self:center}
 #main .journey-content .reveal-numbers{padding:0;list-style:none}
@@ -2764,7 +2773,7 @@ body:is([data-screen=admin_charity_entries],[data-screen=partner_entries]) #main
 }
 
 
-html:has(body[data-entrant-theme=home]){scrollbar-gutter:stable}
+html{scrollbar-gutter:stable}
 body #main .ops>aside[aria-label="Workspace navigation"]{background:transparent}
 #main .entries-top-actions{position:relative}
 #main .entries-top-actions .entry-import-disclosure{margin:0}
@@ -2774,7 +2783,6 @@ body #main .ops>aside[aria-label="Workspace navigation"]{background:transparent}
 }
 #main .entries-top-actions .live-dashboard-link{background:var(--deep);border-color:var(--deep);color:#fff;border-radius:6px}
 #main .entries-top-actions .live-dashboard-link:hover{background:#004e46;border-color:#004e46}
-#main .campaign-agreement label{font-size:.84rem}
 #main .confirmation-thanks{color:var(--muted)}
 
 
@@ -2971,51 +2979,6 @@ body[data-entrant-theme=home] #main .ed-hero>.ed-head{z-index:2}
    </script>
 {% if design_page %}{% raw %}
 <script>
-(() => {
-  const grids = [...document.querySelectorAll("#main .archive-grid, #main .campaign-grid")];
-  if (!grids.length) return;
-  function fitRowPosters() {
-    for (const grid of grids) {
-      const rows = new Map();
-      for (const card of grid.children) {
-        const artwork = card.querySelector(".tile-art");
-        if (!artwork || !card.getClientRects().length) continue;
-        const top = Math.round(card.getBoundingClientRect().top);
-        if (!rows.has(top)) rows.set(top, []);
-        rows.get(top).push(artwork);
-      }
-      for (const row of rows.values()) {
-        const heights = row.flatMap(artwork => {
-          const img = artwork.querySelector("img");
-          return img?.naturalWidth ? [img.naturalHeight / img.naturalWidth] : [];
-        });
-        const ratio = heights.length ? String(1 / Math.min(...heights)) : "";
-        for (const artwork of row) {
-          if (ratio) artwork.style.setProperty("--poster-ratio", ratio);
-          else artwork.style.removeProperty("--poster-ratio");
-        }
-      }
-    }
-  }
-  let frame;
-  function schedule() {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(fitRowPosters);
-  }
-  let width = 0;
-  new ResizeObserver(entries => {
-    const next = entries[0].contentRect.width;
-    if (next === width) return;
-    width = next;
-    schedule();
-  }).observe(document.querySelector("#main"));
-  for (const img of document.querySelectorAll("#main .tile-art img")) {
-    img.addEventListener("load", schedule, {once:true});
-    img.addEventListener("error", schedule, {once:true});
-  }
-  schedule();
-})();
-</script><script>
 (() => {
   const main = document.getElementById("main");
   const artwork = main?.querySelector(".public-art");
@@ -3296,8 +3259,12 @@ def clean_campaign_terms(raw):
         raw,
         tags={"p", "br", "div", "span", "b", "strong", "i", "em", "u", "ul", "ol", "li",
               "h3", "h4", "blockquote", "font"},
-        attributes={"font": ["face", "size"], "span": ["style"], "p": ["style"], "div": ["style"]},
-        css_sanitizer=CSSSanitizer(allowed_css_properties={"font-family", "font-size"}),
+        attributes={
+            "font": ["face", "size"], "span": ["style"], "p": ["style", "align"],
+            "div": ["style", "align"], "ol": ["start", "type"], "li": ["value", "style"],
+            "h3": ["style", "align"], "h4": ["style", "align"],
+        },
+        css_sanitizer=CSSSanitizer(allowed_css_properties={"font-family", "font-size", "text-align"}),
         strip=True,
     ).strip()
 
@@ -4434,7 +4401,12 @@ def render_campaign_entry(charity, poster_data, status, quantity_limit, draw_dea
     <div class="campaign-progress"><p><strong>Tickets sold</strong>
     {% if not charity.hide_ticket_sales %}<span>{{ taken }} of {{ total }} · {{ pct }}%</span>{% endif %}</p>
     <progress value="{{ progress_pct }}" max="100" {% if charity.hide_ticket_sales %}aria-hidden="true"{% else %}aria-label="Tickets sold"{% endif %}></progress></div>
-    {% if charity.campaign_terms_enabled and campaign_terms %}<details id="campaign-terms"><summary>Campaign Terms and Conditions</summary><div class="bottom-text">{{ campaign_terms|safe }}</div></details>{% endif %}
+    {% if charity.campaign_terms_enabled and campaign_terms %}
+    <section id="campaign-terms" class="campaign-terms-panel" aria-labelledby="campaign-terms-title">
+      <h2 id="campaign-terms-title">Campaign Terms and Conditions</h2>
+      <div class="campaign-rich-text">{{ campaign_terms|safe }}</div>
+    </section>
+    {% endif %}
     {% if (charity.show_in_past and not demo) %}<div class="cluster"><a class="btn alt" href="{{ url_for('past_campaigns') }}">Back to Past Campaigns</a><a href="{{ url_for('live_campaigns') }}">Browse Live Campaigns</a></div>{% endif %}
     {% if draw_iso %}
     <script>
@@ -8291,6 +8263,11 @@ def edit_charity(slug):
           <button type="button" onclick="formatEditor('campaign_terms_editor','insertOrderedList')">Numbered list</button>
           <button type="button" onclick="formatEditor('campaign_terms_editor','formatBlock','h3')">Heading</button>
           <button type="button" onclick="formatEditor('campaign_terms_editor','formatBlock','p')">Paragraph</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','justifyLeft')">Align left</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','justifyCenter')">Centre</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','justifyRight')">Align right</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','indent')">Indent</button>
+          <button type="button" onclick="formatEditor('campaign_terms_editor','outdent')">Outdent</button>
           <select aria-label="Terms font" onchange="formatEditor('campaign_terms_editor','fontName',this.value)">
             <option value="">Font</option><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Courier New</option>
           </select>
@@ -8611,9 +8588,29 @@ def edit_charity(slug):
       <div class="admin-edit-actions"><button class="btn" type="submit">Save Changes</button></div>
     </form>
         <script>
+      const editorSelections = new Map();
+      document.addEventListener('selectionchange', () => {
+        const selection = window.getSelection();
+        if (!selection?.rangeCount) return;
+        const range = selection.getRangeAt(0);
+        const container = range.commonAncestorContainer;
+        const editor = (container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement)?.closest('.about-editor');
+        if (editor) editorSelections.set(editor.id, range.cloneRange());
+      });
+      document.querySelectorAll('.about-toolbar button').forEach(button => {
+        button.addEventListener('mousedown', event => event.preventDefault());
+      });
+
       function focusEditor(editorId) {
         const editor = document.getElementById(editorId);
-        if (editor) editor.focus();
+        if (!editor) return;
+        editor.focus();
+        const range = editorSelections.get(editorId);
+        if (range && editor.contains(range.commonAncestorContainer)) {
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
       }
 
       function formatEditor(editorId, command, value = null) {
@@ -8624,7 +8621,7 @@ def edit_charity(slug):
       function clearEditor(editorId) {
         const editor = document.getElementById(editorId);
         if (!editor) return;
-        editor.focus();
+        focusEditor(editorId);
         document.execCommand('removeFormat', false, null);
         document.execCommand('unlink', false, null);
       }
