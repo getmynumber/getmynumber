@@ -2653,6 +2653,7 @@ body #main .archive-tile .tile-body .prize+.tile-description{margin-top:0}
 #main .question-actions button{grid-column:2;justify-self:center}
 @media(max-width:720px){
   body[data-entrant-theme] #main .campaign-grid>.archive-tile:only-child{flex-basis:calc((100% - 12px)/2);width:calc((100% - 12px)/2);max-width:267px}
+  body[data-entrant-theme=home] #live-campaigns .campaign-grid>.archive-tile:only-child{flex-basis:100%;width:100%;max-width:none}
   #main .question-actions button{font-size:clamp(.68rem,3.4vw,.9rem);padding-inline:clamp(6px,2vw,13px);white-space:nowrap}
 }
 @media(max-width:360px){
@@ -4621,7 +4622,7 @@ def skill_gate(slug):
             {% for opt in options %}<label class="answer panel"><input type="radio" name="answer" value="{{ opt }}" required><span>{{ opt }}</span></label>{% endfor %}
           </div>
           <p id="skillAlert" class="notice error" role="alert" {% if not last_attempt %}style="display:none"{% endif %}>{% if last_attempt %}This is your last attempt.{% endif %}</p>
-          <div class="question-actions"><a class="btn alt question-back" href="{{ url_for('charity_page', slug=charity.slug) }}"><span aria-hidden="true">←</span> Back</a><button id="skillSubmit" class="btn" type="submit">Continue to Checkout</button></div>
+          <div class="question-actions"><a class="btn alt question-back" href="{{ url_for('charity_page', slug=charity.slug) }}"><span aria-hidden="true">←</span> Back</a><button id="skillSubmit" class="btn" type="submit">Submit answer</button></div>
         </form>
         <script>
         (function(){
@@ -4862,7 +4863,7 @@ def multi_skill_gate(charity, extra_questions, step_current, step_total):
           {% endif %}
         </div>
       {% endfor %}
-      <div class="question-actions"><a class="btn alt question-back" href="{{ url_for('charity_page', slug=charity.slug) }}"><span aria-hidden="true">←</span> Back</a><button id="skillSubmit" class="btn" type="submit">Continue to Checkout</button></div>
+      <div class="question-actions"><a class="btn alt question-back" href="{{ url_for('charity_page', slug=charity.slug) }}"><span aria-hidden="true">←</span> Back</a><button id="skillSubmit" class="btn" type="submit">Submit answer</button></div>
     </form>
     """, charity=charity, questions=questions, progress=progress, title="Campaign questions",
         page_class="page-skill", skill_page_styles=SKILL_PAGE_STYLES,
@@ -5573,7 +5574,7 @@ def ticket_order_reveal(slug):
             flow["multi_numbers_revealed"] = order.token
         db.session.commit()
         if all_shown and order.state == "paid":
-            release_queued_charity_receipt(Entry.query.filter_by(ticket_order_token=order.token).first())
+            release_queued_reveal_receipts(Entry.query.filter_by(ticket_order_token=order.token).first())
         return ("", 204)
 
     amount = sum(numbers) * 100
@@ -6619,7 +6620,7 @@ def acknowledge_revealed_number(entry_id):
     if entry.number_display_pending:
         entry.number_display_pending = False
         db.session.commit()
-    release_queued_charity_receipt(entry)
+    release_queued_reveal_receipts(entry)
     return ("", 204)
 
 
@@ -7137,26 +7138,34 @@ def send_charity_receipt(charity, ticket_numbers, account, intent, *, entrant):
     deliver_charity_receipt_if_revealed(entrant, receipt)
 
 
-def release_queued_charity_receipt(entry):
-    if not entry or not entry.paid or not entry.payment_intent_id:
-        return
-    account = entry.stripe_account_id or entry.charity.stripe_account_id
-    receipt = db.session.get(CharityReceipt, (entry.payment_intent_id, account)) if account else None
-    if not receipt:
-        return
-    try:
-        deliver_charity_receipt_if_revealed(entry, receipt)
-    except (OSError, ValueError):
-        app.logger.warning("Charity receipt delivery failed after reveal")
-
-
-def deliver_charity_receipt_if_revealed(entry, receipt):
-    if not entry or receipt.sent_at is not None:
-        return
+def receipt_numbers_pending(entry):
     pending = Entry.query.filter_by(number_display_pending=True)
     pending = (pending.filter_by(ticket_order_token=entry.ticket_order_token) if entry.ticket_order_token
                else pending.filter_by(id=entry.id))
-    if pending.first() is not None:
+    return pending.first() is not None
+
+
+def release_queued_reveal_receipts(entry):
+    if not entry or not entry.paid or not entry.payment_intent_id:
+        return
+    account = entry.stripe_account_id or entry.charity.stripe_account_id
+    if not account:
+        return
+    key = (entry.payment_intent_id, account)
+    for model, deliver in (
+        (EntrantReceipt, deliver_entrant_receipt),
+        (CharityReceipt, deliver_charity_receipt_if_revealed),
+    ):
+        receipt = db.session.get(model, key)
+        if receipt:
+            try:
+                deliver(entry, receipt)
+            except (OSError, ValueError):
+                app.logger.warning("%s delivery failed after reveal", model.__name__)
+
+
+def deliver_charity_receipt_if_revealed(entry, receipt):
+    if not entry or receipt.sent_at is not None or receipt_numbers_pending(entry):
         return
     account, intent_id = receipt.stripe_account_id, receipt.payment_intent_id
     delivery_key = sha256(f"{account}:{intent_id}".encode()).hexdigest()
@@ -7280,11 +7289,17 @@ def send_automatic_entrant_receipt(entry, account, intent, *, order=None):
             record = db.session.get(EntrantReceipt, key)
             if record is None:
                 raise
-    if record.sent_at is None:
-        delivery_key = sha256(f"{account}:{intent_id}".encode()).hexdigest()
-        send_site_email(json.loads(record.payload), f"entrant-receipt-{delivery_key}")
-        record.sent_at = datetime.utcnow()
-        db.session.commit()
+    deliver_entrant_receipt(entry, record)
+
+
+def deliver_entrant_receipt(entry, record):
+    if record.sent_at is not None or (entry.ticket_order_token and receipt_numbers_pending(entry)):
+        return
+    account, intent_id = record.stripe_account_id, record.payment_intent_id
+    delivery_key = sha256(f"{account}:{intent_id}".encode()).hexdigest()
+    send_site_email(json.loads(record.payload), f"entrant-receipt-{delivery_key}")
+    record.sent_at = datetime.utcnow()
+    db.session.commit()
 
 
 @app.route("/<slug>/donation-success")
@@ -7626,7 +7641,7 @@ def admin_campaign_demo(slug):
               </div>
             </div>
           {% endfor %}
-          <div class="question-actions"><a class="btn alt question-back" href="{{ back_url }}"><span aria-hidden="true">←</span> Back</a><button class="btn" type="submit">Continue to Checkout</button></div>
+          <div class="question-actions"><a class="btn alt question-back" href="{{ back_url }}"><span aria-hidden="true">←</span> Back</a><button class="btn" type="submit">Submit answer</button></div>
         </form>
         """, "question", questions=questions, incorrect=submitted, current_url=demo_url("skill"),
                          back_url=demo_url("details"))
@@ -9646,6 +9661,9 @@ def entry_receipts(area, slug, entry_id):
         or order.payment_intent_id != entry.payment_intent_id
     ):
         abort(409)
+    if order and receipt_numbers_pending(entry):
+        flash("The GetMyNumber receipt is available after all ticket numbers have been shown.")
+        return entries_redirect(entries_url)
     account = order.stripe_account_id if order else (entry.stripe_account_id or charity.stripe_account_id)
     if not account:
         abort(409)
